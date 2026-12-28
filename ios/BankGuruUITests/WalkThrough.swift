@@ -39,8 +39,10 @@ final class WalkThrough: XCTestCase {
         app.buttons["Andere …"].tap()
         find(app.navigationBars["Kategorie"])
         shot("03-kategorie")
-        app.buttons["Lebensmittel"].firstMatch.tap()
-        let sorted = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Marktstand"])
+        app.searchFields.firstMatch.tap()
+        app.searchFields.firstMatch.typeText("geschenke")
+        find(app.buttons["Geschenke & Spenden"].firstMatch).tap()
+        let sorted = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Oma"])
         wait(for: [sorted], timeout: 10)
         app.swipeUp()
         shot("04-uebersicht-unten")
@@ -48,13 +50,13 @@ final class WalkThrough: XCTestCase {
         app.tabBars.buttons["Umsätze"].tap()
         let search = app.searchFields.firstMatch
         find(search).tap()
-        search.typeText("marktstand")
-        let found = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Marktstand'")).firstMatch
+        search.typeText("geschenk")
+        let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Oma'")).firstMatch
         find(found)
         shot("05-suche")
-        app.cells.firstMatch.tap()
+        found.tap()
         find(app.navigationBars["Umsatz"])
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lebensmittel'")).firstMatch.exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Geschenke'")).firstMatch.exists)
         shot("06-umsatz")
 
         app.tabBars.buttons["Verträge"].tap()
@@ -66,6 +68,7 @@ final class WalkThrough: XCTestCase {
         shot("08-konten")
         let fetch = app.buttons["Abrufen"]
         for _ in 0..<5 where !(fetch.exists && fetch.isHittable) { app.swipeUp() }
+        app.swipeUp()  // out from under the tab bar
         shot("09-bankzugang")
         fetch.tap()
         let tan = app.textFields["TAN oder Code"]
@@ -82,6 +85,7 @@ final class WalkThrough: XCTestCase {
         shot("12-mehr")
         // The session survives a restart, and logging out ends it.
         app.terminate()
+        XCUIDevice.shared.appearance = .dark
         app.launch()
         find(app.staticTexts["Wohin es ging"])
         shot("13-neu-gestartet")

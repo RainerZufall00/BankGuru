@@ -12,7 +12,7 @@ struct ReviewCard: View {
             HStack {
                 Text("Was war das?").font(.headline)
                 Spacer()
-                if count > 1 { Button("noch \(count)") { showsAll = true }.buttonStyle(.borderless) }
+                if count > 1 { Button("Alle \(count)") { showsAll = true }.buttonStyle(.borderless) }
             }
             ReviewButtons(booking: booking)
         }
@@ -99,7 +99,8 @@ struct CategoryPicker: View {
     @State private var search = ""
 
     var body: some View {
-        let kinds = [("expense", "Ausgaben"), ("income", "Einnahmen"), ("saving", "Sparen & Anlegen")]
+        let income = [("income", "Einnahmen")], rest = [("expense", "Ausgaben"), ("saving", "Sparen & Anlegen")]
+        let kinds = booking.amount > 0 ? income + rest : rest + income
         NavigationStack {
             List {
                 ForEach(kinds, id: \.0) { kind, title in
