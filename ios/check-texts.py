@@ -60,7 +60,10 @@ def main() -> int:
     for path in files:
         if path.name in ("English.swift", "Texts.swift"):
             continue
-        for before, text in literals(path.read_text()):
+        code = path.read_text()
+        if "BankGuruKit" not in path.parts and "tr(" in code and "import BankGuruKit" not in code:
+            problems.append(f"import BankGuruKit is missing in {path.name}")
+        for before, text in literals(code):
             line = f"{path.name}: {text}"
             # Format.count(n, "Umsatz", "Umsätze") translates both itself.
             if re.search(r'(\btr\(|\bcount\([^"\n]*,\s*("[^"\n]*",\s*)?)$', before):
