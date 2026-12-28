@@ -1,6 +1,6 @@
 # Datenschutzerklärung der BankGuru-App
 
-> **Entwurf.** Vor der Veröffentlichung im App Store fehlen noch der endgültige Name der App, die verantwortliche Person mit Kontakt und das Datum. Der Text ist keine Rechtsberatung.
+> **Entwurf.** Vor der Veröffentlichung im App Store fehlen noch der endgültige Name der App, die verantwortliche Person mit Kontakt und das Datum. Der Text ist keine Rechtsberatung. [English version](privacy.md)
 
 **Kurz gesagt:** Die App zeigt Daten von deinem eigenen BankGuru-Server. Der Anbieter der App erhält über sie keine Daten von dir. Es gibt in der App keine Werbung, keine Analyse und kein Tracking.
 

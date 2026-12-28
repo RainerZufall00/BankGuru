@@ -7,23 +7,23 @@ services:
       - "8000:8000"
     environment:
       TZ: Europe/Berlin
-      # Adresse, unter der du BankGuru im Browser öffnest, z. B. https://bankguru.example.de
-      # Nötig für den Rücksprung von Enable Banking und für OIDC.
+      # The address where you open BankGuru in the browser, e.g. https://bankguru.example.com
+      # Needed for coming back from Enable Banking and for OIDC.
       BANKGURU_PUBLIC_URL: ${BANKGURU_PUBLIC_URL:-}
-      # Kann auch später in der App eingetragen werden.
+      # Can also be entered in the app later.
       BANKGURU_FINTS_PRODUCT_ID: ${BANKGURU_FINTS_PRODUCT_ID:-}
-      # Anmeldung über einen eigenen Anmeldedienst (OIDC), siehe README.
+      # Signing in through your own identity provider (OIDC), see README.
       BANKGURU_OIDC_ISSUER: ${BANKGURU_OIDC_ISSUER:-}
       BANKGURU_OIDC_CLIENT_ID: ${BANKGURU_OIDC_CLIENT_ID:-}
       BANKGURU_OIDC_CLIENT_SECRET: ${BANKGURU_OIDC_CLIENT_SECRET:-}
       BANKGURU_OIDC_NAME: ${BANKGURU_OIDC_NAME:-}
       BANKGURU_OIDC_AUTO_CREATE: ${BANKGURU_OIDC_AUTO_CREATE:-0}
       BANKGURU_PASSWORD_LOGIN: ${BANKGURU_PASSWORD_LOGIN:-1}
-      # Nur falls Trade Republic die Version ablehnt, siehe README.
+      # Only if Trade Republic rejects the version, see README.
       BANKGURU_TR_APP_VERSION: ${BANKGURU_TR_APP_VERSION:-}
     volumes:
       - data:/data
-      # Enthält den Schlüssel für die gespeicherten Bankzugänge. Getrennt von den Daten sichern.
+      # Holds the key for the stored bank logins.
       - config:/config
     read_only: true
     pids_limit: 200

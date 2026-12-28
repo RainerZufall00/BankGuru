@@ -15,9 +15,9 @@ export function DataPage({ signedOut }: { signedOut: () => void }) {
         <h2>{tr('Export')}</h2>
         <p>{tr('Deine Umsätze als offene Dateien, zum Auswerten oder für andere Programme. Die JSON-Datei enthält auch Konten, Kategorien, Regeln, Urlaube, Tags und Depots.')}</p>
         <div className="actions">
-          <a className="button plain" href={`/api/export/transactions.csv?space=${space}`} download>{tr('Umsätze als CSV')}</a>
-          <a className="button plain" href={`/api/export/transactions.csv?space=${space}&style=excel`} download>{tr('CSV für deutsches Excel')}</a>
-          <a className="button plain" href={`/api/export/all.json?space=${space}`} download>{tr('Alles als JSON')}</a>
+          <a className="button plain" href={`/api/export/transactions.csv?space=${space}&lang=${lang}`} download>{tr('Umsätze als CSV')}</a>
+          <a className="button plain" href={`/api/export/transactions.csv?space=${space}&style=excel&lang=${lang}`} download>{tr('CSV für deutsches Excel')}</a>
+          <a className="button plain" href={`/api/export/all.json?space=${space}&lang=${lang}`} download>{tr('Alles als JSON')}</a>
         </div>
         <p className="hint">{tr('Enthalten: {0}. Die Dateien sind nicht verschlüsselt.', shown)}</p>
       </section>

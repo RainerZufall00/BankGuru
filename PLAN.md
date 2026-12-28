@@ -145,7 +145,7 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 
 ## Phasen
 
-**Stand 28.12.2026:** Phase 1 bis 4 sind gebaut und gegen nachgebaute Banken und einen selbst erzeugten Actual-Export getestet. Der Test mit echten Konten (Phase 0) steht aus und entscheidet, was noch angepasst werden muss.
+**Stand 28.12.2026:** Phase 1 bis 7 sind gebaut und gegen nachgebaute Banken und einen selbst erzeugten Actual-Export getestet. Der Test mit echten Konten (Phase 0) steht aus und entscheidet, was noch angepasst werden muss.
 
 **0. Machbarkeit klären** (offen)
 - FinTS-Produkt-ID beantragen und comdirect-API freischalten
@@ -192,6 +192,13 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 **6. Urlaube und Tags** (gebaut)
 - Urlaube und Projekte als eigener Posten mit Gesamtkosten, ohne den normalen Monat und die Limits zu verändern
 - Vorschläge aus dem Zeitraum sowie von davor und danach, freie Tags als reine Etiketten
+
+**7. Sprachen, Sicherung und Austausch** (gebaut)
+- Weboberfläche und iPhone-App auf Deutsch und Englisch, README auf Englisch
+- Verschlüsselte Sicherung in einer Datei, Wiederherstellen im Browser, auch beim ersten Start
+- Export als CSV und JSON, Import von CSV-Dateien anderer Finanz-Apps
+- Noch offen: Export anderer Apps mit echten Dateien prüfen
+- Mögliche Erweiterungen: Zugang nur zum Lesen für Home Assistant oder Grafana, OFX und QIF
 
 ## Gibt es das schon?
 

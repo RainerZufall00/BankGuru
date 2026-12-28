@@ -1,27 +1,28 @@
 # BankGuru
 
-Einnahmen und Ausgaben automatisch abrufen, erkennen und einordnen. Kostenlos, Open Source, auf deinem eigenen Server und ohne Cloud-KI.
+Fetches, recognises and sorts your income and expenses by itself. Free, open source, on your own server and without cloud AI. Made for banks in Germany, in German and English.
 
-![Startseite am Desktop](docs/desktop.png)
+![Start page on the desktop](docs/desktop.png)
 
-<img src="docs/handy.png" alt="Startseite am Handy" width="300">
+<img src="docs/phone.png" alt="Start page on the phone" width="300">
 
-- **Übersicht:** wohin das Geld im Monat ging und was anders war als sonst
-- **Automatische Kategorien:** eigene Regeln, eine Liste bekannter Händler und ein kleines Modell, das auf deinem Server aus deinen Entscheidungen lernt
-- **Bankabruf:** FinTS (DKB, Volksbank und andere), comdirect-Schnittstelle und Enable Banking. BankGuru liest nur, Überweisungen sind nicht eingebaut.
-- **Verträge:** erkennt laufende Kosten, zeigt die nächsten Abbuchungen und Preiserhöhungen
-- **Depots und Vermögen:** Bestände von der Bank oder aus einer CSV-Datei (Trade Republic, finanzen.net zero), dazu der Verlauf über die Zeit
-- **Umzug aus Actual Budget** mit Konten, Kategorien, Regeln und Historie, dazu Import von CSV, CAMT und MT940
-- **Mehrere Personen und Bereiche:** zum Beispiel „Privat“ für jeden und „Family“ für alle, mit Monatslimits und Freigabe einzelner privater Umsätze
-- **Urlaube und Projekte** mit Gesamtkosten, getrennt vom normalen Monat, dazu freie Tags
-- **iPhone-App** mit Vorschlägen von Apples KI-Modell, das auf dem iPhone selbst läuft
-- **Anmeldung** mit Passwort oder über deinen eigenen Anmeldedienst (OIDC)
+- **Overview:** where the money went this month and what was different from usual
+- **Automatic categories:** your own rules, a list of known merchants and a small model on your server that learns from your decisions
+- **Bank access:** FinTS (DKB, Volksbank and others), the comdirect API and Enable Banking. BankGuru only reads, it cannot make transfers.
+- **Contracts:** finds running costs, shows the next payments and price increases
+- **Portfolios and wealth:** holdings from the bank or from a CSV file (Trade Republic, finanzen.net zero), and how they develop over time
+- **Moving from Actual Budget** with accounts, categories, rules and history, and import of CSV, CAMT and MT940
+- **Several people and spaces:** for example "Private" for each person and "Family" for all, with monthly limits and sharing of single private transactions
+- **Trips and projects** with their total cost, kept apart from the normal month, and free tags
+- **Backup and open export:** everything in one encrypted file, or as CSV and JSON for other programs
+- **iPhone app** with suggestions from Apple's AI model, which runs on the iPhone itself
+- **Sign-in** with a password or through your own identity provider (OIDC)
 
-**Stand:** frühe Version. Alle Abrufe sind gegen nachgebaute Banken getestet, noch nicht mit echten Konten. Die iPhone-App ist im Simulator getestet, ihre KI-Vorschläge noch gar nicht, weil das Modell dort nicht antwortet. Was als Nächstes kommt, steht im [Plan](PLAN.md).
+**Status:** early version. All bank connections are tested against imitated banks, not yet with real accounts. The iPhone app is tested in the simulator. Its AI suggestions are not tested at all, because the model does not answer there. The [plan](PLAN.md) (in German) lists what comes next.
 
-## Starten
+## Getting started
 
-Du brauchst Docker mit Compose.
+You need Docker with Compose.
 
 ```sh
 git clone https://github.com/RainerZufall00/BankGuru.git
@@ -29,166 +30,187 @@ cd BankGuru
 docker compose up -d --build
 ```
 
-Öffne `http://<adresse-des-servers>:8000`. Das erste Konto, das du dort anlegst, verwaltet BankGuru.
+Open `http://<address-of-the-server>:8000`. The first account you create there manages BankGuru.
 
-Öffne den Port nicht ungeschützt zum Internet. Für den Zugriff von unterwegs eignet sich ein VPN. Verwendest du einen Reverse-Proxy mit https, muss er `X-Forwarded-Proto` setzen. Mit https lässt sich BankGuru auf dem Handy auch wie eine App zum Startbildschirm hinzufügen.
+Do not open the port to the internet without protection. A VPN is a good way to get in from outside. If you use a reverse proxy with https, it has to set `X-Forwarded-Proto`. With https you can also add BankGuru to the home screen of a phone like an app.
 
-**Erst einmal umsehen:** Dieser Befehl füllt eine leere Installation mit erfundenen Daten (Name `demo`, Passwort `demo-passwort`). Zum Aufräumen löscht `docker compose down -v` alles wieder.
+**Language:** BankGuru follows the language of the browser. You can choose German or English on the sign-in page and under "More" → "My login".
+
+**Just looking around:** this command fills an empty installation with invented data (name `demo`, password `demo-passwort`). To clean up, `docker compose down -v` deletes everything again.
 
 ```sh
 docker compose exec bankguru python -m bankguru.demo
 ```
 
-## Aus Actual Budget umziehen
+## Moving from Actual Budget
 
-1. Exportiere in Actual unter „Einstellungen“ deine Daten. Du bekommst eine ZIP-Datei.
-2. Wähle sie in BankGuru unter „Mehr“, „Import“ aus.
-3. Entscheide für jedes Konto, in welchen Bereich es gehört.
+1. In Actual, export your data under "Settings". You get a ZIP file.
+2. In BankGuru, choose it under "More" → "Import".
+3. Decide for each account which space it belongs to.
 
-Danach vergleicht BankGuru die Kontosummen mit Actual. Jeder Import lässt sich rückgängig machen. Budgets und geplante Buchungen werden nicht übernommen.
+BankGuru then compares the account balances with Actual. Every import can be undone. Budgets and scheduled transactions are not taken over.
 
-## Bank verbinden
+## Connecting a bank
 
-Unter „Konten“, „Bank verbinden“. Braucht eine Bank bei jedem Abruf deine Freigabe, ruft BankGuru sie nur auf Knopfdruck ab, sonst mehrmals am Tag von selbst.
+Under "Accounts" → "Connect a bank". If a bank wants your approval for every update, BankGuru only updates at the push of a button, otherwise several times a day by itself.
 
-| Weg | Vorbereitung | Wer sieht die Umsätze? |
+| Way | Preparation | Who sees the transactions? |
 |---|---|---|
-| **FinTS** (DKB, Volksbank und andere) | Kostenlose Produkt-ID auf [fints.org](https://www.fints.org/de/hersteller/produktregistrierung) beantragen, das kann einige Wochen dauern | nur du und die Bank |
-| **comdirect** | API-Zugang im persönlichen Bereich freischalten, du bekommst Client-ID und Client-Secret | nur du und die Bank |
-| **Trade Republic** (inoffiziell) | keine, nur Handynummer und PIN | nur du und Trade Republic |
-| **Enable Banking** | Konto und Anwendung auf [enablebanking.com](https://enablebanking.com/) anlegen | zusätzlich Enable Banking |
+| **FinTS** (DKB, Volksbank and others) | Request a free product ID at [fints.org](https://www.fints.org/de/hersteller/produktregistrierung), which can take some weeks | only you and the bank |
+| **comdirect** | Activate API access in your personal area, you get a client ID and a client secret | only you and the bank |
+| **Trade Republic** (unofficial) | none, just phone number and PIN | only you and Trade Republic |
+| **Enable Banking** | Create an account and an application at [enablebanking.com](https://enablebanking.com/) | Enable Banking, too |
 
-**DKB mit beidem:** Verbinde die DKB über FinTS und danach über Enable Banking. Enable Banking übernimmt das Girokonto und ruft es im Hintergrund ab, das Depot bleibt bei FinTS.
+**DKB with both:** connect DKB through FinTS and then through Enable Banking. Enable Banking takes over the current account and updates it in the background, the portfolio stays with FinTS.
 
-**Enable Banking ohne https:** Trage bei Enable Banking und in BankGuru `https://localhost/eb` als Rücksprung-Adresse ein. Nach der Anmeldung zeigt der Browser dann eine Fehlerseite. Kopiere deren Adresse in das Feld bei BankGuru. Ob Enable Banking diese Adresse annimmt, ist noch nicht geprüft.
+**Enable Banking without https:** enter `https://localhost/eb` as the redirect address at Enable Banking and in BankGuru. After signing in, the browser shows an error page. Copy its address into the field in BankGuru. Whether Enable Banking accepts this address has not been checked yet.
 
-**Trade Republic:** Es gibt keine offizielle Schnittstelle. BankGuru nutzt dafür die freie Bibliothek [pytr](https://pypi.org/project/pytr/) und liest nur Bestand, Kurse und Guthaben. Du bestätigst die Anmeldung in der App, danach ruft BankGuru das Depot bis zu 24 Stunden von selbst ab. Käufe, Verkäufe und Dividenden kommen weiter aus der CSV-Datei.
+**Trade Republic:** there is no official interface. BankGuru uses the free library [pytr](https://pypi.org/project/pytr/) and only reads holdings, prices and cash. You confirm the sign-in in their app, then BankGuru updates the portfolio by itself for up to 24 hours. Purchases, sales and dividends still come from the CSV file.
 
-- Der Zugang kann jederzeit ausfallen, und Trade Republic könnte ihn untersagen oder dein Konto deswegen einschränken.
-- Meldet BankGuru, dass die Version nicht mehr angenommen wird, hilft meist ein Update. Wer die aktuelle Versionsnummer der Web-App kennt, kann sie übergangsweise als `BANKGURU_TR_APP_VERSION` setzen.
-- Den Schutz vor automatischen Zugriffen umgeht BankGuru nicht. Verlangt Trade Republic ihn, bleibt nur die CSV-Datei.
+- Access can fail at any time, and Trade Republic could forbid it or restrict your account because of it.
+- If BankGuru says that the version is no longer accepted, an update usually helps. If you know the current version number of the web app, you can set it as `BANKGURU_TR_APP_VERSION` for the time being.
+- BankGuru does not get around the protection against automatic access. If Trade Republic asks for it, only the CSV file is left.
 
-**comdirect:** Lehne Freigaben nicht mehrmals hintereinander ab. Nach fünf offenen TAN-Anfragen sperrt die Bank das Verfahren. BankGuru warnt nach drei.
+**comdirect:** do not reject approvals several times in a row. After five open TAN requests the bank locks the method. BankGuru warns you after three.
 
-## Depot von Trade Republic oder finanzen.net zero
+## Portfolio at Trade Republic or finanzen.net zero
 
-Exportiere beim Broker alle Transaktionen als CSV-Datei, möglichst über den ganzen Zeitraum, und wähle sie unter „Mehr“, „Import“, „Depot“ aus. Eine spätere, längere Datei ergänzt nur, was neu ist.
+Export all transactions from the broker as a CSV file, if possible for the whole time, and choose it under "More" → "Import". A later, longer file only adds what is new.
 
-- **Kurse:** Die Dateien enthalten keine aktuellen. BankGuru rechnet mit dem Kurs deines letzten Kaufs oder Verkaufs, bis du unter „Konten“ einen neueren einträgst oder Trade Republic als Bank verbindest. Eine Kursabfrage im Internet gibt es bewusst nicht.
-- **Trade Republic:** Der Aufbau der Datei stammt aus der [Beschreibung eines anderen Projekts](https://github.com/aritzmmartinez/libtraderepublic), nicht aus einer echten Datei.
-- **finanzen.net zero:** Für den Aufbau habe ich keine Beschreibung gefunden. BankGuru sucht nach üblichen Spalten wie Datum, ISIN, Anzahl und Kurs. Klappt das nicht, nennt die Fehlermeldung die gefundenen Spalten.
+- **Prices:** the files contain no current ones. BankGuru uses the price of your last purchase or sale until you enter a newer one under "Accounts" or connect Trade Republic as a bank. It deliberately looks up no prices on the internet.
+- **Trade Republic:** the layout of the file comes from the [description of another project](https://github.com/aritzmmartinez/libtraderepublic), not from a real file.
+- **finanzen.net zero:** we found no description of the layout. BankGuru looks for common columns such as date, ISIN, quantity and price. If that fails, the error message names the columns it found.
 
-## Anmeldung über OIDC
+## Backup and restore
 
-BankGuru lässt sich an Authentik, Keycloak, Pocket ID, Authelia und andere Anmeldedienste mit OpenID Connect anschließen. Der Dienst muss über https erreichbar sein.
+**In the browser:** "More" → "Backup and export" makes one file with everything: all transactions of all people, settings and the key to the stored bank logins. It is encrypted with a password that you choose. Without this password nobody can open it, not even you. Only the person who manages BankGuru can do this.
 
-1. Lege dort eine Anwendung an, mit der Weiterleitungs-Adresse `https://<deine-adresse>/api/oidc/callback`.
-2. Trage die Werte in eine Datei `.env` neben der `docker-compose.yml` ein und starte mit `docker compose up -d` neu:
+**Restoring:** at the same place, or on the first page of an empty installation. The backup replaces everything that is there. The previous state stays on the server as `before-restore.sqlite` in `/data` and `before-restore.key` in `/config` until the next restore. Everyone has to sign in again.
+
+**Every night by itself:** write the password to a file that only you can read, here `~/.bankguru-backup`, and add this line with `crontab -e` on the server:
+
+```
+0 3 * * * cd ~/BankGuru && BANKGURU_BACKUP_PASSWORD="$(cat ~/.bankguru-backup)" docker compose exec -T -e BANKGURU_BACKUP_PASSWORD bankguru python -m bankguru.backup create - > ~/bankguru-$(date +\%u).backup
+```
+
+This keeps one file for each day of the week. Copy the files to a second place, and try restoring one now and then.
+
+**Without BankGuru:** `python -m bankguru.backup unpack FILE FOLDER` turns a backup into a plain SQLite database.
+
+## Working with other programs
+
+**Export:** under "More" → "Backup and export", for the space you are looking at or for all of yours:
+
+| File | For |
+|---|---|
+| CSV | spreadsheets, scripts and other finance apps |
+| CSV for German Excel | opens there with a double click |
+| JSON | everything in detail: also accounts, categories, rules, trips, tags, portfolios and prices |
+
+These files are not encrypted. The fields are described in [docs/export.md](docs/export.md) and stay the same in later versions.
+
+**Import:** under "More" → "Import", BankGuru reads its own CSV and files from other finance apps with columns for date, amount, payee, category, account and notes. If you like, it takes over the categories, too. We tested this with files we made ourselves after common column names, not with real exports of each app.
+
+## Signing in through OIDC
+
+BankGuru works with Authentik, Keycloak, Pocket ID, Authelia and other providers of OpenID Connect. The provider has to be reachable through https.
+
+1. Create an application there with the redirect address `https://<your-address>/api/oidc/callback`.
+2. Put the values into a file `.env` next to `docker-compose.yml` and restart with `docker compose up -d`:
 
 ```sh
-BANKGURU_PUBLIC_URL=https://bankguru.example.de
-BANKGURU_OIDC_ISSUER=https://sso.example.de/application/o/bankguru/
+BANKGURU_PUBLIC_URL=https://bankguru.example.com
+BANKGURU_OIDC_ISSUER=https://sso.example.com/application/o/bankguru/
 BANKGURU_OIDC_CLIENT_ID=...
 BANKGURU_OIDC_CLIENT_SECRET=...
 BANKGURU_OIDC_NAME=Authentik
 ```
 
-3. Melde dich mit deinem Passwort an und wähle „Mehr“, „Mein Zugang“, „Verknüpfen“. Gleiche Namen verknüpft BankGuru absichtlich nicht von selbst.
+3. Sign in with your password and choose "More" → "My login" → "Link with …". BankGuru deliberately does not link equal names by itself.
 
-| Freiwillig | Wirkung |
+| Optional | Effect |
 |---|---|
-| `BANKGURU_OIDC_AUTO_CREATE=1` | Wer sich zum ersten Mal über den Dienst anmeldet, bekommt ein eigenes Konto. In einer leeren Installation verwaltet die erste Person BankGuru. |
-| `BANKGURU_PASSWORD_LOGIN=0` | Schaltet die Anmeldung mit Passwort ab. Verknüpfe vorher dein Konto. |
+| `BANKGURU_OIDC_AUTO_CREATE=1` | Whoever signs in through the provider for the first time gets an account. In an empty installation the first person manages BankGuru. |
+| `BANKGURU_PASSWORD_LOGIN=0` | Turns off signing in with a password. Link your account first. |
 
-Ob jemand den Dienst noch benutzen darf, prüft BankGuru nur bei der Anmeldung. Entziehst du jemandem dort den Zugang, lösche die Person auch in BankGuru.
+BankGuru only checks at sign-in whether somebody may still use the provider. If you take away someone's access there, delete the person in BankGuru, too.
 
-## Urlaube und Tags
+## Trips and tags
 
-Unter „Mehr“ → „Urlaube und Tags“ legst du einen Urlaub oder ein Projekt an, auf Wunsch mit Zeitraum. Was dazugehört, steht in der Übersicht als eigener Posten. In den Vergleich mit dem normalen Monat und in die Monatslimits fließt es nicht ein. Die Seite des Urlaubs zeigt die Gesamtkosten über alle Monate.
+Under "More" → "Trips and tags" you add a trip or a project, with a period if you like. What belongs to it has its own entry in the overview. It counts neither in the comparison with the normal month nor in the monthly limits. The page of the trip shows the total cost over all months.
 
-- **Während des Urlaubs** schlägt BankGuru alle Ausgaben vor, außer deinen Verträgen.
-- **Bis zu ein Jahr davor und 60 Tage danach** schlägt es vor, was passen könnte: Reisekategorie, der Name des Urlaubs im Text oder dieselbe Unterkunft wie im Urlaub.
-- **Alles andere** ordnest du am Umsatz oder über „Umsatz hinzufügen“ zu, das Datum spielt keine Rolle. Erstattungen senken die Kosten.
-- **Urlaub in „Family“:** Auch privat Bezahltes lässt sich zuordnen. Es wird dafür freigegeben, die anderen sehen Name, Tag und Betrag. Die Freigabe bleibt, wenn du den Umsatz wieder aus dem Urlaub nimmst, und lässt sich am Umsatz beenden.
+- **During the trip** BankGuru suggests all expenses except your contracts.
+- **Up to a year before and 60 days after** it suggests what could fit: a travel category, the name of the trip in the text or the same place to stay as during the trip.
+- **Everything else** you assign at the transaction or with "Add transactions", whatever its date. Refunds lower the cost.
+- **A trip in "Family":** what was paid privately can be assigned, too. It is shared for this, and the others see name, day and amount. It stays shared when you take the transaction out of the trip again, and you can end that at the transaction.
 
-Ein **Tag** ist nur ein Etikett, zum Beispiel für die Steuer. An der Übersicht ändert er nichts.
+A **tag** is only a label, for example for taxes. It changes nothing in the overview.
 
-## iPhone-App
+## iPhone app
 
-Die App im Ordner `ios` zeigt Übersicht, Umsätze, Urlaube, Verträge und Konten, startet Bankabrufe und erinnert an offene Umsätze und Monatslimits. Regeln, Importe und neue Bankzugänge verwaltest du weiter im Browser. Sie braucht iOS 26.
+The app in the folder `ios` shows overview, transactions, trips, contracts and accounts, starts bank updates and reminds you of open transactions and monthly limits. You still manage rules, imports and new bank connections in the browser. It needs iOS 26 and speaks German and English like the iPhone.
 
-<img src="docs/iphone.png" alt="Übersicht in der iPhone-App" width="300">
+<img src="docs/iphone.png" alt="Overview in the iPhone app" width="300">
 
-**Ausprobieren:** „Ohne Server ausprobieren“ zeigt die App mit erfundenen Daten. Dafür braucht sie keine Verbindung, und Änderungen sind nach dem Beenden weg.
+**Trying it out:** "Try it without a server" shows the app with invented data. It needs no connection for this, and changes are gone when you leave.
 
-**KI auf dem iPhone:** Für offene Umsätze schlägt Apples Modell eine Kategorie vor, du bestätigst sie mit einem Tipp. Das Modell läuft auf dem Gerät und braucht ein iPhone mit Apple Intelligence, also mindestens ein iPhone 15 Pro. Alles andere funktioniert auch ohne. Das größere Modell auf Apples Servern benutzt die App nicht. `ios/check-on-device.sh` prüft das bei jedem Bau. Unter „Mehr“ siehst du, ob das Modell gerade arbeitet oder woran es scheitert.
+**AI on the iPhone:** Apple's model suggests a category for open transactions, you confirm it with one tap. The model runs on the device and needs an iPhone with Apple Intelligence, so at least an iPhone 15 Pro. Everything else works without it. The app does not use the larger model on Apple's servers, `ios/check-on-device.sh` checks that in every build. Under "More" you can see whether the model is working or why not.
 
-**Installieren mit einem Mac:** Öffne `ios/BankGuru.xcodeproj` in Xcode 26 oder neuer. Wähle unter „Signing & Capabilities“ dein Team und trage eine eigene Bundle-ID ein, zum Beispiel `de.deinname.bankguru`. Schließe das iPhone an und drücke auf „Run“. Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach installierst du sie neu. Mit einer bezahlten Entwickler-Mitgliedschaft hält sie ein Jahr.
+**Installing with a Mac:** open `ios/BankGuru.xcodeproj` in Xcode 26 or later. Under "Signing & Capabilities", choose your team and enter a bundle ID of your own, for example `com.yourname.bankguru`. Connect the iPhone and press "Run". With a free Apple ID the app works for 7 days, then you install it again. With a paid developer membership it lasts a year.
 
-**Installieren über TestFlight:** der bequemste Weg, wenn du ein bezahltes Apple-Entwicklerkonto hast. Eine Version läuft 90 Tage. Dieser Weg ist vorbereitet, aber noch nicht mit einem echten Konto getestet.
+**Installing through TestFlight:** the easiest way if you have a paid Apple developer account. A version works for 90 days. This is prepared, but not yet tested with a real account.
 
-1. **App anlegen:** Registriere bei Apple die Bundle-ID aus dem Xcode-Projekt und lege damit in App Store Connect eine neue App an. Die Bundle-ID lässt sich nach dem ersten Hochladen nicht mehr ändern.
-2. **Schlüssel erzeugen:** in App Store Connect unter „Benutzer und Zugriff“ → „Integrationen“ einen Team-Schlüssel mit der Rolle „Admin“. Die Datei lässt sich nur einmal laden.
-3. **Secrets eintragen:** auf GitHub unter „Settings“ → „Secrets and variables“ → „Actions“: `APPSTORE_KEY` (Inhalt der `.p8`-Datei), `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` und `APPLE_TEAM_ID`.
-4. **Senden:** „Actions“ → „iOS-App“ → „Run workflow“ mit dem Häkchen für TestFlight.
+1. **Create the app:** register the bundle ID from the Xcode project with Apple and use it for a new app in App Store Connect. The bundle ID cannot be changed after the first upload.
+2. **Create a key:** in App Store Connect under "Users and Access" → "Integrations", a team key with the role "Admin". The file can only be downloaded once.
+3. **Enter the secrets:** on GitHub under "Settings" → "Secrets and variables" → "Actions": `APPSTORE_KEY` (content of the `.p8` file), `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` and `APPLE_TEAM_ID`.
+4. **Send it:** "Actions" → "iOS-App" → "Run workflow" with the box for TestFlight ticked.
 
-**Installieren ohne Mac und ohne Entwicklerkonto:** GitHub baut und testet die App bei jeder Änderung in `ios` auf einem Mac. In einem öffentlichen Repo ist das kostenlos, in einem privaten zählt es zehnfach gegen deine freien Minuten. Signiert wird sie erst mit deiner eigenen Apple-ID:
+**Installing without a Mac and without a developer account:** GitHub builds and tests the app on a Mac with every change in `ios`. That is free in a public repository, in a private one it counts tenfold towards your free minutes. It is only signed with your own Apple ID:
 
-1. **Version veröffentlichen:** auf GitHub unter „Actions“ → „iOS-App“ → „Run workflow“ das Häkchen setzen. Bestehen alle Tests, liegt die App danach unter „Releases“. Zum Ausprobieren reicht auch die Datei `BankGuru-unsigniert` am Ende jedes Laufs.
-2. **SideStore einrichten:** einmalig mit einem Computer, zum Beispiel mit dem Programm iloader unter Windows, macOS oder Linux.
-3. **Quelle hinzufügen:** in SideStore unter „Sources“ `https://github.com/RainerZufall00/BankGuru/releases/latest/download/apps.json`. Von dort installierst du die App und bekommst Updates.
+1. **Publish a version:** on GitHub under "Actions" → "iOS-App" → "Run workflow", tick the box for a release. If all tests pass, the app is then under "Releases". To try it out, the file `BankGuru-unsigniert` at the end of every run is enough.
+2. **Set up SideStore:** once with a computer, for example with the program iloader on Windows, macOS or Linux.
+3. **Add the source:** in SideStore under "Sources", `https://github.com/RainerZufall00/BankGuru/releases/latest/download/apps.json`. From there you install the app and get updates.
 
-Mit einer kostenlosen Apple-ID läuft die App 7 Tage. SideStore verlängert sie auf dem iPhone selbst, ohne Computer. AltStore und Sideloadly gehen auch, brauchen dafür aber regelmäßig einen.
+With a free Apple ID the app works for 7 days. SideStore renews it on the iPhone itself, without a computer. AltStore and Sideloadly work, too, but need one regularly.
 
-**Verbinden:** Gib die Adresse ein, unter der du BankGuru im Browser öffnest. Ohne https geht das nur im Heimnetz oder VPN, über die IP-Adresse oder einen Namen, der auf `.local` endet.
+**Connecting:** enter the address where you open BankGuru in the browser. Without https this only works in the home network or VPN, with the IP address or a name ending in `.local`.
 
-## Sichern und zurückspielen
+## Updating
 
-```sh
-docker compose stop
-docker compose run --rm -T bankguru tar c -C / data config > bankguru-sicherung.tar
-docker compose start
-```
-
-Die Datei enthält alle Umsätze und den Schlüssel zu den gespeicherten Bankzugängen. Bewahre sie an einem sicheren Ort auf. Zurückspielen in eine leere Installation:
-
-```sh
-docker compose run --rm -T bankguru tar x -C / < bankguru-sicherung.tar
-docker compose up -d
-```
-
-## Aktualisieren
+Make a backup first, because a new version can change the database.
 
 ```sh
 git pull
 docker compose up -d --build
 ```
 
-## Sicherheit
+## Security
 
-- PINs speichert BankGuru nur, wenn du es willst, und dann verschlüsselt. Der Schlüssel liegt getrennt von der Datenbank. Wer vollen Zugriff auf den Server hat, kommt trotzdem an beides.
-- Umsätze liegen unverschlüsselt in der Datenbank. Schütze den Server und verschlüssele am besten seine Festplatte.
-- Wer einen einzelnen Umsatz für einen anderen Bereich freigibt, zeigt dort Name, Tag und Betrag, sonst nichts.
-- Nach außen verbindet sich BankGuru nur mit den Banken und Diensten, die du einrichtest.
-- Stelle BankGuru nicht offen ins Internet. Nimm für unterwegs ein VPN, zum Beispiel WireGuard oder Tailscale. Auf einem gemieteten Server ändere in `docker-compose.yml` den Port auf `127.0.0.1:8000:8000`, denn Docker öffnet ihn sonst an der Firewall vorbei.
-- Lege das erste Konto gleich nach dem Start an. Bis dahin kann das jeder, der die Adresse erreicht.
-- Der Container läuft ohne besondere Rechte und kann nur in `/data` und `/config` schreiben.
-- Dependabot meldet Lücken in den verwendeten Paketen und schlägt einmal pro Woche neue Versionen vor. Danach aktualisierst du deinen Server wie oben beschrieben.
+- BankGuru only stores PINs if you want it to, and then encrypted. The key lies apart from the database. Whoever has full access to the server can still get at both.
+- Transactions are not encrypted in the database. Protect the server, and best encrypt its disk.
+- Whoever shares a single transaction with another space shows name, day and amount there, nothing else.
+- BankGuru only connects to the banks and services you set up.
+- Do not put BankGuru on the open internet. Use a VPN from outside, for example WireGuard or Tailscale. On a rented server, change the port in `docker-compose.yml` to `127.0.0.1:8000:8000`, because Docker otherwise opens it past the firewall.
+- Create the first account right after starting. Until then, anyone who reaches the address can do it.
+- The container runs without special rights and can only write to `/data` and `/config`.
+- Dependabot is set up to propose new versions of the packages once a week. Then update your server as described above.
 
-Was die iPhone-App mit Daten macht, steht im [Entwurf der Datenschutzerklärung](docs/datenschutz.md).
+The [draft of the privacy policy](docs/privacy.md) ([German](docs/datenschutz.md)) says what the iPhone app does with data.
 
-## Entwickeln
+## Development
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -e "./backend[dev]"
 (cd frontend && npm ci && npm run build)
 (cd backend && ../.venv/bin/pytest)
-node e2e/run.cjs                                              # klickt die App im Browser durch, braucht Playwright
-.venv/bin/uvicorn bankguru.app:app --app-dir backend --reload # Server auf Port 8000
-(cd frontend && npm run dev)                                  # Oberfläche mit Neuladen
-(cd ios/BankGuruKit && swift test)                            # Teil der iPhone-App ohne Oberfläche, auch unter Linux
+node e2e/run.cjs                                              # clicks through the app in a browser, needs Playwright
+.venv/bin/uvicorn bankguru.app:app --app-dir backend --reload # server on port 8000
+(cd frontend && npm run dev)                                  # interface that reloads
+(cd ios/BankGuruKit && swift test)                            # the part of the iPhone app without screens, also on Linux
 ```
 
-## Lizenz
+**Texts:** the German text in the code is the key, the English one is in `backend/bankguru/texts.py`, `frontend/src/english.ts` and `ios/BankGuruKit/Sources/BankGuruKit/English.swift`. The tests and builds report what is missing.
+
+## Licence
 
 [AGPL-3.0](LICENSE)

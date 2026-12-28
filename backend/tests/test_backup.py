@@ -203,4 +203,10 @@ def test_command_line(anna, tmp_path):  # noqa: F811
     assert run("unpack", str(tmp_path / "x.backup"), str(tmp_path / "out")).returncode == 0
     assert sqlite3.connect(tmp_path / "out/bankguru.sqlite").execute("SELECT username FROM users").fetchone() == ("Anna",)
     assert (tmp_path / "out/bankguru.key").read_bytes() == security.read_key()
+    assert {f.stat().st_mode & 0o777 for f in [tmp_path / "y.backup", *(tmp_path / "out").iterdir()]} == {0o600}
     assert restore(anna, made.stdout).status_code == 200
+
+    env["BANKGURU_DATA_DIR"] = str(tmp_path / "nothing")
+    empty = run("create", "-")
+    assert (empty.returncode, empty.stdout) == (1, b"")
+    assert b"no BankGuru database" in empty.stderr

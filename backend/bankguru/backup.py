@@ -147,9 +147,14 @@ def _keep_old(live) -> None:
         f.write(security.read_key())
 
 
+def _write(path: Path, data: bytes) -> None:
+    """Only the owner may read it."""
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+        f.write(data)
+
+
 def main() -> None:
     texts.speak("en")  # like everything on the command line
-    tempfile.tempdir = str(settings.upload_dir)  # the container can write nowhere else
     parser = argparse.ArgumentParser(prog="python -m bankguru.backup")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("create").add_argument("file")
@@ -157,6 +162,11 @@ def main() -> None:
     out.add_argument("file")
     out.add_argument("folder", type=Path)
     args = parser.parse_args()
+    if args.command == "create":
+        if not settings.db_path.exists():
+            sys.exit(f"There is no BankGuru database in {settings.data_dir}")
+        settings.upload_dir.mkdir(exist_ok=True)
+        tempfile.tempdir = str(settings.upload_dir)  # the container can write nowhere else
     password = os.environ.get("BANKGURU_BACKUP_PASSWORD") or getpass.getpass("Password: ")
     try:
         if args.command == "create":
@@ -164,12 +174,11 @@ def main() -> None:
             if args.file == "-":
                 sys.stdout.buffer.write(data)
             else:
-                with os.fdopen(os.open(args.file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
-                    f.write(data)
+                _write(Path(args.file), data)
         else:
             args.folder.mkdir(parents=True, exist_ok=True)
             _, key = unpack(Path(args.file).read_bytes(), password, args.folder)
-            (args.folder / KEY).write_bytes(key)
+            _write(args.folder / KEY, key)
     except (BackupError, OSError) as e:
         sys.exit(texts.tr(str(e)))
 
