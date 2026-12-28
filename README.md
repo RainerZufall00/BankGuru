@@ -13,6 +13,7 @@ Einnahmen und Ausgaben automatisch abrufen, erkennen und einordnen. Kostenlos, O
 - **Depots und Vermögen:** Bestände von der Bank oder aus einer CSV-Datei (Trade Republic, finanzen.net zero), dazu der Verlauf über die Zeit
 - **Umzug aus Actual Budget** mit Konten, Kategorien, Regeln und Historie, dazu Import von CSV, CAMT und MT940
 - **Mehrere Personen und Bereiche:** zum Beispiel „Privat“ für jeden und „Family“ für alle, mit Monatslimits und Freigabe einzelner privater Umsätze
+- **Urlaube und Projekte** mit Gesamtkosten, getrennt vom normalen Monat, dazu freie Tags
 - **iPhone-App** mit Vorschlägen von Apples KI-Modell, das auf dem iPhone selbst läuft
 - **Anmeldung** mit Passwort oder über deinen eigenen Anmeldedienst (OIDC)
 
@@ -101,9 +102,20 @@ BANKGURU_OIDC_NAME=Authentik
 
 Ob jemand den Dienst noch benutzen darf, prüft BankGuru nur bei der Anmeldung. Entziehst du jemandem dort den Zugang, lösche die Person auch in BankGuru.
 
+## Urlaube und Tags
+
+Unter „Mehr“ → „Urlaube und Tags“ legst du einen Urlaub oder ein Projekt an, auf Wunsch mit Zeitraum. Was dazugehört, steht in der Übersicht als eigener Posten. In den Vergleich mit dem normalen Monat und in die Monatslimits fließt es nicht ein. Die Seite des Urlaubs zeigt die Gesamtkosten über alle Monate.
+
+- **Während des Urlaubs** schlägt BankGuru alle Ausgaben vor, außer deinen Verträgen.
+- **Bis zu ein Jahr davor und 60 Tage danach** schlägt es vor, was passen könnte: Reisekategorie, der Name des Urlaubs im Text oder dieselbe Unterkunft wie im Urlaub.
+- **Alles andere** ordnest du am Umsatz oder über „Umsatz hinzufügen“ zu, das Datum spielt keine Rolle. Erstattungen senken die Kosten.
+- **Urlaub in „Family“:** Auch privat Bezahltes lässt sich zuordnen. Es wird dafür freigegeben, die anderen sehen Name, Tag und Betrag.
+
+Ein **Tag** ist nur ein Etikett, zum Beispiel für die Steuer. An der Übersicht ändert er nichts.
+
 ## iPhone-App
 
-Die App im Ordner `ios` zeigt Übersicht, Umsätze, Verträge und Konten, startet Bankabrufe und erinnert an offene Umsätze und Monatslimits. Regeln, Importe und neue Bankzugänge verwaltest du weiter im Browser. Sie braucht iOS 26.
+Die App im Ordner `ios` zeigt Übersicht, Umsätze, Urlaube, Verträge und Konten, startet Bankabrufe und erinnert an offene Umsätze und Monatslimits. Regeln, Importe und neue Bankzugänge verwaltest du weiter im Browser. Sie braucht iOS 26.
 
 <img src="docs/iphone.png" alt="Übersicht in der iPhone-App" width="300">
 
@@ -111,7 +123,13 @@ Die App im Ordner `ios` zeigt Übersicht, Umsätze, Verträge und Konten, starte
 
 **Installieren mit einem Mac:** Öffne `ios/BankGuru.xcodeproj` in Xcode 26 oder neuer. Wähle unter „Signing & Capabilities“ dein Team und trage eine eigene Bundle-ID ein, zum Beispiel `de.deinname.bankguru`. Schließe das iPhone an und drücke auf „Run“. Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach installierst du sie neu. Mit einer bezahlten Entwickler-Mitgliedschaft hält sie ein Jahr.
 
-**Installieren ohne Mac:** GitHub baut die App bei jeder Änderung in `ios`. Die Datei `BankGuru-unsigniert` findest du auf GitHub unter „Actions“ beim letzten Lauf von „iOS-App“. Werkzeuge wie AltStore oder Sideloadly signieren sie mit deiner Apple-ID und installieren sie, ebenfalls für 7 Tage. In einem privaten Repo zählt der Bau auf dem Mac zehnfach gegen deine freien Actions-Minuten.
+**Installieren ohne Mac:** GitHub baut und testet die App bei jeder Änderung in `ios` auf einem Mac. In einem öffentlichen Repo ist das kostenlos, in einem privaten zählt es zehnfach gegen deine freien Minuten. Signiert wird sie erst mit deiner eigenen Apple-ID:
+
+1. **Version veröffentlichen:** auf GitHub unter „Actions“ → „iOS-App“ → „Run workflow“ das Häkchen setzen. Bestehen alle Tests, liegt die App danach unter „Releases“. Zum Ausprobieren reicht auch die Datei `BankGuru-unsigniert` am Ende jedes Laufs.
+2. **SideStore einrichten:** einmalig mit einem Computer, zum Beispiel mit dem Programm iloader unter Windows, macOS oder Linux.
+3. **Quelle hinzufügen:** in SideStore unter „Sources“ `https://github.com/RainerZufall00/BankGuru/releases/latest/download/apps.json`. Von dort installierst du die App und bekommst Updates.
+
+Mit einer kostenlosen Apple-ID läuft die App 7 Tage. SideStore verlängert sie auf dem iPhone selbst, ohne Computer. AltStore und Sideloadly gehen auch, brauchen dafür aber regelmäßig einen.
 
 **Verbinden:** Gib die Adresse ein, unter der du BankGuru im Browser öffnest. Ohne https geht das nur im Heimnetz oder VPN, über die IP-Adresse oder einen Namen, der auf `.local` endet.
 

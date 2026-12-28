@@ -18,7 +18,7 @@ from .config import settings
 from .importers.actual import ActualError
 from .importers.files import FileError
 from .oidc import OidcError
-from .routes import banks, contracts, depots, imports, money, people
+from .routes import banks, contracts, depots, imports, money, people, tags
 
 STATIC = Path(__file__).parent / "static"
 CSRF_HEADER = "x-requested-with"
@@ -73,7 +73,7 @@ async def _invalid(_request, error: RequestValidationError):
     return JSONResponse({"detail": "Eine Angabe fehlt oder ist ungültig."}, 422)
 
 
-for module in (people, money, imports, banks, contracts, depots):
+for module in (people, money, imports, banks, contracts, depots, tags):
     app.include_router(module.router)
 
 

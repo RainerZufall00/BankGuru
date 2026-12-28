@@ -6,14 +6,16 @@
    "amount": 342000,
    "normal": 342000,
    "above": false,
-   "open": false
+   "open": false,
+   "tag": null
   },
   {
    "name": "Erstattungen",
    "amount": 8640,
    "normal": 0,
    "above": false,
-   "open": false
+   "open": false,
+   "tag": null
   }
  ],
  "expense": [
@@ -22,28 +24,40 @@
    "amount": 98000,
    "normal": 98000,
    "above": false,
-   "open": false
+   "open": false,
+   "tag": null
   },
   {
    "name": "Übertrag in anderen Bereich",
    "amount": 83900,
    "normal": 60000,
    "above": true,
-   "open": false
+   "open": false,
+   "tag": null
+  },
+  {
+   "name": "Lebensmittel",
+   "amount": 28700,
+   "normal": null,
+   "above": false,
+   "open": false,
+   "tag": 1
   },
   {
    "name": "Lebensmittel",
    "amount": 32867,
    "normal": 38935,
    "above": false,
-   "open": false
+   "open": false,
+   "tag": null
   },
   {
    "name": "Kleidung",
    "amount": 18390,
    "normal": 0,
    "above": true,
-   "open": false
+   "open": false,
+   "tag": null
   }
  ],
  "saving": [
@@ -52,7 +66,8 @@
    "amount": 40000,
    "normal": 40000,
    "above": false,
-   "open": false
+   "open": false,
+   "tag": null
   }
  ],
  "earned": 350640,
@@ -118,8 +133,16 @@
      "id": 16,
      "name": "Abos & Streaming"
     }
-   ]
+   ],
+   "tags": []
   }
  ],
- "review_count": 1
+ "review_count": 1,
+ "trips": [
+  {
+   "id": 1,
+   "name": "Urlaub Gardasee",
+   "count": 2
+  }
+ ]
 }

@@ -5,7 +5,7 @@ export type Side = 'income' | 'expense' | 'saving'
 export interface Space { id: number; name: string; shared: number; month_limit: number | null; members: { id: number; username: string }[] }
 export interface Me { id: number; username: string; is_admin: boolean; has_password: boolean; oidc_linked: boolean; spaces: Space[] }
 export interface Status { ready: boolean; version: string; oidc: string | null; oidc_create: boolean; password_login: boolean }
-export interface Group { name: string; amount: number; normal: number | null; above: boolean; open: boolean }
+export interface Group { name: string; amount: number; normal: number | null; above: boolean; open: boolean; tag: number | null }
 export interface Split { category_id: number | null; category?: string | null; amount: number; note: string }
 export interface Tx {
   id: number; date: string; amount: number; shown_amount?: number; payee: string; raw_payee: string; purpose: string
@@ -15,6 +15,7 @@ export interface Tx {
   transfer_account: string | null; open: boolean; splits: Split[]; suggestions: { id: number; name: string }[]
   share: { space_id: number; space: string; category_id: number | null; category: string | null } | null
   shared: { by: string | null; mine: boolean } | null
+  tags: { id: number; name: string; space_id: number; separate: boolean }[]
   duplicate?: { date: string; payee: string; purpose: string }
 }
 export interface Overview {
@@ -23,7 +24,14 @@ export interface Overview {
   review: Tx[]; review_count: number
   limits: { space_id: number; category_id: number | null; name: string | null; limit: number; spent: number }[]
   coming: { id: number; name: string; amount: number; steady: boolean; next: string }[]
+  trips: { id: number; name: string; count: number }[]
 }
+/** A holiday or project (separate) or a plain tag. */
+export interface Trip {
+  id: number; space_id: number; name: string; separate: boolean; start: string | null; end: string | null
+  total: number; count: number; first: string | null; last: string | null
+}
+export interface TripDetail extends Trip { categories: { name: string; amount: number }[]; items: Tx[]; suggested: Tx[]; around: Tx[] }
 export interface Contract {
   id: number; name: string; category: string | null; account: string; space_id: number; amount: number; months: number
   monthly: number; steady: boolean; next: string | null; last: string; count: number; ended: boolean; hidden: boolean

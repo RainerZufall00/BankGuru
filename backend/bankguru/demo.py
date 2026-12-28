@@ -7,7 +7,7 @@ import random
 from datetime import date, timedelta
 from decimal import Decimal
 
-from . import db, depots, security
+from . import db, depots, security, tags
 from .categorize import defaults, engine
 from .depots import Trade
 from .ingest import Booking, cents, ingest
@@ -34,6 +34,15 @@ OFTEN = [
     ("Cafe Morgenrot//BERLIN/DE", 600, 1800, 3),
     ("BUCHHANDLUNG SEITENWEISE", 1200, 4200, 1),
 ]
+TRIP = [
+    (8, -4260, "Osteria al Porto//VERONA/IT"),
+    (9, -3100, "Funivia Malcesine//MALCESINE/IT"),
+    (10, -1890, "Gelateria Centrale//GARDA/IT"),
+    (11, -7650, "Osteria al Porto//VERONA/IT"),
+    (12, -11800, "Noleggio Barche//GARDA/IT"),
+    (14, -5480, "Mercato Coperto//VERONA/IT"),
+]
+LEFT_OPEN = "Mercato Coperto//VERONA/IT"
 
 
 def fill(today: date | None = None) -> None:
@@ -96,6 +105,14 @@ def fill(today: date | None = None) -> None:
             shared.append(Booking(on(5), 60000, "Demo", "Haushaltsgeld", "DE02120300000000202051"))
             shared.append(Booking(on(9), -rnd.randint(9000, 16000), "KAUFLAND//BERLIN/DE", "Kartenzahlung"))
             shared.append(Booking(on(19), -rnd.randint(12000, 21000), "IKEA DEUTSCHLAND", "Kartenzahlung"))
+            # A holiday last month; the train was paid long before.
+            if start == months[3]:
+                own.append(Booking(on(16), -23980, "DB Vertrieb GmbH", "Fahrkarte Berlin Verona"))
+            if start == months[1]:
+                own += [Booking(on(day), amount, payee, "VISA Debitkartenumsatz") for day, amount, payee in TRIP]
+                shared.append(Booking(on(8), -64000, "Residence Lago", "Ferienwohnung 8.-15."))
+            if start == months[2]:
+                shared.append(Booking(on(12), -16000, "Residence Lago", "Anzahlung Ferienwohnung"))
             if start == months[0]:
                 own += [
                     Booking(on(11), -23900, "Spielwaren Kaiser", "Geschenke"),
@@ -158,7 +175,41 @@ def fill(today: date | None = None) -> None:
         )
         for space in spaces.values():
             engine.recategorize_open(conn, space)
+        _trip(conn, user, spaces["Privat"], spaces["Family"], months[1])
     conn.close()
+
+
+def _trip(conn, user: int, private: int, family: int, month: date) -> None:
+    tag = conn.execute(
+        "INSERT INTO tags (space_id, name, separate, start, end) VALUES (?, 'Urlaub Gardasee', 1, ?, ?)",
+        (family, str(month.replace(day=8)), str(month.replace(day=15))),
+    ).lastrowid
+    trip = conn.execute("SELECT * FROM tags WHERE id = ?", (tag,)).fetchone()
+    names = ["Residence Lago", *{payee for _, _, payee in TRIP}]
+    rows = conn.execute(
+        f"""SELECT t.*, a.space_id FROM transactions t JOIN accounts a ON a.id = t.account_id
+            WHERE t.raw_payee IN ({db.placeholders(names)}) AND t.purpose NOT LIKE 'Anzahlung%'
+               OR t.purpose LIKE 'Fahrkarte%'""",
+        names,
+    ).fetchall()
+    for t in rows:
+        key = "dining" if any(w in t["raw_payee"] for w in ("Osteria", "Gelateria")) else "travel"
+        category = conn.execute(
+            "SELECT id FROM categories WHERE space_id = ? AND key = ?", (t["space_id"], key)
+        ).fetchone()["id"]
+        conn.execute(
+            "UPDATE transactions SET category_id = ?, cat_source = 'manual', cat_reason = 'Von dir eingeordnet' WHERE id = ?",
+            (category, t["id"]),
+        )
+        if t["raw_payee"] != LEFT_OPEN:  # one stays as a suggestion
+            tags.add(conn, trip, dict(t) | {"category_id": category}, user)
+    # What was bought at home by the others does not belong to it.
+    home, _ = tags.suggested(conn, trip, [private, family])
+    conn.execute(
+        f"""INSERT INTO tagged SELECT id, ?, 1 FROM transactions
+            WHERE id IN ({db.placeholders(home)}) AND raw_payee != ?""",
+        (tag, *home, LEFT_OPEN),
+    )
 
 
 if __name__ == "__main__":

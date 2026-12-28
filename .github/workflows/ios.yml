@@ -1,8 +1,14 @@
 name: iOS-App
 
-# Runs on a Mac at GitHub. In a private repository these minutes count tenfold, so only when the app changes.
+# Builds and tests the app on a Mac at GitHub, which costs nothing in a public repository.
+# To publish a version: Actions > iOS-App > Run workflow, with the box ticked.
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Als neue Version veröffentlichen, wenn alle Tests bestehen
+        type: boolean
+        default: false
   push:
     paths: ["ios/**", ".github/workflows/ios.yml"]
 
@@ -11,14 +17,14 @@ permissions:
 
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   app:
     runs-on: macos-26
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Nur das Modell auf dem Gerät
@@ -27,16 +33,21 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project ios/BankGuru.xcodeproj -scheme BankGuru -configuration Release \
-            -destination 'generic/platform=iOS' -derivedDataPath out/device CODE_SIGNING_ALLOWED=NO build \
+            -destination 'generic/platform=iOS' -derivedDataPath out/device CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION=0.1.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} build \
             | grep -E "error:|warning:|BUILD" | sort -u
           mkdir -p out/Payload && cp -R out/device/Build/Products/Release-iphoneos/BankGuru.app out/Payload/
-          (cd out && zip -qr BankGuru-unsigniert.ipa Payload)
-      - uses: actions/upload-artifact@v4
+          (cd out && zip -qr BankGuru.ipa Payload)
+          plutil -convert xml1 -o out/Info.plist out/Payload/BankGuru.app/Info.plist
+          python3 ios/source.py out/Info.plist out/BankGuru.ipa "$GITHUB_REPOSITORY" "app-0.1.${{ github.run_number }}" > out/apps.json
+      - uses: actions/upload-artifact@v7
         with:
           name: BankGuru-unsigniert
-          path: out/BankGuru-unsigniert.ipa
+          path: |
+            out/BankGuru.ipa
+            out/apps.json
           retention-days: 30
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Server mit Beispieldaten und nachgebauter Bank starten
@@ -65,7 +76,7 @@ jobs:
           grep -hE "error:|failed" out/test.txt | head -5 | sed 's/^/::error::/' || true
           sed -n 's/.*\(KI-STATUS.*\)/::notice::\1/p' out/test.txt
           xcrun xcresulttool export attachments --path out/test.xcresult --output-path out/bilder
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: bilder
@@ -74,3 +85,21 @@ jobs:
             out/server.log
             out/test.txt
           retention-days: 7
+
+  publish:
+    if: inputs.publish
+    needs: app
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: BankGuru-unsigniert
+      - name: Version veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: app-0.1.${{ github.run_number }}
+        run: |
+          gh release create "$TAG" BankGuru.ipa apps.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "iPhone-App 0.1.${{ github.run_number }}" --generate-notes

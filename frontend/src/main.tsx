@@ -90,7 +90,7 @@ function Shell({ signOut }: { signOut: () => void }) {
         : path === '/umsaetze' ? <Transactions key={url.searchParams.get('id')} query={url.searchParams} />
         : path === '/konten' ? <Accounts query={url.searchParams} />
         : path === '/vertraege' ? <Contracts />
-        : path.startsWith('/mehr') ? <More section={path.split('/')[2] ?? ''} signOut={signOut} />
+        : path.startsWith('/mehr') ? <More section={path.split('/')[2] ?? ''} item={path.split('/')[3] ?? ''} signOut={signOut} />
         : path === '/eb' ? <BackFromBank query={url.search} show={view.showJob} />
         : <main className="page"><h1>Diese Seite gibt es nicht</h1><Link to="/">Zur Übersicht</Link></main>}
       {phone && <nav className="bottom" aria-label="Hauptmenü">{links}</nav>}

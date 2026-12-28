@@ -6,6 +6,9 @@ view (say, from the private to the family account) shows up as such.
 
 A single booking can be shared with another space. For the statistics that is the same as if the
 person had moved the money there first and then spent it from the other space.
+
+What belongs to a holiday or project is an entry of its own instead of its categories. It stays out
+of the comparison with a normal month and out of the limits, so that both keep their meaning.
 """
 
 from collections import defaultdict
@@ -13,6 +16,7 @@ from dataclasses import dataclass
 from datetime import date
 from statistics import median
 
+from . import tags
 from .db import placeholders
 
 # A shared booking is only visible in the other space while it is an ordinary, existing one.
@@ -33,6 +37,11 @@ class Line:
     name: str
     amount: int  # as booked: negative = money out
     known: bool = True  # False = nobody has decided on a category yet
+    tag: int | None = None  # the holiday or project whose name this is
+
+    @property
+    def group(self) -> tuple[str, str, int | None]:
+        return self.kind, self.name, self.tag
 
 
 def shift(month: str, by: int) -> str:
@@ -63,9 +72,20 @@ def lines(conn, spaces: list[int], first: str, last: str) -> list[Line]:
         (*spaces, *spaces, f"{first}-01", f"{shift(last, 1)}-01"),
     )
     result = []
+    trips = tags.separate_names(conn, spaces)
+
+    def spent(tx_id: int, month: str, kind: str | None, name: str | None, amount: int) -> Line:
+        return on_trip(_decided(tx_id, month, kind, name, amount))
+
+    def on_trip(line: Line) -> Line:
+        if line.tx_id in trips and line.kind != "saving":
+            # Money coming back, say from friends who pay their share, lowers the cost.
+            line.kind, (line.tag, line.name) = "expense", trips[line.tx_id]
+        return line
+
     for r in rows:
         if r["given_to"]:
-            result.append(Line(r["id"], r["month"], *_moved(r["amount"]), r["amount"]))
+            result.append(on_trip(Line(r["id"], r["month"], *_moved(r["amount"]), r["amount"])))
             continue
         if r["flow"] == "transfer":
             if r["target_space"] is None or r["account_kind"] not in SPENDING_KINDS:
@@ -81,13 +101,13 @@ def lines(conn, spaces: list[int], first: str, last: str) -> list[Line]:
         amount, kind, name = r["amount"], r["kind"], r["name"]
         if r["split"]:
             amount, kind, name = r["part"], r["part_kind"], r["part_name"]
-        result.append(_decided(r["id"], r["month"], kind, name, amount))
+        result.append(spent(r["id"], r["month"], kind, name, amount))
     for r in conn.execute(
         f"""SELECT t.id, substr(t.date, 1, 7) AS month, t.amount, c.kind, c.name {_shared_rows(spaces)}
               AND t.date >= ? AND t.date < ? ORDER BY t.date DESC, t.id DESC""",
         (*spaces, *spaces, f"{first}-01", f"{shift(last, 1)}-01"),
     ):
-        result.append(_decided(r["id"], r["month"], r["kind"], r["name"], r["amount"]))
+        result.append(spent(r["id"], r["month"], r["kind"], r["name"], r["amount"]))
         result.append(Line(r["id"], r["month"], *_moved(-r["amount"]), -r["amount"]))
     return result
 
@@ -110,24 +130,24 @@ def _decided(tx_id: int, month: str, kind: str | None, name: str | None, amount:
     return Line(tx_id, month, *(("income", OPEN_INCOME) if amount > 0 else ("expense", OPEN)), amount, False)
 
 
-def _totals(found: list[Line]) -> dict[str, dict[tuple[str, str], int]]:
-    """month -> (side, name) -> amount as shown, always positive.
+def _totals(found: list[Line]) -> dict[str, dict[tuple[str, str, int | None], int]]:
+    """month -> (side, name, tag) -> amount as shown, always positive.
 
     A refund lowers its category. Only what is positive after the whole month counts as income.
     """
     sums: dict[str, dict] = defaultdict(lambda: defaultdict(int))
     for line in found:
-        sums[line.month][line.kind, line.name] += line.amount
+        sums[line.month][line.group] += line.amount
     result: dict[str, dict] = {}
     for month, groups in sums.items():
         shown = result.setdefault(month, {})
-        for (kind, name), amount in groups.items():
+        for (kind, name, tag), amount in groups.items():
             if kind == "saving":
-                shown["saving", name] = -amount
+                shown["saving", name, tag] = -amount
             elif amount > 0:
-                shown["income", name] = amount
+                shown["income", name, tag] = amount
             elif amount < 0:
-                shown["expense", name] = -amount
+                shown["expense", name, tag] = -amount
     return result
 
 
@@ -149,12 +169,12 @@ def overview(conn, spaces: list[int], month: str) -> dict:
 
     def side(wanted: str) -> list[dict]:
         groups = []
-        for (kind, name), amount in now.items():
+        for (kind, name, tag), amount in now.items():
             if kind != wanted or amount == 0:
                 continue
             normal = None
-            if len(before) >= 2:
-                normal = round(median(totals.get(m, {}).get((kind, name), 0) for m in before))
+            if len(before) >= 2 and tag is None:
+                normal = round(median(totals.get(m, {}).get((kind, name, None), 0) for m in before))
             groups.append(
                 {
                     "name": name,
@@ -165,7 +185,8 @@ def overview(conn, spaces: list[int], month: str) -> dict:
                     and name != OPEN
                     and normal is not None
                     and amount > max(normal * 1.25, normal + 2000),
-                    "open": name == OPEN,
+                    "open": name == OPEN and tag is None,
+                    "tag": tag,
                 }
             )
         return sorted(groups, key=lambda g: -g["amount"])
@@ -175,7 +196,10 @@ def overview(conn, spaces: list[int], month: str) -> dict:
     normal_spent = None
     if len(before) >= 2:
         normal_spent = round(
-            median(sum(a for (k, _), a in totals.get(m, {}).items() if k == "expense") for m in before)
+            median(
+                sum(a for (k, _, tag), a in totals.get(m, {}).items() if k == "expense" and tag is None)
+                for m in before
+            )
         )
     return {
         "month": month,
@@ -191,9 +215,9 @@ def overview(conn, spaces: list[int], month: str) -> dict:
     }
 
 
-def group_lines(conn, spaces: list[int], month: str, side: str, name: str) -> list[Line]:
+def group_lines(conn, spaces: list[int], month: str, side: str, name: str, tag: int | None = None) -> list[Line]:
     """The bookings behind one entry of the overview; they add up to the amount shown there."""
-    found = [line for line in lines(conn, spaces, month, month) if line.name == name]
+    found = [line for line in lines(conn, spaces, month, month) if line.name == name and line.tag == tag]
     if side == "saving":
         return [line for line in found if line.kind == "saving"]
     by_kind: dict[str, list[Line]] = defaultdict(list)
@@ -240,8 +264,8 @@ def limits(conn, spaces: list[int], month: str) -> list[dict]:
             continue
         spent = {
             n: a
-            for (kind, n), a in _totals(lines(conn, [space], month, month)).get(month, {}).items()
-            if kind == "expense"
+            for (kind, n, tag), a in _totals(lines(conn, [space], month, month)).get(month, {}).items()
+            if kind == "expense" and tag is None
         }
         for w in wanted:
             used = sum(spent.values()) if w["id"] is None else spent.get(w["name"], 0)

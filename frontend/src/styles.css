@@ -283,3 +283,12 @@ dialog > * + *, dialog p + p { margin-top: 14px; }
 .tip { position: absolute; top: -8px; width: 190px; padding: 8px 12px; border-radius: 10px; background: var(--ink); color: #fff; pointer-events: none; }
 .tip > * { display: block; color: inherit; }
 .tip strong { font-size: 18px; font-weight: 500; }
+
+/* holidays and tags */
+.check > span:last-child { flex: 1; min-width: 0; }
+.check .line { flex-wrap: nowrap; }
+.pair > * { min-width: 0; }
+.tag-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.tag-line .tag { display: inline-flex; align-items: center; padding: 0 0 0 14px; border-radius: 22px; }
+.tag-line .tag a { color: inherit; text-decoration: none; }
+.tag-line .tag button { width: 44px; min-height: 44px; border: 0; background: none; font-size: 20px; }

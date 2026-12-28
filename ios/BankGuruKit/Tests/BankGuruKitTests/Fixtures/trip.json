@@ -1,0 +1,199 @@
+{
+ "id": 1,
+ "space_id": 2,
+ "name": "Urlaub Gardasee",
+ "separate": true,
+ "start": "2026-11-08",
+ "end": "2026-11-15",
+ "total": 116680,
+ "count": 7,
+ "first": "2026-09-16",
+ "last": "2026-11-12",
+ "categories": [
+  {
+   "name": "Urlaub & Reisen",
+   "amount": 102880
+  },
+  {
+   "name": "Restaurant & Lieferdienst",
+   "amount": 13800
+  }
+ ],
+ "items": [
+  {
+   "id": 191,
+   "date": "2026-11-12",
+   "amount": -11800,
+   "payee": "Noleggio Barche",
+   "raw_payee": "Noleggio Barche//GARDA/IT",
+   "purpose": "VISA Debitkartenumsatz",
+   "notes": "",
+   "counter_iban": null,
+   "booking_text": null,
+   "source": "demo",
+   "account_id": 1,
+   "account": "DKB",
+   "space_id": 1,
+   "category_id": 21,
+   "category": "Urlaub & Reisen",
+   "cat_source": "manual",
+   "cat_reason": "Von dir eingeordnet",
+   "flow": "normal",
+   "transfer_account": null,
+   "open": false,
+   "splits": [],
+   "shared": null,
+   "share": {
+    "space_id": 2,
+    "space": "Family",
+    "category_id": 51,
+    "category": "Urlaub & Reisen"
+   },
+   "suggestions": [],
+   "tags": [
+    {
+     "id": 1,
+     "name": "Urlaub Gardasee",
+     "space_id": 2,
+     "separate": true
+    }
+   ]
+  },
+  {
+   "id": 189,
+   "date": "2026-11-11",
+   "amount": -7650,
+   "payee": "Osteria al Porto",
+   "raw_payee": "Osteria al Porto//VERONA/IT",
+   "purpose": "VISA Debitkartenumsatz",
+   "notes": "",
+   "counter_iban": null,
+   "booking_text": null,
+   "source": "demo",
+   "account_id": 1,
+   "account": "DKB",
+   "space_id": 1,
+   "category_id": 9,
+   "category": "Restaurant & Lieferdienst",
+   "cat_source": "manual",
+   "cat_reason": "Von dir eingeordnet",
+   "flow": "normal",
+   "transfer_account": null,
+   "open": false,
+   "splits": [],
+   "shared": null,
+   "share": {
+    "space_id": 2,
+    "space": "Family",
+    "category_id": 39,
+    "category": "Restaurant & Lieferdienst"
+   },
+   "suggestions": [],
+   "tags": [
+    {
+     "id": 1,
+     "name": "Urlaub Gardasee",
+     "space_id": 2,
+     "separate": true
+    }
+   ]
+  },
+  {
+   "id": 187,
+   "date": "2026-11-10",
+   "amount": -1890,
+   "payee": "Gelateria Centrale",
+   "raw_payee": "Gelateria Centrale//GARDA/IT",
+   "purpose": "VISA Debitkartenumsatz",
+   "notes": "",
+   "counter_iban": null,
+   "booking_text": null,
+   "source": "demo",
+   "account_id": 1,
+   "account": "DKB",
+   "space_id": 1,
+   "category_id": 9,
+   "category": "Restaurant & Lieferdienst",
+   "cat_source": "manual",
+   "cat_reason": "Von dir eingeordnet",
+   "flow": "normal",
+   "transfer_account": null,
+   "open": false,
+   "splits": [],
+   "shared": null,
+   "share": {
+    "space_id": 2,
+    "space": "Family",
+    "category_id": 39,
+    "category": "Restaurant & Lieferdienst"
+   },
+   "suggestions": [],
+   "tags": [
+    {
+     "id": 1,
+     "name": "Urlaub Gardasee",
+     "space_id": 2,
+     "separate": true
+    }
+   ]
+  }
+ ],
+ "suggested": [
+  {
+   "id": 194,
+   "date": "2026-11-14",
+   "amount": -5480,
+   "payee": "Mercato Coperto",
+   "raw_payee": "Mercato Coperto//VERONA/IT",
+   "purpose": "VISA Debitkartenumsatz",
+   "notes": "",
+   "counter_iban": null,
+   "booking_text": null,
+   "source": "demo",
+   "account_id": 1,
+   "account": "DKB",
+   "space_id": 1,
+   "category_id": 21,
+   "category": "Urlaub & Reisen",
+   "cat_source": "manual",
+   "cat_reason": "Von dir eingeordnet",
+   "flow": "normal",
+   "transfer_account": null,
+   "open": false,
+   "splits": [],
+   "shared": null,
+   "share": null,
+   "suggestions": [],
+   "tags": []
+  }
+ ],
+ "around": [
+  {
+   "id": 170,
+   "date": "2026-10-12",
+   "amount": -16000,
+   "payee": "Residence Lago",
+   "raw_payee": "Residence Lago",
+   "purpose": "Anzahlung Ferienwohnung",
+   "notes": "",
+   "counter_iban": null,
+   "booking_text": null,
+   "source": "demo",
+   "account_id": 4,
+   "account": "Haushaltskonto",
+   "space_id": 2,
+   "category_id": 51,
+   "category": "Urlaub & Reisen",
+   "cat_source": "merchant",
+   "cat_reason": "Händlerliste: „ferienwohnung“",
+   "flow": "normal",
+   "transfer_account": null,
+   "open": false,
+   "splits": [],
+   "shared": null,
+   "share": null,
+   "suggestions": [],
+   "tags": []
+  }
+ ]
+}

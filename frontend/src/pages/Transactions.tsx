@@ -4,6 +4,7 @@ import { day, eur, euroInput, fullDay, parseEuro, plural, rhythms, signed, today
 import { CategoryOptions, DuplicateChoice, useDecide } from '../review'
 import { Button, Confirm, Dialog, Field, Form, go, useAction, usePhone, Problem } from '../ui'
 import { useView } from '../view'
+import { TagLine } from './Trips'
 
 interface Page { items: Tx[]; total: number; sum: number; open: number }
 type Show = 'all' | 'open' | 'income'
@@ -45,7 +46,7 @@ export function Transactions({ query }: { query: URLSearchParams }) {
           <Button onClick={() => setAdding(true)}>Eintragen</Button>
         </div>
         <div className="toolbar">
-          <input type="search" aria-label="Umsätze durchsuchen" placeholder="Empfänger, Betrag oder Kategorie" value={text} onChange={(e) => setText(e.target.value)} />
+          <input type="search" aria-label="Umsätze durchsuchen" placeholder="Empfänger, Betrag, Kategorie oder Tag" value={text} onChange={(e) => setText(e.target.value)} />
           <select aria-label="Konto" value={account} onChange={(e) => filter({ account: e.target.value })}>
             <option value="">Alle Konten</option>
             {accounts?.filter((a) => space === 'all' || String(a.space_id) === space).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
@@ -62,7 +63,7 @@ export function Transactions({ query }: { query: URLSearchParams }) {
             {data?.items.map((t) => (
               <tr key={t.id} className={t.id === current ? 'on' : ''} onClick={() => setPicked(t.id)}>
                 <td className="muted">{day(t.date)}</td>
-                <th scope="row"><button type="button" onClick={() => setPicked(t.id)}>{title(t)}<small>{phone && `${day(t.date)} · `}{t.shared ? `von ${t.shared.by ?? 'jemandem'} freigegeben` : t.account}{t.share && ` · für ${t.share.space}`}</small></button></th>
+                <th scope="row"><button type="button" onClick={() => setPicked(t.id)}>{title(t)}<small>{phone && `${day(t.date)} · `}{t.shared ? `von ${t.shared.by ?? 'jemandem'} freigegeben` : t.account}{t.share && ` · für ${t.share.space}`}{t.tags.map((g) => ` · ${g.name}`)}</small></button></th>
                 <td><Tag t={t} /></td>
                 <td className={`right num ${t.amount > 0 ? 'plus' : ''}`}>{signed(t.amount)}{phone && <small><Tag t={t} /></small>}</td>
               </tr>
@@ -139,6 +140,7 @@ function Detail({ id, close }: { id: number; close: () => void }) {
           )}
         </Field>
       )}
+      {t.flow === 'normal' && <TagLine t={t} />}
       {t.splits.length > 0 && (
         <div className="rows">{t.splits.map((s, i) => <div key={i}><span className="grow">{s.category ?? 'Ohne Kategorie'} <span className="muted">{s.note}</span></span><span className="num">{eur(s.amount)}</span></div>)}</div>
       )}
@@ -236,6 +238,7 @@ function SharedDetail({ t, categories }: { t: Tx; categories: Category[] }) {
           </select>
         )}
       </Field>
+      <TagLine t={t} />
       <div className="box"><strong>Freigegeben von {t.shared!.by ?? 'jemandem'}</strong><p>Bezahlt mit einem privaten Konto. Mehr als Name, Tag und Betrag ist hier nicht zu sehen.</p></div>
     </>
   )

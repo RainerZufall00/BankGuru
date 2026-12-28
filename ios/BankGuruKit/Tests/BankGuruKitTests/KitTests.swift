@@ -22,6 +22,20 @@ final class KitTests: XCTestCase {
         XCTAssertEqual(try fixture("wealth", Wealth.self).points.count, 4)
     }
 
+    func testTrips() throws {
+        let o: Overview = try fixture("overview")
+        // A trip may be named like a category and is still an entry of its own.
+        let same = o.expense.filter { $0.name == "Lebensmittel" }
+        XCTAssertEqual(same.map(\.id), ["#1", "Lebensmittel"])
+        XCTAssertTrue(Format.compare(same[0]).contains("zählt extra"))
+        let trip = try XCTUnwrap(fixture("trips", [Trip].self).first)
+        XCTAssertEqual([trip.period, trip.name], ["08.11. bis 15.11.2026", "Urlaub Gardasee"])
+        let detail: TripDetail = try fixture("trip")
+        XCTAssertEqual([detail.suggested.count, detail.around.count, detail.items.count], [1, 1, 3])
+        XCTAssertEqual(detail.items[0].tags.map(\.name), ["Urlaub Gardasee"])
+        XCTAssertEqual(Format.iso(Date(timeIntervalSince1970: 0), calendar: Calendar(identifier: .gregorian)).count, 10)
+    }
+
     func testAmounts() {
         let cases: [(Int, String, String)] = [
             (0, "0,00", "0"), (-5423, "−54,23", "−54"), (100_000, "1.000,00", "1.000"), (-49, "−0,49", "0"),
@@ -102,7 +116,7 @@ final class ServerTests: XCTestCase {
         let me = try await server.me()
         let space = me.spaces[0].id
         let o = try await server.overview(space: space, month: Format.month(of: Date()))
-        for g in o.expense { _ = try await server.group(space: space, month: o.month, side: "expense", name: g.name) }
+        for g in o.expense { _ = try await server.group(space: space, month: o.month, side: "expense", slice: g) }
         let found = try await server.transactions(space: nil, search: "rewe + 1").total
         XCTAssertEqual(found, 0)
         let shops = try await server.transactions(space: nil, search: "rewe")
@@ -112,6 +126,21 @@ final class ServerTests: XCTestCase {
         XCTAssertNil(opened.categoryId)
         let sorted = try await server.sort(t.id, into: old)
         XCTAssertEqual(sorted.categoryId, old)
+        // The trip of the demo data, and one of our own
+        let trips = try await server.trips()
+        XCTAssertEqual(trips.map(\.name), ["Urlaub Gardasee"])
+        let made = try await server.addTrip(name: "Test", separate: true, start: "2020-01-01", end: "2020-01-05", space: t.spaceId)
+        try await server.change(trip: made, add: [t.id])
+        let (trip, detail) = try await server.trip(made)
+        XCTAssertEqual(trip.total, -t.amount)
+        XCTAssertEqual(detail.items.map(\.id), [t.id])
+        let month = try await server.overview(space: t.spaceId, month: String(t.date.prefix(7)))
+        let slice = try XCTUnwrap(month.expense.first { $0.tag == made })
+        let inside = try await server.group(space: t.spaceId, month: month.month, side: "expense", slice: slice)
+        XCTAssertEqual(inside.map(\.id), [t.id])
+        try await server.change(trip: made, remove: [t.id])
+        let free = try await server.transaction(t.id)
+        XCTAssertEqual(free.tags, [])
         let categories = try await server.categories()
         XCTAssertFalse(categories.isEmpty)
         let accounts = try await server.accounts()

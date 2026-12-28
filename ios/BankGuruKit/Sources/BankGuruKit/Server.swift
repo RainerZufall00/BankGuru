@@ -77,8 +77,10 @@ public final class Server: @unchecked Sendable {
         try await get("overview", ["space": name(space), "month": month])
     }
 
-    public func group(space: Int?, month: String, side: String, name group: String) async throws -> [Booking] {
-        try await get("overview/group", ["space": name(space), "month": month, "side": side, "name": group])
+    public func group(space: Int?, month: String, side: String, slice: Slice) async throws -> [Booking] {
+        var query = ["space": name(space), "month": month, "side": side, "name": slice.name]
+        query["tag"] = slice.tag.map(String.init)
+        return try await get("overview/group", query)
     }
 
     public func transactions(space: Int?, search: String = "", onlyOpen: Bool = false, offset: Int = 0) async throws
@@ -96,6 +98,14 @@ public final class Server: @unchecked Sendable {
     public func wealth(space: Int?) async throws -> Wealth { try await get("wealth", ["space": name(space), "months": "24"]) }
     public func connections() async throws -> [BankConnection] { try await get("connections") }
 
+    public func transaction(_ id: Int) async throws -> Booking { try await get("transactions/\(id)") }
+    /// From all spaces: a family holiday also matters to whoever paid for it privately.
+    public func trips() async throws -> [Trip] { try await get("tags") }
+    public func trip(_ id: Int) async throws -> (Trip, TripDetail) {
+        let data = try await send("GET", "tags/\(id)").0
+        return (try decode(data), try decode(data))
+    }
+
     private func name(_ space: Int?) -> String { space.map(String.init) ?? "all" }
 
     // MARK: changing
@@ -103,6 +113,19 @@ public final class Server: @unchecked Sendable {
     public func sort(_ transaction: Int, into category: Int?) async throws -> Booking {
         // An explicit null opens the booking again.
         try decode(try await send("PATCH", "transactions/\(transaction)", body: ["category_id": category]).0)
+    }
+
+    /// Returns the id. Days are written as 2027-05-31.
+    public func addTrip(name: String, separate: Bool, start: String?, end: String?, space: Int) async throws -> Int {
+        struct New: Encodable { let name: String, separate: Bool, start, end: String?, space_id: Int }
+        struct Made: Decodable { let id: Int }
+        let new = New(name: name, separate: separate, start: start, end: end, space_id: space)
+        return try (decode(try await send("POST", "tags", body: new).0) as Made).id
+    }
+
+    /// skip: does not belong to it, and is not suggested again
+    public func change(trip: Int, add: [Int] = [], skip: [Int] = [], remove: [Int] = []) async throws {
+        _ = try await send("POST", "tags/\(trip)/bookings", body: ["add": add, "skip": skip, "remove": remove])
     }
 
     public func startFetch(_ connection: Int) async throws -> Job {

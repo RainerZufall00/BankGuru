@@ -6,10 +6,11 @@ import { Button, Check, Chevron, Confirm, Dialog, Field, Form, Link, Problem, us
 import { useView } from '../view'
 import { Import } from './Import'
 import { toProvider } from './Login'
+import { Trips } from './Trips'
 
-const SECTIONS: [string, string][] = [['regeln', 'Regeln'], ['kategorien', 'Kategorien'], ['import', 'Import'], ['bereiche', 'Bereiche und Personen'], ['zugang', 'Mein Zugang']]
+const SECTIONS: [string, string][] = [['urlaube', 'Urlaube und Tags'], ['regeln', 'Regeln'], ['kategorien', 'Kategorien'], ['import', 'Import'], ['bereiche', 'Bereiche und Personen'], ['zugang', 'Mein Zugang']]
 
-export function More({ section, signOut }: { section: string; signOut: () => void }) {
+export function More({ section, item, signOut }: { section: string; item: string; signOut: () => void }) {
   const phone = usePhone()
   const current = SECTIONS.find(([id]) => id === section) ?? (phone ? null : SECTIONS[0])
   const menu = (
@@ -19,12 +20,13 @@ export function More({ section, signOut }: { section: string; signOut: () => voi
     </nav>
   )
   if (!current) return <main className="page"><h1>Mehr</h1>{menu}</main>
+  const trip = current[0] === 'urlaube' && Number(item)
   return (
     <main className="page more">
-      {phone ? <Link to="/mehr" className="back"><Chevron dir="left" />Mehr</Link> : menu}
+      {phone ? !trip && <Link to="/mehr" className="back"><Chevron dir="left" />Mehr</Link> : menu}
       <div className="more-body">
-        <h1>{current[1]}</h1>
-        {{ regeln: <Rules />, kategorien: <Categories />, import: <Import />, bereiche: <Spaces />, zugang: <MyAccess signOut={signOut} /> }[current[0]]}
+        {!trip && <h1>{current[1]}</h1>}
+        {{ urlaube: <Trips key={item} id={trip || null} />, regeln: <Rules />, kategorien: <Categories />, import: <Import />, bereiche: <Spaces />, zugang: <MyAccess signOut={signOut} /> }[current[0]]}
       </div>
     </main>
   )

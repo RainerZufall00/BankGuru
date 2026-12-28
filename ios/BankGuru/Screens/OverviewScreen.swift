@@ -15,6 +15,18 @@ struct OverviewScreen: View {
                         Section { ReviewCard(booking: first, count: o.reviewCount) }
                             .listRowBackground(Color.peach)
                     }
+                    if !o.trips.isEmpty {
+                        Section {
+                            ForEach(o.trips) { t in
+                                NavigationLink(value: TripLink(id: t.id, name: t.name)) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(t.name)
+                                        Text("\(Format.count(t.count, "Ausgabe", "Ausgaben")) zuordnen").font(.footnote).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Spending(o: o)
                     if !o.limits.isEmpty { Section("Monatslimits") { ForEach(o.limits, id: \.self) { LimitRow(limit: $0) } } }
                     if !o.coming.isEmpty { Coming(due: o.coming) }
@@ -25,7 +37,7 @@ struct OverviewScreen: View {
             .toolbar { SpaceMenu() }
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Side.self) { SliceScreen(side: $0) }
-            .navigationDestination(for: Booking.self) { BookingScreen(booking: $0) }
+            .bookingLinks()
         }
     }
 }
@@ -186,8 +198,8 @@ private struct SliceScreen: View {
     let side: Side
 
     var body: some View {
-        Loaded(key: side.slice.name) {
-            try await $0.group(space: side.space, month: side.month, side: side.side, name: side.slice.name)
+        Loaded(key: side.slice.id) {
+            try await $0.group(space: side.space, month: side.month, side: side.side, slice: side.slice)
         } content: { bookings in
             List {
                 Section {
@@ -195,6 +207,9 @@ private struct SliceScreen: View {
                 } header: {
                     Text([Format.euro(side.slice.amount), Format.compare(side.slice)].filter { !$0.isEmpty }.joined(separator: ", "))
                         .textCase(nil)
+                }
+                if let trip = side.slice.tag {
+                    NavigationLink("Gesamtkosten ansehen", value: TripLink(id: trip, name: side.slice.name))
                 }
             }
         }

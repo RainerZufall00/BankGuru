@@ -12,6 +12,9 @@ struct MoreScreen: View {
         NavigationStack {
             Form {
                 Section {
+                    NavigationLink("Urlaube und Tags") { TripsScreen() }
+                }
+                Section {
                     Toggle("Kategorien vorschlagen", isOn: $ideas.isOn).disabled(ideas.obstacle != nil)
                     if ideas.isOn, ideas.obstacle == nil {
                         Text(ideas.report).accessibilityIdentifier("ideas").font(.footnote).foregroundStyle(.secondary)
@@ -37,6 +40,7 @@ struct MoreScreen: View {
                     Text("Regeln, Importe und neue Bankzugänge verwaltest du im Browser.")
                 }
             }
+            .bookingLinks()
             .navigationTitle("Mehr")
             .onChange(of: reminders) { _, on in
                 if !on {

@@ -9,7 +9,7 @@ struct BookingRow: View {
         Line(amount: Format.signed(amount ?? booking.amount)) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(booking.title).lineLimit(1)
-                Text("\(Format.day(booking.date)) \(booking.place)")
+                Text(([Format.day(booking.date) + " " + booking.place] + booking.tags.map(\.name)).joined(separator: ", "))
                     .font(.footnote)
                     .foregroundStyle(booking.open ? Color.above : Color.secondary)
             }
@@ -39,7 +39,7 @@ struct BookingsScreen: View {
                 if total == 0, search.isEmpty { ContentUnavailableView("Noch keine Umsätze", systemImage: "tray") }
                 if total == 0, !search.isEmpty { ContentUnavailableView.search(text: search) }
             }
-            .searchable(text: $search, prompt: "Name, Zweck oder Betrag")
+            .searchable(text: $search, prompt: "Name, Zweck, Betrag oder Tag")
             .task(id: "\(search) \(store.space ?? 0) \(store.version)") {
                 // Waits for the end of typing; every further letter cancels this.
                 if !search.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
@@ -48,7 +48,7 @@ struct BookingsScreen: View {
             .refreshable { await load() }
             .toolbar { SpaceMenu() }
             .navigationTitle("Umsätze")
-            .navigationDestination(for: Booking.self) { BookingScreen(booking: $0) }
+            .bookingLinks()
         }
     }
 
@@ -99,6 +99,7 @@ struct BookingScreen: View {
                 if let why = booking.catReason, !why.isEmpty { Text(why).font(.footnote).foregroundStyle(.secondary) }
                 if let problem { Text(problem).foregroundStyle(.red) }
             }
+            if booking.flow == "normal" { TagSection(booking: $booking) }
             if let shared = booking.shared {
                 Section { Text("Freigegeben von \(shared.by ?? "einer Person, die es nicht mehr gibt")") }
             } else {

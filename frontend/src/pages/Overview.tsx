@@ -1,11 +1,16 @@
 import { useMemo, useState } from 'react'
 import { type Account, type Group, type Overview as Data, type Side, type Tx, useApi } from '../api'
-import { ago, day, eur, monthName, shiftMonth, today } from '../format'
+import { ago, day, eur, monthName, plural, shiftMonth, today } from '../format'
 import { Review } from '../review'
 import { Button, Chevron, Link, Problem, usePhone } from '../ui'
 import { useView } from '../view'
 
 interface Item extends Group { side: Side | 'left' }
+
+// A trip may be named like a category.
+const keyOf = (g: Group) => (g.tag ? `#${g.tag}` : g.name)
+const groupPath = (space: string, month: string, g: Item) =>
+  `/overview/group?space=${space}&month=${month}&side=${g.side}&name=${encodeURIComponent(g.name)}${g.tag ? `&tag=${g.tag}` : ''}`
 
 export function Overview() {
   const { space, month } = useView()
@@ -41,6 +46,7 @@ function headline(d: Data): string {
 
 function compare(g: Item): string {
   if (g.side === 'left') return 'nach Ausgaben und Sparen'
+  if (g.tag) return 'zählt extra, nicht zum normalen Monat'
   if (g.normal === null || g.open) return ''
   if (!g.normal) return 'kommt in einem normalen Monat nicht vor'
   const diff = g.amount - g.normal
@@ -96,6 +102,17 @@ function Limits({ data }: { data: Data }) {
   )
 }
 
+/** During a holiday and shortly after: bookings that may belong to it. */
+function Waiting({ data }: { data: Data }) {
+  return data.trips.map((t) => (
+    <section key={t.id} className="box">
+      <strong>{t.name}</strong>
+      <p>{plural(t.count, 'Ausgabe', 'Ausgaben')} aus dieser Zeit {t.count === 1 ? 'ist' : 'sind'} noch nicht zugeordnet.</p>
+      <Link to={`/mehr/urlaube/${t.id}`}>Ansehen und zuordnen</Link>
+    </section>
+  ))
+}
+
 function Coming({ data }: { data: Data }) {
   if (!data.coming.length) return null
   const sum = data.coming.reduce((n, c) => n + c.amount, 0)
@@ -123,8 +140,8 @@ function Large({ data, accounts }: { data: Data; accounts: Account[] }) {
     ...data.expense.map((g) => ({ ...g, side: 'expense' as const })),
     ...data.saving.filter((g) => g.amount > 0).map((g) => ({ ...g, side: 'saving' as const })),
   ]
-  if (data.left > 0) items.push({ name: 'Noch übrig', amount: data.left, normal: null, above: false, open: false, side: 'left' })
-  const selected = items.find((i) => i.name === picked) ?? items[0]
+  if (data.left > 0) items.push({ name: 'Noch übrig', amount: data.left, normal: null, above: false, open: false, tag: null, side: 'left' })
+  const selected = items.find((i) => keyOf(i) === picked) ?? items[0]
   return (
     <main>
       <div className="hero">
@@ -132,7 +149,7 @@ function Large({ data, accounts }: { data: Data; accounts: Account[] }) {
           <h1>{headline(data)}</h1>
           <MonthPicker first={data.first_month} last={data.last_month} />
         </div>
-        {items.length > 0 && <Flow data={data} items={items} selected={selected.name} all={all} pick={(n) => (n === REST ? setAll(true) : setPicked(n))} />}
+        {items.length > 0 && <Flow data={data} items={items} selected={keyOf(selected)} all={all} pick={(n) => (n === REST ? setAll(true) : setPicked(n))} />}
       </div>
       <div className="page columns">
         {selected && (
@@ -140,11 +157,13 @@ function Large({ data, accounts }: { data: Data; accounts: Account[] }) {
             <div className="line"><h2>{selected.name}</h2><span className="muted">{compare(selected)}</span></div>
             {selected.side === 'left'
               ? <p>Das ist im {monthName(month)} noch nicht ausgegeben oder gespart.</p>
-              : <GroupTable key={selected.name} path={`/overview/group?space=${space}&month=${month}&side=${selected.side}&name=${encodeURIComponent(selected.name)}`} />}
+              : <GroupTable key={keyOf(selected)} path={groupPath(space, month, selected)} />}
+            {selected.tag && <Link to={`/mehr/urlaube/${selected.tag}`}>Gesamtkosten von „{selected.name}“</Link>}
           </section>
         )}
         <div className="stack wide">
           <Review items={data.review} count={data.review_count} />
+          <Waiting data={data} />
           <Limits data={data} />
           <Coming data={data} />
           <AccountList accounts={accounts} />
@@ -165,7 +184,7 @@ function Flow({ data, items, selected, all, pick }: { data: Data; items: Item[];
     const keep = MANY - 1 - others.length
     const rest = expenses.slice(keep)
     const sum = rest.reduce((n, g) => n + g.amount, 0)
-    shown = [...expenses.slice(0, keep), { name: REST, amount: sum, normal: null, above: false, open: false, side: 'expense' }, ...others]
+    shown = [...expenses.slice(0, keep), { name: REST, amount: sum, normal: null, above: false, open: false, tag: null, side: 'expense' }, ...others]
   }
   const sources = [
     ...data.income.map((g) => ({ name: g.name, amount: g.amount })),
@@ -216,7 +235,7 @@ function Flow({ data, items, selected, all, pick }: { data: Data; items: Item[];
         viewBox={`0 0 800 ${height}`} preserveAspectRatio="none">
         {leftPaths.map((g) => <path key={g.name} d={g.d} fill={BASE.income} />)}
         {rightPaths.map((g) => (
-          <path key={g.name} d={g.d} fill={g.name === selected ? '#ffb088' : BASE[g.side]} onClick={() => pick(g.name)}>
+          <path key={keyOf(g)} d={g.d} fill={keyOf(g) === selected ? '#ffb088' : BASE[g.side]} onClick={() => pick(keyOf(g))}>
             <title>{`${g.name}: ${eur(g.amount)}`}</title>
           </path>
         ))}
@@ -224,7 +243,7 @@ function Flow({ data, items, selected, all, pick }: { data: Data; items: Item[];
       </svg>
       <div className="flow-right" style={{ paddingTop: rightTop }}>
         {rightPaths.map((g) => (
-          <button key={g.name} type="button" aria-pressed={g.name === selected} style={{ height: g.slot }} onClick={() => pick(g.name)}>
+          <button key={keyOf(g)} type="button" aria-pressed={keyOf(g) === selected} style={{ height: g.slot }} onClick={() => pick(keyOf(g))}>
             <span className="ellipsis">{g.name}</span><span className="num">{eur(g.amount, true)}</span>
           </button>
         ))}
@@ -320,15 +339,16 @@ function Small({ data, accounts }: { data: Data; accounts: Account[] }) {
         </div>
       </div>
       <Review items={data.review} count={data.review_count} />
+      {data.trips.length > 0 && <div className="page"><Waiting data={data} /></div>}
       <section className="page">
         <h2>Wohin es ging</h2>
         {data.compared_months >= 2 && <p className="hint">Der Strich zeigt deinen normalen Monat.</p>}
         {!data.expense.length && <p>Im {monthName(month)} gibt es noch keine Ausgaben.</p>}
         {data.expense.map((g) => {
-          const on = open === g.name
+          const on = open === keyOf(g)
           return (
-            <div key={g.name} className="bar">
-              <button type="button" aria-expanded={on} onClick={() => setOpen(on ? '' : g.name)}>
+            <div key={keyOf(g)} className="bar">
+              <button type="button" aria-expanded={on} onClick={() => setOpen(on ? '' : keyOf(g))}>
                 <span className="line"><strong>{g.name}</strong><span className="num">{eur(g.amount, true)}</span></span>
                 <span className="track" aria-hidden="true">
                   <span className={g.above ? 'above' : ''} style={{ width: `${(g.amount / scale) * 100}%` }} />
@@ -348,7 +368,7 @@ function Small({ data, accounts }: { data: Data; accounts: Account[] }) {
 
 function GroupRows({ group }: { group: Item }) {
   const { space, month } = useView()
-  const { data } = useApi<Tx[]>(`/overview/group?space=${space}&month=${month}&side=${group.side}&name=${encodeURIComponent(group.name)}`)
+  const { data } = useApi<Tx[]>(groupPath(space, month, group))
   const [more, setMore] = useState(false)
   const note = compare(group)
   return (
@@ -358,6 +378,7 @@ function GroupRows({ group }: { group: Item }) {
         <Link key={`${t.id}-${t.shown_amount}`} to={`/umsaetze?id=${t.id}`}><span className="ellipsis">{t.payee || t.purpose}</span><span className="num">{eur(-t.shown_amount!)}</span></Link>
       ))}
       {data && !more && data.length > 6 && <button type="button" className="text-button" onClick={() => setMore(true)}>Alle {data.length} zeigen</button>}
+      {group.tag && <Link to={`/mehr/urlaube/${group.tag}`}>Gesamtkosten ansehen</Link>}
     </div>
   )
 }

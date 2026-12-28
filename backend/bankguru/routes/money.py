@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
 
-from .. import contracts, stats
+from .. import contracts, stats, tags
 from ..categorize import engine, rules
 from ..db import placeholders, tx
 from ..ingest import set_balance
@@ -48,6 +48,7 @@ def overview(conn: Conn, user: User, space: str = "all", month: Month | None = N
     return stats.overview(conn, spaces, month) | {
         "limits": stats.limits(conn, spaces, month),
         "coming": coming,
+        "trips": tags.running(conn, spaces, space_ids(conn, user)),
         "first_month": first,
         "last_month": last,
         "review": review,
@@ -63,9 +64,10 @@ def overview_group(
     side: Literal["income", "expense", "saving"],
     name: str,
     space: str = "all",
+    tag: int | None = None,
 ):
     spaces = chosen_spaces(conn, user, space)
-    found = stats.group_lines(conn, spaces, month, side, name)
+    found = stats.group_lines(conn, spaces, month, side, name, tag)
     items = {t["id"]: t for t in _items(conn, user, list({x.tx_id for x in found}), spaces)}
     # A split booking shows up with the part that belongs here.
     return [items[x.tx_id] | {"shown_amount": x.amount} for x in found]
@@ -120,6 +122,16 @@ def _items(conn, user, ids: list[int], spaces: list[int] | None = None) -> list[
         splits.setdefault(s["transaction_id"], []).append(
             {"category_id": s["category_id"], "category": s["category"], "amount": s["amount"], "note": s["note"]}
         )
+    labels: dict[int, list] = {}
+    for g in conn.execute(
+        f"""SELECT x.transaction_id, g.id, g.name, g.space_id, g.separate FROM tagged x JOIN tags g ON g.id = x.tag_id
+            JOIN members m ON m.space_id = g.space_id AND m.user_id = ?
+            WHERE x.skipped = 0 AND x.transaction_id IN ({marks}) ORDER BY g.separate DESC, g.name""",
+        (user["id"], *ids),
+    ):
+        labels.setdefault(g["transaction_id"], []).append(
+            {"id": g["id"], "name": g["name"], "space_id": g["space_id"], "separate": bool(g["separate"])}
+        )
     popular = {s: _popular(conn, s) for s in {r["space_id"] for r in rows if r["open"]}}
     shown = (
         "id", "date", "amount", "payee", "raw_payee", "purpose", "notes", "counter_iban", "booking_text",
@@ -153,6 +165,8 @@ def _items(conn, user, ids: list[int], spaces: list[int] | None = None) -> list[
         if r["dup_of"]:
             item["duplicate"] = {"date": r["dup_date"], "payee": r["dup_payee"], "purpose": r["dup_purpose"]}
         result[r["id"]] = item
+    for tx_id, item in result.items():
+        item["tags"] = labels.get(tx_id, [])
     return [result[i] for i in ids if i in result]
 
 
@@ -218,7 +232,11 @@ def transactions(
         fields = ["t.raw_payee", "t.purpose", "t.notes"]
         parts = [f"{f} LIKE ? ESCAPE '\\'" for f in ("t.payee", "c.name")]
         parts += [f"t.own = 1 AND {f} LIKE ? ESCAPE '\\'" for f in fields]
-        args += [like] * len(parts)
+        parts.append(
+            f"""EXISTS (SELECT 1 FROM tagged x JOIN tags g ON g.id = x.tag_id WHERE x.transaction_id = t.id
+                AND x.skipped = 0 AND g.space_id IN ({marks}) AND g.name LIKE ? ESCAPE '\\')"""
+        )
+        args += [*[like] * (len(parts) - 1), *spaces, like]
         if re.fullmatch(r"-?[\d.]+(,\d{1,2})?", word):  # "54,23" finds the amount
             parts.append("abs(t.amount) = ?" if "," in word else "abs(t.amount) / 100 = ?")
             digits = word.lstrip("-").replace(".", "")
@@ -294,6 +312,7 @@ def change_transaction(tx_id: int, body: TxChange, conn: Conn, user: User):
                     raise HTTPException(400, "Eine Umbuchung braucht zwei verschiedene Konten.")
             _clear(conn, tx_id)
             conn.execute("DELETE FROM shares WHERE transaction_id = ?", (tx_id,))
+            conn.execute("DELETE FROM tagged WHERE transaction_id = ?", (tx_id,))
             engine.link_transfer(conn, tx_id, body.transfer_account_id)
             conn.execute(
                 "UPDATE transactions SET cat_source = 'manual', cat_reason = 'Von dir als Umbuchung markiert' "
@@ -349,13 +368,16 @@ def share(tx_id: int, body: Share, conn: Conn, user: User):
                DO UPDATE SET space_id = excluded.space_id, category_id = excluded.category_id""",
             (tx_id, body.space_id, body.category_id, user["id"]),
         )
+        tags.tidy(conn, tx_id)
     return _items(conn, user, [tx_id])[0]
 
 
 @router.delete("/transactions/{tx_id}/share")
 def unshare(tx_id: int, conn: Conn, user: User):
-    own_transaction(conn, user, tx_id)
-    conn.execute("DELETE FROM shares WHERE transaction_id = ?", (tx_id,))
+    with tx(conn):
+        own_transaction(conn, user, tx_id)
+        conn.execute("DELETE FROM shares WHERE transaction_id = ?", (tx_id,))
+        tags.tidy(conn, tx_id)
     return {"ok": True}
 
 

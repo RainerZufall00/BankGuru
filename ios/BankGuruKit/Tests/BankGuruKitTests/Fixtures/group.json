@@ -24,7 +24,8 @@
   "shared": null,
   "share": null,
   "suggestions": [],
-  "shown_amount": -2108
+  "shown_amount": -2108,
+  "tags": []
  },
  {
   "id": 233,
@@ -51,6 +52,7 @@
   "shared": null,
   "share": null,
   "suggestions": [],
-  "shown_amount": -3892
+  "shown_amount": -3892,
+  "tags": []
  }
 ]

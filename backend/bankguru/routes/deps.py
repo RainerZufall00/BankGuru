@@ -86,6 +86,10 @@ def own_rule(conn, user, rule_id: int):
     return _own(conn, user, "SELECT * FROM rules WHERE id = ?", rule_id, "Diese Regel")
 
 
+def own_tag(conn, user, tag_id: int):
+    return _own(conn, user, "SELECT * FROM tags WHERE id = ?", tag_id, "Diesen Urlaub oder Tag")
+
+
 def own_transaction(conn, user, tx_id: int):
     return _own(
         conn,

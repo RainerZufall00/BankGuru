@@ -186,6 +186,11 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - Vorschläge vom lokalen KI-Modell für offene Umsätze, bestätigt wird von Hand
 - Mitteilungen über offene Umsätze und Monatslimits, erzeugt auf dem iPhone und ohne Dienst dazwischen
 - Noch offen: wie gut das Modell deutsche Buchungstexte versteht
+- Bau und Tests laufen bei GitHub, veröffentlicht wird per Knopfdruck unter „Actions“, installiert über SideStore
+
+**6. Urlaube und Tags** (gebaut)
+- Urlaube und Projekte als eigener Posten mit Gesamtkosten, ohne den normalen Monat und die Limits zu verändern
+- Vorschläge aus dem Zeitraum sowie von davor und danach, freie Tags als reine Etiketten
 
 ## Gibt es das schon?
 
@@ -210,4 +215,4 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 
 1. Welches iPhone ist vorhanden? Das lokale Modell braucht ein Gerät mit Apple Intelligence (ab iPhone 15 Pro).
 2. Worauf läuft der Container, z. B. NAS, Raspberry Pi oder Mini-PC?
-3. Bleibt der Name? „BankGuru“ liegt nah an „Finanzguru“, und „Bank“ ist als Bezeichnung in Deutschland geschützt (§ 39 KWG). Vor einer Veröffentlichung klären.
+3. Bleibt der Name? „BankGuru“ liegt nah an „Finanzguru“, laut Impressum eine eingetragene Marke, und „Bank“ ist als Bezeichnung in Deutschland geschützt (§ 39 KWG). Vor einer Veröffentlichung klären.

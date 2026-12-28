@@ -45,6 +45,11 @@ public enum Format {
         return String(format: "%04d-%02d", c.year ?? 0, c.month ?? 0)
     }
 
+    /// A day as the server reads it: 2027-05-31
+    public static func iso(_ date: Date, calendar: Calendar = .current) -> String {
+        month(of: date, calendar: calendar) + String(format: "-%02d", calendar.component(.day, from: date))
+    }
+
     public static func rhythm(_ months: Int) -> String {
         switch months {
         case 1: "monatlich"
@@ -58,6 +63,7 @@ public enum Format {
     public static func count(_ n: Int, _ one: String, _ many: String) -> String { "\(n) \(n == 1 ? one : many)" }
 
     public static func compare(_ g: Slice) -> String {
+        if g.tag != nil { return "zählt extra, nicht zum normalen Monat" }
         guard let normal = g.normal, !g.open else { return "" }
         if normal == 0 { return "kommt in einem normalen Monat nicht vor" }
         let diff = g.amount - normal

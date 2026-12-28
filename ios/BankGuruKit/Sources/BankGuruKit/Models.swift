@@ -24,7 +24,9 @@ public struct Slice: Decodable, Sendable, Identifiable, Hashable {
     public let normal: Int?
     public let above: Bool
     public let open: Bool
-    public var id: String { name }
+    /// The holiday or project behind it; it may be named like a category.
+    public let tag: Int?
+    public var id: String { tag.map { "#\($0)" } ?? name }
 }
 
 public struct Limit: Decodable, Sendable, Hashable {
@@ -45,12 +47,48 @@ public struct Due: Decodable, Sendable, Identifiable {
     public let next: String
 }
 
+/// Bookings that may belong to a holiday.
+public struct Waiting: Decodable, Sendable, Identifiable, Hashable {
+    public let id: Int
+    public let name: String
+    public let count: Int
+}
+
+/// A holiday or project (separate) or a plain tag.
+public struct Trip: Decodable, Sendable, Identifiable, Hashable {
+    public let id: Int
+    public let spaceId: Int
+    public let name: String
+    public let separate: Bool
+    public let start, end, first, last: String?
+    public let total, count: Int
+
+    public var period: String {
+        guard let from = start ?? first else { return "" }
+        guard let to = end ?? (start == nil ? last : nil) else { return "seit \(Format.fullDay(from))" }
+        if from == to { return Format.fullDay(from) }
+        return "\(from.prefix(4) == to.prefix(4) ? Format.day(from) : Format.fullDay(from)) bis \(Format.fullDay(to))"
+    }
+}
+
+public struct TripDetail: Decodable, Sendable {
+    public struct Part: Decodable, Sendable, Hashable {
+        public let name: String
+        public let amount: Int
+    }
+
+    public let categories: [Part]
+    /// suggested: from the time of the holiday; around: before and after
+    public let items, suggested, around: [Booking]
+}
+
 public struct Overview: Decodable, Sendable {
     public let month: String
     public let income, expense, saving: [Slice]
     public let earned, spent, saved, left: Int
     public let limits: [Limit]
     public let coming: [Due]
+    public let trips: [Waiting]
     public let firstMonth, lastMonth: String?
     public let review: [Booking]
     public let reviewCount: Int
@@ -87,6 +125,7 @@ public struct Booking: Decodable, Sendable, Identifiable, Hashable {
     public let open: Bool
     public let splits: [Split]
     public let shared: Shared?
+    public let tags: [Named]
     public let suggestions: [Named]
     public let shownAmount: Int?
 
