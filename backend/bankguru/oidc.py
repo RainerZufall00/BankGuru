@@ -34,6 +34,7 @@ class Login:
     verifier: str
     link_user: int | None
     until: float
+    app: str = ""  # challenge of the phone app that wants the result
 
 
 @dataclass
@@ -45,6 +46,7 @@ class Person:
 
 _logins: dict[str, Login] = {}
 _lock = threading.Lock()
+_app_codes: dict[str, tuple[int, str, float]] = {}  # code -> user, challenge, until
 _metadata: tuple[float, dict] | None = None
 
 
@@ -82,11 +84,11 @@ def metadata() -> dict:
     return found
 
 
-def start(link_user: int | None) -> tuple[str, str]:
+def start(link_user: int | None, app: str = "") -> tuple[str, str]:
     """(address of the provider, cookie value for this browser)"""
     about = metadata()
     state, browser = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
-    login = Login(browser, secrets.token_urlsafe(24), secrets.token_urlsafe(48), link_user, time.monotonic())
+    login = Login(browser, secrets.token_urlsafe(24), secrets.token_urlsafe(48), link_user, time.monotonic(), app)
     login.until += LOGIN_SECONDS
     with _lock:
         for old in [k for k, v in _logins.items() if v.until < time.monotonic()]:
@@ -94,7 +96,6 @@ def start(link_user: int | None) -> tuple[str, str]:
         while len(_logins) >= 1000:  # nobody has to be logged in to start one
             del _logins[next(iter(_logins))]
         _logins[state] = login
-    challenge = base64.urlsafe_b64encode(hashlib.sha256(login.verifier.encode()).digest()).rstrip(b"=").decode()
     query = {
         "response_type": "code",
         "client_id": settings.oidc_client_id,
@@ -102,15 +103,42 @@ def start(link_user: int | None) -> tuple[str, str]:
         "scope": "openid profile",
         "state": state,
         "nonce": login.nonce,
-        "code_challenge": challenge,
+        "code_challenge": _challenge(login.verifier),
         "code_challenge_method": "S256",
     }
     address = about["authorization_endpoint"]
     return f"{address}{'&' if '?' in address else '?'}{urlencode(query)}", browser
 
 
-def finish(state: str, browser: str | None, code: str) -> tuple[Person, int | None]:
-    """Who has logged in, and which user wanted to connect this login with their account."""
+def _challenge(verifier: str) -> str:
+    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+
+
+def app_code(user_id: int, challenge: str) -> str:
+    """The browser hands this to the phone app. Another app that catches it lacks the verifier."""
+    code = secrets.token_urlsafe(32)
+    with _lock:
+        for old in [k for k, v in _app_codes.items() if v[2] < time.monotonic()]:
+            del _app_codes[old]
+        _app_codes[code] = (user_id, challenge, time.monotonic() + 120)
+    return code
+
+
+def app_user(code: str, verifier: str) -> int:
+    with _lock:
+        user_id, challenge, until = _app_codes.pop(code, (0, "", 0.0))
+    if until < time.monotonic() or not _same(challenge, _challenge(verifier)):
+        raise OidcError("Die Anmeldung ist abgelaufen. Bitte versuche es noch einmal.")
+    return user_id
+
+
+def for_app(state: str) -> bool:
+    login = _logins.get(state)
+    return bool(login and login.app)
+
+
+def finish(state: str, browser: str | None, code: str) -> tuple[Person, Login]:
+    """Who has logged in, and what the login was started for."""
     with _lock:
         login = _logins.get(state)
         # Only the browser that started may finish, and only once.
@@ -137,7 +165,7 @@ def finish(state: str, browser: str | None, code: str) -> tuple[Person, int | No
     tokens = _fetch("POST", about["token_endpoint"], data=form, auth=auth)
     claims = _claims(about, str(tokens.get("id_token") or ""), login.nonce)
     name = next((str(claims[k]) for k in ("preferred_username", "name", "nickname") if claims.get(k)), "")
-    return Person(about["issuer"], str(claims["sub"]), name.strip()[:60]), login.link_user
+    return Person(about["issuer"], str(claims["sub"]), name.strip()[:60]), login
 
 
 def _same(a: str, b: str) -> bool:

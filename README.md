@@ -53,11 +53,18 @@ Unter „Konten“, „Bank verbinden“. Braucht eine Bank bei jedem Abruf dein
 |---|---|---|
 | **FinTS** (DKB, Volksbank und andere) | Kostenlose Produkt-ID auf [fints.org](https://www.fints.org/de/hersteller/produktregistrierung) beantragen, das kann einige Wochen dauern | nur du und die Bank |
 | **comdirect** | API-Zugang im persönlichen Bereich freischalten, du bekommst Client-ID und Client-Secret | nur du und die Bank |
+| **Trade Republic** (inoffiziell) | keine, nur Handynummer und PIN | nur du und Trade Republic |
 | **Enable Banking** | Konto und Anwendung auf [enablebanking.com](https://enablebanking.com/) anlegen | zusätzlich Enable Banking |
 
 **DKB mit beidem:** Verbinde die DKB über FinTS und danach über Enable Banking. Enable Banking übernimmt das Girokonto und ruft es im Hintergrund ab, das Depot bleibt bei FinTS.
 
 **Enable Banking ohne https:** Trage bei Enable Banking und in BankGuru `https://localhost/eb` als Rücksprung-Adresse ein. Nach der Anmeldung zeigt der Browser dann eine Fehlerseite. Kopiere deren Adresse in das Feld bei BankGuru. Ob Enable Banking diese Adresse annimmt, ist noch nicht geprüft.
+
+**Trade Republic:** Es gibt keine offizielle Schnittstelle. BankGuru nutzt dafür die freie Bibliothek [pytr](https://pypi.org/project/pytr/) und liest nur Bestand, Kurse und Guthaben. Du bestätigst die Anmeldung in der App, danach ruft BankGuru das Depot bis zu 24 Stunden von selbst ab. Käufe, Verkäufe und Dividenden kommen weiter aus der CSV-Datei.
+
+- Der Zugang kann jederzeit ausfallen, und Trade Republic könnte ihn untersagen oder dein Konto deswegen einschränken.
+- Meldet BankGuru, dass die Version nicht mehr angenommen wird, hilft meist ein Update. Wer die aktuelle Versionsnummer der Web-App kennt, kann sie übergangsweise als `BANKGURU_TR_APP_VERSION` setzen.
+- Den Schutz vor automatischen Zugriffen umgeht BankGuru nicht. Verlangt Trade Republic ihn, bleibt nur die CSV-Datei.
 
 **comdirect:** Lehne Freigaben nicht mehrmals hintereinander ab. Nach fünf offenen TAN-Anfragen sperrt die Bank das Verfahren. BankGuru warnt nach drei.
 
@@ -65,7 +72,7 @@ Unter „Konten“, „Bank verbinden“. Braucht eine Bank bei jedem Abruf dein
 
 Exportiere beim Broker alle Transaktionen als CSV-Datei, möglichst über den ganzen Zeitraum, und wähle sie unter „Mehr“, „Import“, „Depot“ aus. Eine spätere, längere Datei ergänzt nur, was neu ist.
 
-- **Kurse:** Die Dateien enthalten keine aktuellen. BankGuru rechnet mit dem Kurs deines letzten Kaufs oder Verkaufs, bis du unter „Konten“ einen neueren einträgst. Eine Kursabfrage im Internet gibt es bewusst nicht.
+- **Kurse:** Die Dateien enthalten keine aktuellen. BankGuru rechnet mit dem Kurs deines letzten Kaufs oder Verkaufs, bis du unter „Konten“ einen neueren einträgst oder Trade Republic als Bank verbindest. Eine Kursabfrage im Internet gibt es bewusst nicht.
 - **Trade Republic:** Der Aufbau der Datei stammt aus der [Beschreibung eines anderen Projekts](https://github.com/aritzmmartinez/libtraderepublic), nicht aus einer echten Datei.
 - **finanzen.net zero:** Für den Aufbau habe ich keine Beschreibung gefunden. BankGuru sucht nach üblichen Spalten wie Datum, ISIN, Anzahl und Kurs. Klappt das nicht, nennt die Fehlermeldung die gefundenen Spalten.
 

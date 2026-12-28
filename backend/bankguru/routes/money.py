@@ -680,7 +680,7 @@ def accounts(conn: Conn, user: User):
         )
     rows = conn.execute(
         f"""SELECT a.*, s.name AS space, c.id AS connection_id, c.last_sync, c.user_id AS owner,
-              EXISTS (SELECT 1 FROM trades t WHERE t.account_id = a.id) AS from_file,
+              b.account_id IS NULL AND EXISTS (SELECT 1 FROM trades t WHERE t.account_id = a.id) AS from_file,
               (SELECT coalesce(sum(amount), 0) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0) AS booked,
               (SELECT max(date) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0
                  AND t.flow != 'opening') AS newest

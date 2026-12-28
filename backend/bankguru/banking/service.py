@@ -11,13 +11,14 @@ import time
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
-from .. import security
+from .. import depots, security
 from ..db import connect, tx
 from ..ingest import ingest, set_balance
 from .base import BankAccount, BankError, Cancelled, NeedsUser, Provider
 from .comdirect import Comdirect
 from .enablebanking import EnableBanking
 from .fints import Fints
+from .traderepublic import TradeRepublic
 
 log = logging.getLogger("bankguru.sync")
 
@@ -25,6 +26,7 @@ PROVIDERS: dict[str, type[Provider]] = {
     "fints": Fints,
     "comdirect": Comdirect,
     "enablebanking": EnableBanking,
+    "traderepublic": TradeRepublic,
 }
 ANSWER_SECONDS = 300
 AUTO_EVERY = timedelta(hours=8)  # banks allow about four unattended fetches a day
@@ -80,7 +82,7 @@ class Job:
             raise Cancelled
 
     def ask(self, prompt: dict):
-        """Shows prompt and waits for the answer. prompt['kind']: pin, tan, choose, accounts."""
+        """Shows prompt and waits for the answer. prompt['kind']: pin, tan, text, choose, accounts."""
         if not self.interactive:
             raise NeedsUser
         self.approvals += prompt["kind"] == "tan"
@@ -229,8 +231,11 @@ def _sync(conn, job: Job) -> None:
         secrets = user_secret(conn, row["user_id"], "enablebanking")
         if not secrets or not state.get("accounts"):
             raise BankError("Dieses Konto ist noch nicht mit Enable Banking verbunden.")
-    elif not secrets.get("pin"):
-        secrets["pin"] = job.pin or job.ask({"kind": "pin", "text": f"Bitte gib die PIN für „{row['name']}“ ein."})
+    elif job.pin:
+        secrets["pin"] = job.pin
+    # Trade Republic asks by itself, because a login that still holds needs no PIN.
+    elif not secrets.get("pin") and row["provider"] != "traderepublic":
+        secrets["pin"] = job.ask({"kind": "pin", "text": f"Bitte gib die PIN für „{row['name']}“ ein."})
 
     def save_state():
         conn.execute("UPDATE connections SET state = ? WHERE id = ?", (security.encrypt(state), row["id"]))
@@ -238,7 +243,7 @@ def _sync(conn, job: Job) -> None:
     product_id = conn.execute("SELECT value FROM settings WHERE key = 'fints_product_id'").fetchone()
     config = json.loads(row["config"]) | {"product_id": product_id["value"] if product_id else ""}
     job.save_state = save_state
-    summary = {"new": 0, "known": 0, "unsure": 0, "accounts": []}
+    summary = {"new": 0, "known": 0, "unsure": 0, "depots": 0, "accounts": []}
     try:
         with PROVIDERS[row["provider"]](config, secrets, state, job) as bank:
             job.status("Lese die Konten")
@@ -257,12 +262,8 @@ def _sync(conn, job: Job) -> None:
                     if fetched.balance is not None:
                         set_balance(conn, account_id, fetched.balance, fetched.balance_at)
                     if fetched.holdings is not None:
-                        conn.execute("DELETE FROM holdings WHERE account_id = ?", (account_id,))
-                        conn.executemany(
-                            "INSERT OR REPLACE INTO holdings (account_id, isin, name, quantity, value, as_of)"
-                            " VALUES (?, ?, ?, ?, ?, ?)",
-                            [(account_id, h.isin, h.name, h.quantity, h.value, h.as_of) for h in fetched.holdings],
-                        )
+                        depots.set_holdings(conn, account_id, fetched.holdings)
+                summary["depots"] += fetched.holdings is not None
                 summary["new"] += len(result.new)
                 summary["known"] += result.known
                 summary["unsure"] += result.unsure
@@ -295,6 +296,13 @@ def _since(conn, account_id: int, connection_id: int) -> str:
     return max(start, row["sync_from"] or start)
 
 
+def _same(account: BankAccount, known) -> bool:
+    if account.iban:
+        return known["iban"] == account.iban
+    # A depot has no IBAN. One that was filled from files so far usually carries the broker's name.
+    return account.kind == known["kind"] == "depot" and account.name.lower() in known["name"].lower()
+
+
 def _link_accounts(conn, job: Job, row, accounts: list[BankAccount]) -> dict[str, int | None]:
     """Which bank account belongs to which account; asks the user about new ones."""
     known = {
@@ -317,16 +325,19 @@ def _link_accounts(conn, job: Job, row, accounts: list[BankAccount]) -> dict[str
         """SELECT a.id, a.name, a.iban, a.kind, s.name AS space, c.name AS source FROM accounts a
            JOIN members m ON m.space_id = a.space_id JOIN spaces s ON s.id = a.space_id
            LEFT JOIN bank_accounts b ON b.account_id = a.id LEFT JOIN connections c ON c.id = b.connection_id
-           WHERE m.user_id = ? AND a.closed = 0 AND c.id IS NOT ?""",
+           WHERE m.user_id = ? AND a.closed = 0 AND c.id IS NOT ?
+           ORDER BY NOT EXISTS (SELECT 1 FROM trades t WHERE t.account_id = a.id), a.id""",
         (row["user_id"], row["id"]),
     ).fetchall()
-    same = {a.external_id: next((u for u in usable if a.iban and u["iban"] == a.iban), None) for a in unknown}
+    same = {a.external_id: next((u for u in usable if _same(a, u)), None) for a in unknown}
 
     def suggest(account: BankAccount) -> str:
         """Enable Banking is only added to fetch in the background, so there it takes the account over."""
         match = same[account.external_id]
         if not match:
             return "create"
+        if account.kind == "depot" and not match["source"]:
+            return "link"
         return "skip" if match["source"] and row["provider"] != "enablebanking" else "link"
 
     answer = job.ask(
@@ -379,6 +390,8 @@ def _link_accounts(conn, job: Job, row, accounts: list[BankAccount]) -> dict[str
 
 def may_run_alone(conn, row) -> bool:
     """Never where a fetch would make the user's phone ask for an approval."""
+    if row["provider"] == "traderepublic":  # as long as the login holds that the user has approved
+        return (security.decrypt(row["state"]) or {}).get("until", 0) > time.time()
     if row["needs_approval"] != 0:
         return False
     if row["provider"] == "enablebanking":
@@ -391,7 +404,8 @@ def run_due() -> list[Job]:
     try:
         limit = (datetime.now(UTC) - AUTO_EVERY).isoformat(timespec="seconds")
         rows = conn.execute(
-            "SELECT * FROM connections WHERE auto = 1 AND (last_try IS NULL OR last_try < ?)", (limit,)
+            "SELECT * FROM connections WHERE (auto = 1 OR provider = 'traderepublic') AND (last_try IS NULL OR last_try < ?)",
+            (limit,),
         ).fetchall()
         jobs = []
         for row in rows:

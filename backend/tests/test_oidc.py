@@ -205,3 +205,41 @@ def test_linking_needs_the_same_session(anna, sso):  # noqa: F811
 def test_secret_in_the_form_when_the_provider_wants_it(anna, sso):  # noqa: F811
     sso.methods = ["client_secret_post"]
     assert back(anna, sso, link=True) == "/mehr/zugang"
+
+
+# --- the phone app ---------------------------------------------------------------------------
+
+VERIFIER = "v" * 50
+
+
+def app_login(provider, browser=None):
+    """Up to the moment the browser hands over to the app; returns the address it opens."""
+    browser = browser or client()
+    first = browser.get("/api/oidc/app", params={"challenge": oidc._challenge(VERIFIER)}, follow_redirects=False)
+    assert first.status_code == 303
+    if first.headers["location"].startswith("bankguru://"):
+        return first.headers["location"]
+    last = browser.get(provider.approve(first.headers["location"]), follow_redirects=False)
+    assert last.status_code == 303 and "bankguru=" not in last.headers.get("set-cookie", "")
+    return last.headers["location"]
+
+
+def test_login_in_the_app(anna, sso):  # noqa: F811
+    back(anna, sso, link=True)
+    code = app_login(sso).removeprefix("bankguru://anmeldung?code=")
+    phone = client()
+    phone.ok("POST", "/oidc/app", json={"code": code, "verifier": VERIFIER})
+    assert phone.ok("GET", "/me")["username"] == "Anna"
+    client().fails("POST", "/oidc/app", json={"code": code, "verifier": VERIFIER})  # once only
+    # Another app that catches the address does not know the verifier, and the code is gone after that.
+    code = app_login(sso).removeprefix("bankguru://anmeldung?code=")
+    client().fails("POST", "/oidc/app", json={"code": code, "verifier": "x" * 50})
+    client().fails("POST", "/oidc/app", json={"code": code, "verifier": VERIFIER})
+
+
+def test_app_login_tells_what_went_wrong(anna, sso, monkeypatch):  # noqa: F811
+    address = unquote(app_login(sso))
+    assert address.startswith("bankguru://anmeldung?fehler=") and "noch kein Konto" in address
+    client().fails("GET", "/oidc/app?challenge=short", 422)
+    monkeypatch.setattr(settings, "oidc_issuer", "")
+    assert "nicht eingerichtet" in unquote(app_login(sso))

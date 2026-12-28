@@ -44,14 +44,14 @@ export function SyncDialog({ start, onClose }: { start: () => Promise<Job>; onCl
     refresh()
     onClose()
   }
-  const { new: added = 0, unsure = 0 } = job?.result ?? {}
+  const { new: added = 0, unsure = 0, depots = 0, accounts = [] } = job?.result ?? {}
   return (
     <Dialog title={over ? (error || job?.state === 'error' ? 'Abruf nicht möglich' : 'Abruf fertig') : 'Konto abrufen'} onClose={close}>
       {error || job?.state === 'error' ? (
         <Problem text={error || job!.message} />
       ) : job?.state === 'done' ? (
         <p>
-          {added ? `${plural(added, 'neuer Umsatz', 'neue Umsätze')}.` : 'Es gibt nichts Neues.'}
+          {added ? `${plural(added, 'neuer Umsatz', 'neue Umsätze')}.` : depots && depots === accounts.length ? 'Dein Depot ist aktuell.' : 'Es gibt nichts Neues.'}
           {unsure > 0 && ` ${plural(unsure, 'Umsatz ist möglicherweise', 'Umsätze sind möglicherweise')} doppelt, bitte prüfe das.`}
         </p>
       ) : job?.prompt ? (
@@ -103,9 +103,9 @@ function Question({ prompt, answer }: { prompt: Prompt; answer: (value: unknown)
         <Form onSubmit={() => text && send(text)}>
           <p>{prompt.text}</p>
           {prompt.image && <img className="tan-image" src={prompt.image} alt="Grafik zum Scannen mit der TAN-App" />}
-          <Field label={prompt.kind === 'pin' ? 'PIN' : 'TAN'}>
+          <Field label={{ pin: 'PIN', tan: 'TAN oder Code', text: 'Nummer' }[prompt.kind]}>
             {(id) => <input id={id} autoFocus autoComplete="off" type={prompt.kind === 'pin' ? 'password' : 'text'}
-              inputMode={prompt.kind === 'tan' ? 'numeric' : undefined} value={text} onChange={(e) => setText(e.target.value)} />}
+              inputMode={prompt.kind === 'pin' ? undefined : 'numeric'} value={text} onChange={(e) => setText(e.target.value)} />}
           </Field>
           <Button look="main" type="submit" disabled={!text}>Weiter</Button>
         </Form>

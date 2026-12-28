@@ -10,8 +10,11 @@ from types import SimpleNamespace
 root = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(root / "backend"), str(root / "backend" / "tests")]
 
+import pytr.api
+import requests
 import test_banks as fakes
 import test_oidc
+import test_traderepublic
 import uvicorn
 from bankguru import oidc
 from bankguru.app import app
@@ -40,7 +43,9 @@ if __name__ == "__main__":
     fints.BANKS[0]["url"] = bank.url
 
     fake_comdirect = fakes.FakeComdirect("P_TAN")
-    comdirect.requests.Session = lambda: fake_comdirect
+    comdirect.requests = SimpleNamespace(
+        **vars(requests) | {"Session": lambda: fake_comdirect}
+    )
 
     fake_enable = fakes.FakeEnable()
 
@@ -69,6 +74,13 @@ if __name__ == "__main__":
         ):  # the browser's request to the provider travels in the code, see run.cjs
             provider.codes[more["data"]["code"]] = json.loads(more["data"]["code"])
         return provider(method, url, **more)
+
+    trade = test_traderepublic.FakeTrade()
+    real = requests.Session.request
+    requests.Session.request = lambda session, method, url, **more: (
+        trade.request if url.startswith(test_traderepublic.HOST) else real
+    )(session, method, url, **more)
+    pytr.api.websockets.connect = trade.connect
 
     oidc.requests = SimpleNamespace(request=sso, RequestException=OSError)
 

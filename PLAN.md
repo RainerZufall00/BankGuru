@@ -178,7 +178,8 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - DKB und comdirect: Bestand kommt schon mit dem Bankabruf, Käufe und Verkäufe fehlen noch
 - Trade Republic und Zero per CSV, Kurse von Hand
 - Vermögensverlauf
-- Noch offen: optional pytr und eine freiwillige Kursabfrage
+- Trade Republic über `pytr`: Bestand, Kurse und Guthaben, nach Freigabe bis zu 24 Stunden automatisch
+- Noch offen: freiwillige Kursabfrage für finanzen.net zero
 
 **5. iOS-App**
 - Umsätze ansehen, lokale KI-Kategorisierung, Mitteilungen

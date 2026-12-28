@@ -5,7 +5,7 @@ from pathlib import Path
 from .config import settings
 
 # Later schema changes are appended here; the position is stored in PRAGMA user_version.
-MIGRATIONS = [(Path(__file__).parent / name).read_text() for name in ("schema.sql", "schema2.sql")]
+MIGRATIONS = [(Path(__file__).parent / name).read_text() for name in ("schema.sql", "schema2.sql", "schema3.sql")]
 
 
 def connect() -> sqlite3.Connection:
@@ -43,6 +43,8 @@ def init() -> None:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version > len(MIGRATIONS):
             raise RuntimeError("Die Datenbank stammt von einer neueren BankGuru-Version.")
+        # Off as SQLite wants it for replacing a table; has no effect inside a transaction.
+        conn.execute("PRAGMA foreign_keys = OFF")
         for number, script in enumerate(MIGRATIONS[version:], version + 1):
             conn.executescript(f"BEGIN; {script}; PRAGMA user_version = {number}; COMMIT;")
     finally:

@@ -1,6 +1,7 @@
 """Bank connections, fetches and the login at Enable Banking."""
 
 import json
+import re
 import secrets
 import time
 from datetime import date
@@ -86,7 +87,7 @@ def set_product_id(body: ProductId, conn: Conn, admin: Admin):
 
 
 class NewConnection(BaseModel):
-    provider: Literal["fints", "comdirect"]
+    provider: Literal["fints", "comdirect", "traderepublic"]
     name: Short
     login: Short
     pin: Short
@@ -113,6 +114,8 @@ def add_connection(body: NewConnection, conn: Conn, user: User):
             raise HTTPException(400, "Die FinTS-Adresse muss mit https:// beginnen.")
         config = {"blz": body.blz, "url": body.url}
         login["customer_id"] = body.customer_id
+    elif body.provider == "traderepublic":
+        login["login"] = _phone(body.login)
     else:
         if not body.client_id or not body.client_secret:
             raise HTTPException(400, "Bitte gib Client-ID und Client-Secret aus dem comdirect-Bereich an.")
@@ -122,6 +125,15 @@ def add_connection(body: NewConnection, conn: Conn, user: User):
         (user["id"], body.provider, body.name, json.dumps(config), security.encrypt(login)),
     ).lastrowid
     return {"id": new, "job": service.start(new, user["id"], pin=body.pin).view()}
+
+
+def _phone(text: str) -> str:
+    number = re.sub(r"[\s/().-]", "", text)
+    number = re.sub(r"^00", "+", number)
+    number = re.sub(r"^0", "+49", number)
+    if not re.fullmatch(r"\+[1-9]\d{6,14}", number):
+        raise HTTPException(400, "Bitte gib die Handynummer an, mit der du dich bei Trade Republic anmeldest.")
+    return number
 
 
 class ConnectionChange(BaseModel):
@@ -155,7 +167,7 @@ def change_connection(connection_id: int, body: ConnectionChange, conn: Conn, us
 
 
 def _why_not_alone(row) -> str:
-    if row["provider"] == "comdirect" or row["needs_approval"]:
+    if row["provider"] in ("comdirect", "traderepublic") or row["needs_approval"]:
         return "Diese Bank verlangt bei jedem Abruf eine Freigabe. Automatisch geht es deshalb nicht."
     if row["needs_approval"] is None:
         return "Rufe das Konto erst einmal selbst ab. Danach ist klar, ob es ohne Freigabe geht."

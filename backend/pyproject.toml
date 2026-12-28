@@ -17,6 +17,7 @@ dependencies = [
   "requests>=2.32",
   "fints==5.0.1",
   "mt-940==4.30.0",  # 5.x puts the IBAN into applicant_name, which fints 5.0.1 does not expect
+  "pytr==0.4.10",  # unofficial access to Trade Republic; banking/traderepublic.py uses its insides
   "tzdata",
 ]
 

@@ -267,6 +267,22 @@ async function main() {
     await shot('wealth')
     step('Depot-Datei, Kurs eintragen, Vermögensverlauf')
 
+    await button('Bank verbinden').click()
+    await button(/^Trade Republic/, dialog).click()
+    await dialog.getByLabel('Handynummer').fill('0170 1234567')
+    await dialog.getByLabel('PIN', { exact: true }).fill('1234')
+    await shot('trade-form')
+    await button('Verbinden', dialog).click()
+    await dialog.getByText('Bestätige die Anmeldung in der Trade-Republic-App.').waitFor()
+    await shot('trade-approve')
+    await button('Übernehmen', dialog).click()
+    await dialog.getByText('Dein Depot ist aktuell.').waitFor()
+    await button('Schließen', dialog).last().click()
+    await row.getByText('1.724,36').waitFor()
+    await p.getByText('danach bis zu 24 Stunden von selbst').waitFor()
+    await shot('trade-done')
+    step('Trade Republic: Freigabe in der App, Kurse, vorhandenes Depot übernehmen')
+
     // The provider only sends the browser back; what it was asked for travels in the code.
     const provider = (page) => page.context().route('https://sso.example/**', (route) => {
       const q = Object.fromEntries(new URL(route.request().url()).searchParams)

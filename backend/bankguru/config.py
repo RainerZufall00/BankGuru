@@ -24,6 +24,8 @@ class Settings:
     oidc_name: str = field(default_factory=lambda: _env("OIDC_NAME") or "Single Sign-on")
     oidc_auto_create: bool = field(default_factory=lambda: _env("OIDC_AUTO_CREATE", "0") == "1")
     password_login: bool = field(default_factory=lambda: _env("PASSWORD_LOGIN", "1") != "0")
+    # Which web app version to name at Trade Republic, if they refuse the one that pytr knows.
+    tr_app_version: str = field(default_factory=lambda: _env("TR_APP_VERSION").strip())
     allow_insecure_oidc: bool = False  # only for tests
     allow_insecure_banks: bool = False  # only tests talk to a bank server over plain http
 

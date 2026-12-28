@@ -19,6 +19,8 @@ services:
       BANKGURU_OIDC_NAME: ${BANKGURU_OIDC_NAME:-}
       BANKGURU_OIDC_AUTO_CREATE: ${BANKGURU_OIDC_AUTO_CREATE:-0}
       BANKGURU_PASSWORD_LOGIN: ${BANKGURU_PASSWORD_LOGIN:-1}
+      # Nur falls Trade Republic die Version ablehnt, siehe README.
+      BANKGURU_TR_APP_VERSION: ${BANKGURU_TR_APP_VERSION:-}
     volumes:
       - data:/data
       # Enthält den Schlüssel für die gespeicherten Bankzugänge. Getrennt von den Daten sichern.

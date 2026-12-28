@@ -7,7 +7,7 @@ import time
 from typing import Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -222,21 +222,64 @@ def oidc_start(body: OidcStart, request: Request, response: Response, conn: Conn
         raise HTTPException(400, "Die Anmeldung über einen Anmeldedienst ist nicht eingerichtet.")
     link_user = get_user(request, conn)["id"] if body.link else None
     url, browser = oidc.start(link_user)
+    _remember_browser(request, response, browser)
+    return {"url": url}
+
+
+def _remember_browser(request: Request, response: Response, browser: str) -> None:
     response.set_cookie(
         LOGIN_COOKIE, browser, max_age=oidc.LOGIN_SECONDS, httponly=True, samesite="lax", secure=_is_https(request)
     )
-    return {"url": url}
+
+
+APP_ADDRESS = "bankguru://anmeldung"  # only the phone app opens this
+Challenge = Annotated[str, Query(pattern=r"^[A-Za-z0-9_-]{43}$")]
+
+
+@router.get("/oidc/app")
+def oidc_app(challenge: Challenge, request: Request):
+    """The phone app opens this in a browser and gets a code back, which it trades for a session."""
+    try:
+        if not oidc.enabled():
+            raise oidc.OidcError("Die Anmeldung über einen Anmeldedienst ist nicht eingerichtet.")
+        url, browser = oidc.start(None, challenge)
+    except oidc.OidcError as e:
+        return RedirectResponse(f"{APP_ADDRESS}?fehler={quote(str(e))}", 303)
+    response = RedirectResponse(url, 303)
+    _remember_browser(request, response, browser)
+    return response
+
+
+class AppLogin(BaseModel):
+    code: Annotated[str, StringConstraints(max_length=100)]
+    verifier: Annotated[str, StringConstraints(min_length=43, max_length=128)]
+
+
+@router.post("/oidc/app")
+def oidc_app_login(body: AppLogin, request: Request, response: Response, conn: Conn):
+    user_id = oidc.app_user(body.code, body.verifier)
+    if not conn.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone():
+        raise HTTPException(400, "Dieses Konto gibt es nicht mehr.")
+    _log_in(conn, request, response, user_id)
+    return {"ok": True}
 
 
 @router.get("/oidc/callback")
 def oidc_callback(request: Request, conn: Conn, state: str = "", code: str = ""):
     """The provider sends the browser back here, so problems are shown by the interface, not as JSON."""
+    failed = "/?anmeldung="
     try:
         if not oidc.enabled():
             raise oidc.OidcError("Die Anmeldung über einen Anmeldedienst ist nicht eingerichtet.")
-        person, link_user = oidc.finish(state, request.cookies.get(LOGIN_COOKIE), code)
+        if oidc.for_app(state):
+            failed = f"{APP_ADDRESS}?fehler="
+        person, login = oidc.finish(state, request.cookies.get(LOGIN_COOKIE), code)
         with tx(conn):
-            if link_user is None:
+            link_user = login.link_user
+            if login.app:
+                code = oidc.app_code(_oidc_user(conn, person), login.app)
+                user_id, target = None, f"{APP_ADDRESS}?code={code}"
+            elif link_user is None:
                 user_id, target = _oidc_user(conn, person), "/"
             else:
                 current = security.session_user(conn, request.cookies.get(COOKIE))
@@ -250,7 +293,7 @@ def oidc_callback(request: Request, conn: Conn, state: str = "", code: str = "")
             if user_id:
                 _log_in(conn, request, response, user_id)
     except oidc.OidcError as e:
-        response = RedirectResponse(f"/?anmeldung={quote(str(e))}", 303)
+        response = RedirectResponse(failed + quote(str(e)), 303)
     response.delete_cookie(LOGIN_COOKIE)
     return response
 

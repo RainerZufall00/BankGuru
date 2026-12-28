@@ -55,6 +55,29 @@ def store(conn, account_id: int, trades: list[Trade], import_id: int | None) -> 
     return conn.total_changes - before
 
 
+def set_holdings(conn, account_id: int, holdings: list) -> None:
+    """What the bank says is in the depot right now."""
+    conn.execute("DELETE FROM holdings WHERE account_id = ?", (account_id,))
+    conn.executemany(
+        """INSERT OR REPLACE INTO holdings (account_id, isin, name, quantity, value, as_of, cost)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        [(account_id, h.isin, h.name, h.quantity, h.value, h.as_of, h.cost) for h in holdings],
+    )
+    if _trades(conn, account_id):  # the course over time uses them, too
+        conn.executemany(
+            "INSERT OR REPLACE INTO prices (account_id, isin, date, price) VALUES (?, ?, ?, ?)",
+            [
+                (account_id, h.isin, h.as_of, str(Decimal(h.value) / 100 / Decimal(h.quantity)))
+                for h in holdings
+                if h.as_of and Decimal(h.quantity) > 0
+            ],
+        )
+
+
+def fetched(conn, account_id: int) -> bool:
+    return bool(conn.execute("SELECT 1 FROM bank_accounts WHERE account_id = ?", (account_id,)).fetchone())
+
+
 def positions(trades: list) -> dict[str, Position]:
     """Average cost: selling half of the shares takes away half of what they cost."""
     result: dict[str, Position] = defaultdict(Position)
@@ -113,7 +136,9 @@ def incomplete(conn, account_id: int) -> bool:
 
 
 def rebuild(conn, account_id: int) -> None:
-    """Holdings and balance follow from the trades."""
+    """Holdings and balance follow from the trades, unless the bank tells them."""
+    if fetched(conn, account_id):
+        return
     trades = _trades(conn, account_id)
     conn.execute("DELETE FROM holdings WHERE account_id = ?", (account_id,))
     if not trades:
@@ -143,15 +168,21 @@ def rebuild(conn, account_id: int) -> None:
 
 
 def _depot_value(conn, account, trades: list, days: list[str]) -> list[int]:
-    if not trades:
-        points = conn.execute(
+    told = [
+        tuple(p)
+        for p in conn.execute(
             "SELECT date, balance FROM balance_history WHERE account_id = ? ORDER BY date", (account["id"],)
-        ).fetchall()
-        if points:
-            return [_at([tuple(p) for p in points], day) for day in days]
+        )
+    ]
+    if not trades:
+        if told:
+            return [_at(told, day) for day in days]
         return _account_value(conn, account, days)
-    prices, result = _prices(conn, account["id"], trades), []
+    prices, fed, result = _prices(conn, account["id"], trades), fetched(conn, account["id"]), []
     for day in days:
+        if told and fed and told[0][0] <= day:  # from then on the bank knows better than the files
+            result.append(_at(told, day))
+            continue
         held = positions([t for t in trades if t["date"] <= day])
         value = sum(
             cents(_at(prices[isin], day) * p.shares) if isin in prices else round(p.cost)

@@ -148,14 +148,14 @@ function AccountDialog({ account, onClose }: { account: Account | null; onClose:
   )
 }
 
-const PROVIDERS = { fints: 'FinTS', comdirect: 'comdirect-Schnittstelle', enablebanking: 'Enable Banking' }
+const PROVIDERS = { fints: 'FinTS', comdirect: 'comdirect-Schnittstelle', enablebanking: 'Enable Banking', traderepublic: 'inoffizieller Zugang' }
 
 function ConnectionCard({ c, sync, renew }: { c: Connection; sync: () => void; renew: () => void }) {
   const { busy, run } = useAction()
   const [dialog, setDialog] = useState<'pin' | 'delete' | ''>('')
   const [pin, setPin] = useState('')
   const expiring = c.days_left !== null && c.days_left < 14
-  const mode = c.auto ? 'wird automatisch abgerufen' : c.needs_approval || c.provider === 'comdirect' ? 'nur auf Knopfdruck, mit Freigabe' : 'nur auf Knopfdruck'
+  const mode = c.provider === 'traderepublic' ? 'auf Knopfdruck mit Freigabe, danach bis zu 24 Stunden von selbst' : c.auto ? 'wird automatisch abgerufen' : c.needs_approval || c.provider === 'comdirect' ? 'nur auf Knopfdruck, mit Freigabe' : 'nur auf Knopfdruck'
   return (
     <article className="card">
       <div className="line"><h3>{c.name}</h3><span className="muted">{ago(c.last_sync)}</span></div>
@@ -166,7 +166,7 @@ function ConnectionCard({ c, sync, renew }: { c: Connection; sync: () => void; r
         <Button look={expiring ? 'plain' : 'accent'} onClick={sync}>Jetzt abrufen</Button>
         {c.provider === 'enablebanking' && <Button look={expiring ? 'accent' : 'plain'} onClick={renew}>Erlaubnis erneuern</Button>}
       </div>
-      {c.provider !== 'comdirect' && c.needs_approval === false && (
+      {(c.provider === 'fints' || c.provider === 'enablebanking') && c.needs_approval === false && (
         <Check label="Automatisch abrufen" checked={c.auto} disabled={busy} onChange={(auto) => run(() => (auto && c.provider === 'fints' && !c.has_pin ? Promise.resolve(setDialog('pin')) : change('PATCH', `/connections/${c.id}`, { auto })))} />
       )}
       <details>
@@ -202,17 +202,19 @@ interface Options { fints_banks: { name: string; blz: string; url: string }[]; f
 
 function ConnectDialog({ renew, onClose }: { renew: Connection | null; onClose: () => void }) {
   const { data: options } = useApi<Options>('/bank-options')
-  const [way, setWay] = useState<'' | 'fints' | 'comdirect' | 'enablebanking'>(renew ? 'enablebanking' : '')
+  const [way, setWay] = useState<'' | 'fints' | 'comdirect' | 'enablebanking' | 'traderepublic'>(renew ? 'enablebanking' : '')
   return (
     <Dialog title={renew ? 'Erlaubnis erneuern' : 'Bank verbinden'} onClose={onClose}>
       {!options ? <p className="waiting">Einen Moment …</p> : way === '' ? (
         <div className="stack ways">
           <button type="button" onClick={() => setWay('fints')}><strong>DKB, Volksbank und andere</strong><span>Direkt mit der Bank über FinTS. Umsätze, Kontostand und bei manchen Banken das Depot.</span></button>
           <button type="button" onClick={() => setWay('comdirect')}><strong>comdirect</strong><span>Direkt über die Schnittstelle der Bank, mit Depot. Jeder Abruf braucht eine Freigabe.</span></button>
+          <button type="button" onClick={() => setWay('traderepublic')}><strong>Trade Republic</strong><span>Depot mit aktuellen Kursen, über einen inoffiziellen Zugang.</span></button>
           <button type="button" onClick={() => setWay('enablebanking')}><strong>Enable Banking</strong><span>Läuft automatisch im Hintergrund, ohne Depot. Deine Umsätze gehen dabei über diesen Dienstleister.</span></button>
         </div>
       ) : way === 'fints' ? <FintsForm options={options} onClose={onClose} />
         : way === 'comdirect' ? <ComdirectForm onClose={onClose} />
+        : way === 'traderepublic' ? <TradeRepublicForm onClose={onClose} />
         : <EnableForm options={options} renew={renew} onClose={onClose} />}
     </Dialog>
   )
@@ -293,6 +295,22 @@ function ComdirectForm({ onClose }: { onClose: () => void }) {
       {input('pin', 'PIN', true)}
       <KeepPin on={keep} set={setKeep} />
       <Button look="main" type="submit" disabled={busy || Object.values(f).some((v) => !v.trim())}>Verbinden</Button>
+    </Form>
+  )
+}
+
+function TradeRepublicForm({ onClose }: { onClose: () => void }) {
+  const { busy, connect } = useConnect(onClose)
+  const [f, setF] = useState({ login: '', pin: '' })
+  const [keep, setKeep] = useState(false)
+  return (
+    <Form onSubmit={() => connect({ provider: 'traderepublic', name: 'Trade Republic', ...f, save_pin: keep })}>
+      <p>BankGuru liest Bestand, Kurse und Guthaben. Käufe, Verkäufe und Dividenden kommen weiter aus der CSV-Datei.</p>
+      <p className="box warn">Trade Republic bietet dafür keine offizielle Schnittstelle. Der Zugang kann jederzeit ausfallen, und Trade Republic könnte ihn untersagen oder dein Konto deswegen einschränken.</p>
+      <Field label="Handynummer">{(id) => <input id={id} type="tel" autoComplete="off" value={f.login} onChange={(e) => setF({ ...f, login: e.target.value })} />}</Field>
+      <Field label="PIN">{(id) => <input id={id} type="password" inputMode="numeric" autoComplete="off" value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} />}</Field>
+      <KeepPin on={keep} set={setKeep} />
+      <Button look="main" type="submit" disabled={busy || !f.login.trim() || !f.pin}>Verbinden</Button>
     </Form>
   )
 }

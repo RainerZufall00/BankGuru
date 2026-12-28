@@ -30,7 +30,7 @@ def set_price(account_id: int, isin: str, body: Price, conn: Conn, user: User):
         known = conn.execute(
             "SELECT 1 FROM trades WHERE account_id = ? AND isin = ?", (account_id, isin)
         ).fetchone()
-        if not known:
+        if not known or depots.fetched(conn, account_id):
             raise HTTPException(400, "Für diese Position lässt sich kein Kurs eintragen.")
         conn.execute(
             "INSERT OR REPLACE INTO prices VALUES (?, ?, ?, ?)",

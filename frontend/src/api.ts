@@ -44,20 +44,20 @@ export interface Rule {
   actions: { op: string; field?: string; value: unknown }[]
 }
 export interface Connection {
-  id: number; provider: 'fints' | 'comdirect' | 'enablebanking'; name: string; last_sync: string | null
+  id: number; provider: 'fints' | 'comdirect' | 'enablebanking' | 'traderepublic'; name: string; last_sync: string | null
   valid_until: string | null; auto: boolean; needs_approval: boolean | null; error: string | null; has_pin: boolean
   config: { bank?: string; max_seconds?: number }; days_left: number | null; job_id: string | null
   accounts: { external_id: string; name: string; iban: string | null; account_id: number | null; account: string | null }[]
 }
 export interface Prompt {
-  id: string; kind: 'pin' | 'tan' | 'approve' | 'choose' | 'accounts'; text: string; image?: string | null
+  id: string; kind: 'pin' | 'tan' | 'text' | 'approve' | 'choose' | 'accounts'; text: string; image?: string | null
   options?: { value: string; label: string }[]
   accounts?: { external_id: string; name: string; kind: Kind; iban: string | null; suggestion: 'create' | 'link' | 'skip'; match: number | null }[]
   existing?: { id: number; name: string; space: string; source: string | null }[]
 }
 export interface Job {
   id: string; connection_id: number; state: 'running' | 'waiting' | 'done' | 'error'; message: string
-  prompt: Prompt | null; notes: string[]; result: { new?: number; known?: number; unsure?: number }
+  prompt: Prompt | null; notes: string[]; result: { new?: number; known?: number; unsure?: number; depots?: number; accounts?: string[] }
 }
 
 export class ApiError extends Error {

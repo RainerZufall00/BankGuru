@@ -427,5 +427,5 @@ def test_enable_banking_over_the_api(anna, ben, monkeypatch):
     anna.ok("POST", "/enablebanking/start", json=start | {"connection_id": c["id"]})
     sent = [b for m, p, b in fake.calls if p == "/auth"][-1]
     job = anna.ok("POST", "/enablebanking/finish", json={"code": "c2", "state": sent["state"]})
-    assert play(anna, job, {})["result"] == {"new": 0, "known": 2, "unsure": 0, "accounts": ["Girokonto"]}
+    assert play(anna, job, {})["result"] == {"new": 0, "known": 2, "unsure": 0, "depots": 0, "accounts": ["Girokonto"]}
     assert len(anna.ok("GET", "/connections")) == 1

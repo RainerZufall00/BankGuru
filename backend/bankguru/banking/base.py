@@ -34,6 +34,7 @@ class Holding:
     quantity: str
     value: int
     as_of: str | None = None
+    cost: int | None = None  # what was paid for it, if the bank says so
 
 
 @dataclass
