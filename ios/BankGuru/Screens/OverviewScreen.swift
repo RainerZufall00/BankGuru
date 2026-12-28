@@ -19,7 +19,8 @@ struct OverviewScreen: View {
                     if !o.limits.isEmpty { Section("Monatslimits") { ForEach(o.limits, id: \.self) { LimitRow(limit: $0) } } }
                     if !o.coming.isEmpty { Coming(due: o.coming) }
                 }
-                .task(id: o.review.map(\.id)) { await store.ideas.think(about: o.review, categories: store.categories) }
+                // The categories may arrive after the bookings.
+                .task(id: o.review.map(\.id) + [store.categories.count]) { await store.ideas.think(about: o.review, categories: store.categories) }
                 .toolbar { MonthMenu(first: o.firstMonth, last: o.lastMonth) }
             }
             .toolbar { SpaceMenu() }
@@ -52,10 +53,13 @@ private struct MonthMenu: ToolbarContent {
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             @Bindable var store = store
-            Picker("Monat", selection: $store.month) {
-                ForEach(months, id: \.self) { Text(Format.month($0)).tag($0) }
+            Menu {
+                Picker("Monat", selection: $store.month) {
+                    ForEach(months, id: \.self) { Text(Format.month($0)).tag($0) }
+                }
+            } label: {
+                MenuTitle(text: Format.month(store.month))
             }
-            .pickerStyle(.menu)
         }
     }
 }

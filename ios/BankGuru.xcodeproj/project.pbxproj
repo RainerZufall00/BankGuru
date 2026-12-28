@@ -10,13 +10,25 @@
 		B60000000000000000000001 /* BankGuruKit in Frameworks */ = {isa = PBXBuildFile; productRef = B60000000000000000000002 /* BankGuruKit */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		B60000000000000000000190 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B60000000000000000000060 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B60000000000000000000050;
+			remoteInfo = BankGuru;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
+		B60000000000000000000110 /* BankGuruUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BankGuruUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B60000000000000000000010 /* BankGuru.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BankGuru.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B60000000000000000000011 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		B60000000000000000000020 /* BankGuru */ = {isa = PBXFileSystemSynchronizedRootGroup; path = BankGuru; sourceTree = "<group>"; };
+		B60000000000000000000120 /* BankGuruUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = BankGuruUITests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -28,6 +40,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B60000000000000000000130 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -35,6 +54,7 @@
 			isa = PBXGroup;
 			children = (
 				B60000000000000000000020 /* BankGuru */,
+				B60000000000000000000120 /* BankGuruUITests */,
 				B60000000000000000000011 /* Info.plist */,
 				B60000000000000000000041 /* Products */,
 			);
@@ -44,6 +64,7 @@
 			isa = PBXGroup;
 			children = (
 				B60000000000000000000010 /* BankGuru.app */,
+				B60000000000000000000110 /* BankGuruUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -74,6 +95,27 @@
 			productReference = B60000000000000000000010 /* BankGuru.app */;
 			productType = "com.apple.product-type.application";
 		};
+		B60000000000000000000150 /* BankGuruUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B60000000000000000000172 /* Build configuration list for PBXNativeTarget "BankGuruUITests" */;
+			buildPhases = (
+				B60000000000000000000151 /* Sources */,
+				B60000000000000000000130 /* Frameworks */,
+				B60000000000000000000152 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B60000000000000000000191 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B60000000000000000000120 /* BankGuruUITests */,
+			);
+			name = BankGuruUITests;
+			productName = BankGuruUITests;
+			productReference = B60000000000000000000110 /* BankGuruUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -101,12 +143,20 @@
 			projectRoot = "";
 			targets = (
 				B60000000000000000000050 /* BankGuru */,
+				B60000000000000000000150 /* BankGuruUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		B60000000000000000000052 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B60000000000000000000152 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -123,7 +173,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B60000000000000000000151 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B60000000000000000000191 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B60000000000000000000050 /* BankGuru */;
+			targetProxy = B60000000000000000000190 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		B60000000000000000000081 /* Debug */ = {
@@ -208,6 +273,32 @@
 			};
 			name = Release;
 		};
+		B60000000000000000000183 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = de.bankguru.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = BankGuru;
+			};
+			name = Debug;
+		};
+		B60000000000000000000184 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = de.bankguru.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = BankGuru;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -225,6 +316,15 @@
 			buildConfigurations = (
 				B60000000000000000000083 /* Debug */,
 				B60000000000000000000084 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B60000000000000000000172 /* Build configuration list for PBXNativeTarget "BankGuruUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B60000000000000000000183 /* Debug */,
+				B60000000000000000000184 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

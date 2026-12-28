@@ -7,6 +7,8 @@ import SwiftUI
 @MainActor @Observable
 final class Ideas {
     private(set) var found: [Int: Named] = [:]
+    /// What went wrong last, for the settings.
+    private(set) var problem: String?
     private var asked: Set<Int> = []
     private var running = false
 
@@ -42,9 +44,12 @@ final class Ideas {
                 let idea = try await answer(question)
                 asked.insert(b.id)
                 if let idea { found[b.id] = idea }
+                problem = nil
             } catch {
                 // Refused or too long: the suggestions of the server are still there.
-                if !(error is CancellationError) { asked.insert(b.id) }
+                if error is CancellationError { return }
+                asked.insert(b.id)
+                problem = error.localizedDescription
             }
         }
     }

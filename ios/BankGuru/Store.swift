@@ -7,7 +7,10 @@ final class Store {
     private(set) var server: Server?
     private(set) var me: Me?
     private(set) var categories: [BookingCategory] = []
-    var space: Int?  // nil = everything
+    /// nil = everything
+    var space = UserDefaults.standard.object(forKey: "space") as? Int {
+        didSet { UserDefaults.standard.set(space, forKey: "space") }
+    }
     var month = Format.month(of: Date())
     /// Shown on the login screen, for example after the session has ended.
     var notice = ""
@@ -16,14 +19,6 @@ final class Store {
     let ideas = Ideas()
 
     init() {
-        #if DEBUG
-        // For screenshots in the simulator, see .github/workflows/ios.yml.
-        let given = ProcessInfo.processInfo.environment
-        if let address = given["BANKGURU_ADDRESS"].flatMap(URL.init(string:)), let token = given["BANKGURU_TOKEN"] {
-            server = Server(address: address, token: token)
-            return
-        }
-        #endif
         if let saved = Saved.load() { server = Server(address: saved.address, token: saved.token) }
     }
 
@@ -61,7 +56,7 @@ final class Store {
 
     func refresh() {
         version += 1
-        if me == nil { Task { await start() } }
+        Task { await start() }
     }
 
     /// Returns the words for the user, or nothing if there is nothing to say.

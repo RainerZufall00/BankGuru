@@ -1,4 +1,6 @@
-"""BankGuru on http://127.0.0.1:8766 with an empty database and simulated banks, for e2e/run.cjs."""
+"""BankGuru on http://127.0.0.1:8766 with an empty database and simulated banks, for e2e/run.cjs.
+
+With --demo it holds the demo data and a comdirect login instead, for the tests of the iOS app."""
 
 import json
 import sys
@@ -16,7 +18,7 @@ import test_banks as fakes
 import test_oidc
 import test_traderepublic
 import uvicorn
-from bankguru import oidc
+from bankguru import db, demo, oidc
 from bankguru.app import app
 from bankguru.banking import comdirect, enablebanking, fints
 from bankguru.config import settings
@@ -86,4 +88,7 @@ if __name__ == "__main__":
 
     (home / "key.pem").write_text(fakes.APP["private_key"])
     print(home / "key.pem", flush=True)
+    if "--demo" in sys.argv:
+        db.init()
+        demo.fill()
     uvicorn.run(app, port=8766, log_level="warning")

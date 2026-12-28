@@ -74,17 +74,19 @@ struct Banner: View {
 struct Line<Left: View>: View {
     let amount: String
     @ViewBuilder let left: Left
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline) {
-                left
-                Spacer(minLength: 12)
-                Text(amount).monospacedDigit()
-            }
+        if size.isAccessibilitySize {
             VStack(alignment: .leading) {
                 left
                 Text(amount).monospacedDigit()
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline) {
+                left
+                Spacer(minLength: 12)
+                Text(amount).monospacedDigit().fixedSize()
             }
         }
     }
@@ -111,6 +113,31 @@ struct Bar: View {
     }
 }
 
+/// What a toolbar menu shows while it is closed.
+struct MenuTitle: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(text)
+            Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+        }
+        .fixedSize()
+    }
+}
+
+/// Stands out on the coloured card, where the usual grey looks dirty.
+struct ChoiceStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Color.petrol)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(Color(.systemBackground), in: .capsule)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
 struct SpaceMenu: ToolbarContent {
     @Environment(Store.self) private var store
 
@@ -118,11 +145,14 @@ struct SpaceMenu: ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             @Bindable var store = store
             if let spaces = store.me?.spaces, spaces.count > 1 {
-                Picker("Bereich", selection: $store.space) {
-                    ForEach(spaces) { Text($0.name).tag(Int?.some($0.id)) }
-                    Text("Alles").tag(Int?.none)
+                Menu {
+                    Picker("Bereich", selection: $store.space) {
+                        ForEach(spaces) { Text($0.name).tag(Int?.some($0.id)) }
+                        Text("Alles").tag(Int?.none)
+                    }
+                } label: {
+                    MenuTitle(text: store.space.flatMap(store.spaceName) ?? "Alles")
                 }
-                .pickerStyle(.menu)
             }
         }
     }

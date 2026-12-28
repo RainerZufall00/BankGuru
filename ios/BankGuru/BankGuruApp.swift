@@ -22,18 +22,17 @@ struct BankGuruApp: App {
 
 struct RootView: View {
     @Environment(Store.self) private var store
-    @State private var tab = ProcessInfo.processInfo.environment["BANKGURU_TAB"] ?? "start"
 
     var body: some View {
         if store.server == nil {
             LoginView()
         } else {
-            TabView(selection: $tab) {
-                Tab("Übersicht", systemImage: "chart.bar.xaxis", value: "start") { OverviewScreen() }
-                Tab("Umsätze", systemImage: "list.bullet", value: "umsaetze") { BookingsScreen() }
-                Tab("Verträge", systemImage: "repeat", value: "vertraege") { ContractsScreen() }
-                Tab("Konten", systemImage: "building.columns", value: "konten") { AccountsScreen() }
-                Tab("Mehr", systemImage: "ellipsis", value: "mehr") { MoreScreen() }
+            TabView {
+                Tab("Übersicht", systemImage: "chart.bar.xaxis") { OverviewScreen() }
+                Tab("Umsätze", systemImage: "list.bullet") { BookingsScreen() }
+                Tab("Verträge", systemImage: "repeat") { ContractsScreen() }
+                Tab("Konten", systemImage: "building.columns") { AccountsScreen() }
+                Tab("Mehr", systemImage: "ellipsis") { MoreScreen() }
             }
         }
     }

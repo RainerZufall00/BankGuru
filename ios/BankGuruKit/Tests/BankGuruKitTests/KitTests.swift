@@ -79,7 +79,7 @@ final class KitTests: XCTestCase {
     }
 }
 
-/// Runs against a real server with demo data: BANKGURU_TEST_SERVER=http://127.0.0.1:8765 swift test
+/// Runs against "e2e/server.py --demo" after prepare.py: BANKGURU_TEST_SERVER=http://127.0.0.1:8766 swift test
 final class ServerTests: XCTestCase {
     func testWholeRound() async throws {
         guard let text = ProcessInfo.processInfo.environment["BANKGURU_TEST_SERVER"] else {
@@ -115,10 +115,24 @@ final class ServerTests: XCTestCase {
         let categories = try await server.categories()
         XCTAssertFalse(categories.isEmpty)
         let accounts = try await server.accounts()
-        XCTAssertEqual(accounts.count, 4)
+        XCTAssertEqual(accounts.count, 6)
         _ = try await server.contracts(space: nil)
         _ = try await server.wealth(space: nil)
-        _ = try await server.connections()
+        let banks = try await server.connections()
+        var job = try await server.startFetch(banks[0].id)
+        var answered = 0
+        for _ in 0..<100 where !job.isOver {
+            if let prompt = job.prompt {
+                XCTAssertEqual(prompt.kind, "tan")
+                try await server.answer(job.id, prompt: prompt.id, value: "654321")
+                answered += 1
+            }
+            try await Task.sleep(nanoseconds: 100_000_000)
+            job = try await server.job(job.id)
+        }
+        XCTAssertEqual(job.state, "done", job.message)
+        XCTAssertEqual(answered, 1)
+        XCTAssertEqual(job.result.new, 0)
         try await server.logout()
         do {
             _ = try await server.me()

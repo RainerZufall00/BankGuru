@@ -1,0 +1,110 @@
+import XCTest
+
+/// Taps through the app against "e2e/server.py --demo" after prepare.py. Every stop leaves a screenshot.
+final class WalkThrough: XCTestCase {
+    private let app = XCUIApplication()
+
+    @MainActor
+    func testWholeApp() {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch()
+
+        let address = app.textFields["192.168.1.10:8000"]
+        find(address).tap()
+        address.typeText("127.0.0.1:8766")
+        app.buttons["Weiter"].tap()
+        let name = app.textFields["Name"]
+        find(name)
+        XCTAssertTrue(app.buttons["Mit Heim-Login anmelden"].exists)
+        name.tap()
+        name.typeText("demo")
+        app.secureTextFields["Passwort"].tap()
+        app.secureTextFields["Passwort"].typeText("falsch")
+        app.buttons["Anmelden"].tap()
+        find(app.staticTexts["Name oder Passwort stimmt nicht."])
+        shot("01-anmeldung")
+        app.secureTextFields["Passwort"].tap()
+        app.secureTextFields["Passwort"].typeText("demo-passwort")
+        app.buttons["Anmelden"].tap()
+
+        find(app.staticTexts["Was war das?"])
+        // iOS offers to save the password, on top of the app.
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for later in [app.buttons["Nicht jetzt"], system.buttons["Nicht jetzt"], system.buttons["Not Now"]]
+        where later.waitForExistence(timeout: 2) { later.tap() }
+        // Apple's model may be missing on this Mac; the pictures show whether it answered.
+        _ = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Vorschlag'")).firstMatch.waitForExistence(timeout: 15)
+        shot("02-uebersicht")
+        app.buttons["Andere …"].tap()
+        find(app.navigationBars["Kategorie"])
+        shot("03-kategorie")
+        app.buttons["Lebensmittel"].firstMatch.tap()
+        let sorted = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Marktstand"])
+        wait(for: [sorted], timeout: 10)
+        app.swipeUp()
+        shot("04-uebersicht-unten")
+
+        app.tabBars.buttons["Umsätze"].tap()
+        let search = app.searchFields.firstMatch
+        find(search).tap()
+        search.typeText("marktstand")
+        let found = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Marktstand'")).firstMatch
+        find(found)
+        shot("05-suche")
+        app.cells.firstMatch.tap()
+        find(app.navigationBars["Umsatz"])
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lebensmittel'")).firstMatch.exists)
+        shot("06-umsatz")
+
+        app.tabBars.buttons["Verträge"].tap()
+        find(app.staticTexts["Laufende Kosten"])
+        shot("07-vertraege")
+
+        app.tabBars.buttons["Konten"].tap()
+        find(app.staticTexts["Bankkonten"])
+        shot("08-konten")
+        let fetch = app.buttons["Abrufen"]
+        for _ in 0..<5 where !(fetch.exists && fetch.isHittable) { app.swipeUp() }
+        shot("09-bankzugang")
+        fetch.tap()
+        let tan = app.textFields["TAN oder Code"]
+        find(tan).tap()
+        tan.typeText("654321")
+        shot("10-tan")
+        app.buttons["Weiter"].tap()
+        find(app.staticTexts["Alles auf dem neuesten Stand."])
+        shot("11-abgerufen")
+        app.buttons["Fertig"].tap()
+
+        app.tabBars.buttons["Mehr"].tap()
+        find(app.staticTexts["KI auf dem iPhone"])
+        shot("12-mehr")
+        // The session survives a restart, and logging out ends it.
+        app.terminate()
+        app.launch()
+        find(app.staticTexts["Wohin es ging"])
+        shot("13-neu-gestartet")
+        app.tabBars.buttons["Mehr"].tap()
+        find(app.buttons["Abmelden"]).tap()
+        shot("14-abmelden")
+        app.buttons.matching(identifier: "Abmelden").allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        find(app.staticTexts["Adresse deines Servers"])
+    }
+
+    @MainActor @discardableResult
+    private func find(_ element: XCUIElement, line: UInt = #line) -> XCUIElement {
+        let there = element.waitForExistence(timeout: 20)
+        if !there { shot("fehler") }
+        XCTAssertTrue(there, "\(element) fehlt", line: line)
+        return element
+    }
+
+    @MainActor
+    private func shot(_ name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+}
