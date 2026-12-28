@@ -1,0 +1,125 @@
+{
+ "month": "2026-12",
+ "income": [
+  {
+   "name": "Gehalt",
+   "amount": 342000,
+   "normal": 342000,
+   "above": false,
+   "open": false
+  },
+  {
+   "name": "Erstattungen",
+   "amount": 8640,
+   "normal": 0,
+   "above": false,
+   "open": false
+  }
+ ],
+ "expense": [
+  {
+   "name": "Miete & Wohnen",
+   "amount": 98000,
+   "normal": 98000,
+   "above": false,
+   "open": false
+  },
+  {
+   "name": "Übertrag in anderen Bereich",
+   "amount": 83900,
+   "normal": 60000,
+   "above": true,
+   "open": false
+  },
+  {
+   "name": "Lebensmittel",
+   "amount": 32867,
+   "normal": 38935,
+   "above": false,
+   "open": false
+  },
+  {
+   "name": "Kleidung",
+   "amount": 18390,
+   "normal": 0,
+   "above": true,
+   "open": false
+  }
+ ],
+ "saving": [
+  {
+   "name": "Sparen & Anlegen",
+   "amount": 40000,
+   "normal": 40000,
+   "above": false,
+   "open": false
+  }
+ ],
+ "earned": 350640,
+ "spent": 300617,
+ "saved": 40000,
+ "left": 10023,
+ "normal_spent": 262310,
+ "compared_months": 6,
+ "limits": [
+  {
+   "space_id": 1,
+   "category_id": 9,
+   "name": "Restaurant & Lieferdienst",
+   "limit": 12000,
+   "spent": 13333
+  },
+  {
+   "space_id": 1,
+   "category_id": 8,
+   "name": "Lebensmittel",
+   "limit": 45000,
+   "spent": 32867
+  }
+ ],
+ "coming": [],
+ "first_month": "2026-06",
+ "last_month": "2026-12",
+ "review": [
+  {
+   "id": 229,
+   "date": "2026-12-18",
+   "amount": -3140,
+   "payee": "Marktstand",
+   "raw_payee": "SUMUP *MARKTSTAND//BERLIN/DE",
+   "purpose": "Kartenzahlung",
+   "notes": "",
+   "counter_iban": null,
+   "booking_text": null,
+   "source": "demo",
+   "account_id": 1,
+   "account": "DKB",
+   "space_id": 1,
+   "category_id": null,
+   "category": null,
+   "cat_source": null,
+   "cat_reason": "",
+   "flow": "normal",
+   "transfer_account": null,
+   "open": true,
+   "splits": [],
+   "shared": null,
+   "share": null,
+   "suggestions": [
+    {
+     "id": 9,
+     "name": "Restaurant & Lieferdienst"
+    },
+    {
+     "id": 8,
+     "name": "Lebensmittel"
+    },
+    {
+     "id": 16,
+     "name": "Abos & Streaming"
+    }
+   ]
+  }
+ ],
+ "review_count": 1
+}

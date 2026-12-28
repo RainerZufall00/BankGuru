@@ -1,0 +1,91 @@
+[
+ {
+  "id": 1,
+  "name": "DKB",
+  "kind": "giro",
+  "iban": "DE02120300000000202051",
+  "space_id": 1,
+  "space": "Privat",
+  "last_sync": null,
+  "newest": "2026-12-25",
+  "balance": 416642,
+  "balance_at": null,
+  "in_stats": true,
+  "closed": false,
+  "connection_id": null,
+  "connected": false,
+  "holdings": [],
+  "from_file": false
+ },
+ {
+  "id": 2,
+  "name": "Tagesgeld",
+  "kind": "savings",
+  "iban": "DE02500105170137075030",
+  "space_id": 1,
+  "space": "Privat",
+  "last_sync": null,
+  "newest": "2026-12-03",
+  "balance": 800000,
+  "balance_at": null,
+  "in_stats": true,
+  "closed": false,
+  "connection_id": null,
+  "connected": false,
+  "holdings": [],
+  "from_file": false
+ },
+ {
+  "id": 4,
+  "name": "Haushaltskonto",
+  "kind": "giro",
+  "iban": "DE88100900001234567892",
+  "space_id": 2,
+  "space": "Family",
+  "last_sync": null,
+  "newest": "2026-12-19",
+  "balance": 288978,
+  "balance_at": null,
+  "in_stats": true,
+  "closed": false,
+  "connection_id": null,
+  "connected": false,
+  "holdings": [],
+  "from_file": false
+ },
+ {
+  "id": 3,
+  "name": "Trade Republic",
+  "kind": "depot",
+  "iban": null,
+  "space_id": 1,
+  "space": "Privat",
+  "last_sync": null,
+  "newest": null,
+  "balance": 419090,
+  "balance_at": "2026-12-01",
+  "in_stats": false,
+  "closed": false,
+  "connection_id": null,
+  "connected": false,
+  "holdings": [
+   {
+    "isin": "IE00B4L5Y983",
+    "name": "MSCI World ETF",
+    "quantity": "24.5",
+    "value": 255290,
+    "cost": 240695,
+    "as_of": "2026-12-01"
+   },
+   {
+    "isin": "DE0007164600",
+    "name": "SAP SE",
+    "quantity": "7",
+    "value": 163800,
+    "cost": 155400,
+    "as_of": "2026-12-01"
+   }
+  ],
+  "from_file": true
+ }
+]

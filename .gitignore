@@ -19,3 +19,7 @@ backend/bankguru/static/
 !backend/tests/fixtures/*
 .env
 build/
+DerivedData/
+xcuserdata/
+.swiftpm/
+/out/

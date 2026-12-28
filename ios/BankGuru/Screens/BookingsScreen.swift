@@ -1,0 +1,140 @@
+import BankGuruKit
+import SwiftUI
+
+struct BookingRow: View {
+    let booking: Booking
+    var amount: Int?
+
+    var body: some View {
+        Line(amount: Format.signed(amount ?? booking.amount)) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(booking.title).lineLimit(1)
+                Text("\(Format.day(booking.date)) \(booking.place)")
+                    .font(.footnote)
+                    .foregroundStyle(booking.open ? Color.above : Color.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct BookingsScreen: View {
+    @Environment(Store.self) private var store
+    @State private var search = ""
+    @State private var items: [Booking] = []
+    @State private var total: Int?
+    @State private var problem: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let problem { Banner(text: problem).listRowInsets(.init()).listRowBackground(Color.clear) }
+                ForEach(items) { b in
+                    NavigationLink(value: b) { BookingRow(booking: b) }
+                        .task { if b.id == items.last?.id { await more() } }
+                }
+            }
+            .overlay {
+                if total == nil, problem == nil { ProgressView() }
+                if total == 0, search.isEmpty { ContentUnavailableView("Noch keine Umsätze", systemImage: "tray") }
+                if total == 0, !search.isEmpty { ContentUnavailableView.search(text: search) }
+            }
+            .searchable(text: $search, prompt: "Name, Zweck oder Betrag")
+            .task(id: "\(search) \(store.space ?? 0) \(store.version)") {
+                // Waits for the end of typing; every further letter cancels this.
+                if !search.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+                if !Task.isCancelled { await load() }
+            }
+            .refreshable { await load() }
+            .toolbar { SpaceMenu() }
+            .navigationTitle("Umsätze")
+            .navigationDestination(for: Booking.self) { BookingScreen(booking: $0) }
+        }
+    }
+
+    private func load() async {
+        guard let server = store.server else { return }
+        do {
+            let page = try await server.transactions(space: store.space, search: search)
+            (items, total, problem) = (page.items, page.total, nil)
+        } catch {
+            if let text = store.check(error) { problem = text }
+        }
+    }
+
+    private func more() async {
+        guard let server = store.server, let total, items.count < total else { return }
+        let before = items.count, wanted = search, space = store.space
+        guard let page = try? await server.transactions(space: space, search: wanted, offset: before),
+              items.count == before, wanted == search, space == store.space
+        else { return }
+        let known = Set(items.map(\.id))
+        items += page.items.filter { !known.contains($0.id) }
+    }
+}
+
+struct BookingScreen: View {
+    @Environment(Store.self) private var store
+    @State var booking: Booking
+    @State private var choosing = false
+    @State private var problem: String?
+
+    var body: some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(Format.signed(booking.amount)).font(.largeTitle.weight(.semibold)).monospacedDigit()
+                    Text(booking.title)
+                    Text(Format.fullDay(booking.date)).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Section("Kategorie") {
+                if booking.canSort {
+                    Button { choosing = true } label: { LabeledContent(booking.place, value: "Ändern") }
+                } else {
+                    Text(booking.place)
+                }
+                ForEach(booking.splits, id: \.self) { s in Line(amount: Format.euro(s.amount)) { Text(s.category ?? "Noch offen") } }
+                if let why = booking.catReason, !why.isEmpty { Text(why).font(.footnote).foregroundStyle(.secondary) }
+                if let problem { Text(problem).foregroundStyle(.red) }
+            }
+            if let shared = booking.shared {
+                Section { Text("Freigegeben von \(shared.by ?? "einer Person, die es nicht mehr gibt")") }
+            } else {
+                Section("Von der Bank") {
+                    detail("Empfänger", booking.rawPayee)
+                    detail("Zweck", booking.purpose)
+                    detail("Art", booking.bookingText ?? "")
+                    detail("Konto", booking.account)
+                    detail("Notiz", booking.notes)
+                }
+            }
+        }
+        .navigationTitle("Umsatz")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $choosing) { CategoryPicker(booking: booking) { sort($0) } }
+    }
+
+    @ViewBuilder private func detail(_ name: String, _ value: String) -> some View {
+        if !value.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.footnote).foregroundStyle(.secondary)
+                Text(value).textSelection(.enabled)
+            }
+        }
+    }
+
+    private func sort(_ category: Int) {
+        guard let server = store.server else { return }
+        Task {
+            do {
+                booking = try await server.sort(booking.id, into: category)
+                problem = nil
+                store.refresh()
+            } catch {
+                problem = store.check(error)
+            }
+        }
+    }
+}

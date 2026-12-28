@@ -1,0 +1,201 @@
+import BankGuruKit
+import SwiftUI
+
+struct OverviewScreen: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        NavigationStack {
+            let space = store.space, month = store.month
+            Loaded(key: "\(space ?? 0) \(month)") { try await $0.overview(space: space, month: month) } content: { o in
+                List {
+                    Section { Hero(o: o) }
+                        .listRowBackground(Color.hero)
+                    if let first = o.review.first {
+                        Section { ReviewCard(booking: first, count: o.reviewCount) }
+                            .listRowBackground(Color.peach)
+                    }
+                    Spending(o: o)
+                    if !o.limits.isEmpty { Section("Monatslimits") { ForEach(o.limits, id: \.self) { LimitRow(limit: $0) } } }
+                    if !o.coming.isEmpty { Coming(due: o.coming) }
+                }
+                .task(id: o.review.map(\.id)) { await store.ideas.think(about: o.review, categories: store.categories) }
+                .toolbar { MonthMenu(first: o.firstMonth, last: o.lastMonth) }
+            }
+            .toolbar { SpaceMenu() }
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: Side.self) { SliceScreen(side: $0) }
+            .navigationDestination(for: Booking.self) { BookingScreen(booking: $0) }
+        }
+    }
+}
+
+/// One category of one month, the way the screen behind it needs it.
+struct Side: Hashable {
+    let month: String
+    let space: Int?
+    let side: String
+    let slice: Slice
+}
+
+private struct MonthMenu: ToolbarContent {
+    let first, last: String?
+    @Environment(Store.self) private var store
+
+    private var months: [String] {
+        let newest = max(store.month, last ?? store.month, Format.month(of: Date()))
+        var list = [newest]
+        while let m = list.last, m > min(first ?? m, store.month), list.count < 600 { list.append(Format.shift(month: m, by: -1)) }
+        return list
+    }
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            @Bindable var store = store
+            Picker("Monat", selection: $store.month) {
+                ForEach(months, id: \.self) { Text(Format.month($0)).tag($0) }
+            }
+            .pickerStyle(.menu)
+        }
+    }
+}
+
+private struct Hero: View {
+    let o: Overview
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(o.left < 0 ? "Mehr ausgegeben, als hereinkam" : "Noch übrig").foregroundStyle(.white.opacity(0.85))
+            Text(Format.euro(abs(o.left), whole: true)).font(.system(.largeTitle, weight: .semibold)).monospacedDigit()
+            GeometryReader { room in
+                let whole = Double(max(1, max(o.earned, o.spent + max(0, o.saved))))
+                HStack(spacing: 2) {
+                    Capsule().fill(Color.mint).frame(width: room.size.width * Double(o.spent) / whole)
+                    if o.saved > 0 { Capsule().fill(Color.teal).frame(width: room.size.width * Double(o.saved) / whole) }
+                    if o.left > 0 { Capsule().fill(.white) }
+                }
+            }
+            .frame(height: 12)
+            .accessibilityHidden(true)
+            ViewThatFits {
+                HStack { legend }
+                VStack(alignment: .leading) { legend }
+            }
+            .font(.footnote)
+        }
+        .foregroundStyle(.white)
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var legend: some View {
+        Label("\(Format.euro(o.spent, whole: true)) ausgegeben", systemImage: "circle.fill").labelStyle(Dot(color: .mint))
+        Spacer(minLength: 0)
+        if o.saved > 0 {
+            Label("\(Format.euro(o.saved, whole: true)) gespart", systemImage: "circle.fill").labelStyle(Dot(color: .teal))
+        }
+    }
+
+    private struct Dot: LabelStyle {
+        let color: Color
+        func makeBody(configuration: Configuration) -> some View {
+            HStack(spacing: 6) {
+                Circle().fill(color).frame(width: 8, height: 8)
+                configuration.title
+            }
+        }
+    }
+}
+
+private struct Spending: View {
+    let o: Overview
+
+    var body: some View {
+        let top = Double(max(1, o.expense.map { max($0.amount, $0.normal ?? 0) }.max() ?? 1))
+        Section {
+            if o.expense.isEmpty { Text("In diesem Monat gibt es noch keine Ausgaben.") }
+            ForEach(o.expense) { g in
+                NavigationLink(value: Side(month: o.month, space: store.space, side: "expense", slice: g)) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Line(amount: Format.euro(g.amount, whole: true)) { Text(g.name) }
+                        Bar(part: Double(g.amount) / top, color: g.above ? .above : .teal,
+                            mark: g.normal.flatMap { $0 > 0 ? Double($0) / top : nil })
+                    }
+                    .padding(.vertical, 2)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint(Format.compare(g))
+                }
+            }
+        } header: {
+            Text("Wohin es ging")
+        } footer: {
+            if o.expense.contains(where: { $0.normal != nil }) { Text("Der Strich zeigt deinen normalen Monat.") }
+        }
+        if !o.income.isEmpty {
+            Section("Woher es kam") {
+                ForEach(o.income) { g in
+                    NavigationLink(value: Side(month: o.month, space: store.space, side: "income", slice: g)) {
+                        Line(amount: Format.euro(g.amount, whole: true)) { Text(g.name) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Environment(Store.self) private var store
+}
+
+private struct LimitRow: View {
+    let limit: Limit
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Line(amount: "\(Format.euro(limit.spent, whole: true)) von \(Format.euro(limit.limit, whole: true))") {
+                Text(store.space == nil ? "\(limit.title), \(store.spaceName(limit.spaceId) ?? "")" : limit.title)
+            }
+            Bar(part: Double(limit.spent) / Double(max(1, limit.limit)), color: limit.isOver ? .above : .teal)
+            Text(limit.isOver
+                ? "\(Format.euro(limit.spent - limit.limit, whole: true)) über dem Limit"
+                : "noch \(Format.euro(limit.limit - limit.spent, whole: true))")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct Coming: View {
+    let due: [Due]
+
+    var body: some View {
+        Section("Kommt noch diesen Monat") {
+            ForEach(due) { d in
+                Line(amount: (d.steady ? "" : "etwa ") + Format.euro(-d.amount)) {
+                    Text(Format.day(d.next)).foregroundStyle(.secondary)
+                    Text(d.name).lineLimit(1)
+                }
+            }
+        }
+    }
+}
+
+private struct SliceScreen: View {
+    let side: Side
+
+    var body: some View {
+        Loaded(key: side.slice.name) {
+            try await $0.group(space: side.space, month: side.month, side: side.side, name: side.slice.name)
+        } content: { bookings in
+            List {
+                Section {
+                    ForEach(bookings) { b in NavigationLink(value: b) { BookingRow(booking: b, amount: b.shownAmount) } }
+                } header: {
+                    Text([Format.euro(side.slice.amount), Format.compare(side.slice)].filter { !$0.isEmpty }.joined(separator: ", "))
+                        .textCase(nil)
+                }
+            }
+        }
+        .navigationTitle(side.slice.name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}

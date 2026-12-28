@@ -1,0 +1,95 @@
+[
+ {
+  "id": 204,
+  "name": "DB Vertrieb GmbH",
+  "category": "Bahn & ÖPNV",
+  "account": "DKB",
+  "space_id": 1,
+  "amount": -6300,
+  "months": 1,
+  "monthly": -6300,
+  "steady": true,
+  "next": "2027-01-01",
+  "last": "2026-12-01",
+  "count": 7,
+  "change": null,
+  "ended": false,
+  "hidden": false,
+  "payments": [
+   {
+    "date": "2026-06-01",
+    "amount": -6300
+   },
+   {
+    "date": "2026-07-01",
+    "amount": -6300
+   },
+   {
+    "date": "2026-08-01",
+    "amount": -6300
+   }
+  ]
+ },
+ {
+  "id": 205,
+  "name": "Huk-coburg",
+  "category": "Versicherungen",
+  "account": "DKB",
+  "space_id": 1,
+  "amount": -7750,
+  "months": 1,
+  "monthly": -7750,
+  "steady": true,
+  "next": "2027-01-01",
+  "last": "2026-12-01",
+  "count": 7,
+  "change": null,
+  "ended": false,
+  "hidden": false,
+  "payments": [
+   {
+    "date": "2026-06-01",
+    "amount": -7750
+   },
+   {
+    "date": "2026-07-01",
+    "amount": -7750
+   },
+   {
+    "date": "2026-08-01",
+    "amount": -7750
+   }
+  ]
+ },
+ {
+  "id": 203,
+  "name": "Nordlicht GmbH",
+  "category": "Gehalt",
+  "account": "DKB",
+  "space_id": 1,
+  "amount": 342000,
+  "months": 1,
+  "monthly": 342000,
+  "steady": true,
+  "next": "2027-01-01",
+  "last": "2026-12-01",
+  "count": 7,
+  "change": null,
+  "ended": false,
+  "hidden": false,
+  "payments": [
+   {
+    "date": "2026-06-01",
+    "amount": 342000
+   },
+   {
+    "date": "2026-07-01",
+    "amount": 342000
+   },
+   {
+    "date": "2026-08-01",
+    "amount": 342000
+   }
+  ]
+ }
+]

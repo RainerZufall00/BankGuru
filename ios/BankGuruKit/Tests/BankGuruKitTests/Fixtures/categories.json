@@ -1,0 +1,29 @@
+[
+ {
+  "id": 16,
+  "space_id": 1,
+  "name": "Abos & Streaming",
+  "kind": "expense",
+  "hidden": 0,
+  "month_limit": null,
+  "used": 21
+ },
+ {
+  "id": 11,
+  "space_id": 1,
+  "name": "Auto & Tanken",
+  "kind": "expense",
+  "hidden": 0,
+  "month_limit": null,
+  "used": 14
+ },
+ {
+  "id": 12,
+  "space_id": 1,
+  "name": "Bahn & ÖPNV",
+  "kind": "expense",
+  "hidden": 0,
+  "month_limit": null,
+  "used": 7
+ }
+]

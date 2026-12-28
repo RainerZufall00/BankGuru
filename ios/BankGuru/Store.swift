@@ -1,0 +1,107 @@
+import BankGuruKit
+import SwiftUI
+
+/// Who is logged in where, and what every screen needs.
+@MainActor @Observable
+final class Store {
+    private(set) var server: Server?
+    private(set) var me: Me?
+    private(set) var categories: [BookingCategory] = []
+    var space: Int?  // nil = everything
+    var month = Format.month(of: Date())
+    /// Shown on the login screen, for example after the session has ended.
+    var notice = ""
+    /// Counts up whenever something may have changed; the screens then load again.
+    private(set) var version = 0
+    let ideas = Ideas()
+
+    init() {
+        #if DEBUG
+        // For screenshots in the simulator, see .github/workflows/ios.yml.
+        let given = ProcessInfo.processInfo.environment
+        if let address = given["BANKGURU_ADDRESS"].flatMap(URL.init(string:)), let token = given["BANKGURU_TOKEN"] {
+            server = Server(address: address, token: token)
+            return
+        }
+        #endif
+        if let saved = Saved.load() { server = Server(address: saved.address, token: saved.token) }
+    }
+
+    func start() async {
+        guard let server else { return }
+        do {
+            me = try await server.me()
+            categories = try await server.categories()
+            // The space may be gone since the last time.
+            if let space, me?.spaces.contains(where: { $0.id == space }) != true { self.space = nil }
+        } catch {
+            check(error)
+        }
+    }
+
+    func enter(address: URL, token: String) async {
+        Saved(address: address, token: token).store()
+        server = Server(address: address, token: token)
+        notice = ""
+        await start()
+        space = me?.spaces.first?.id
+    }
+
+    func leave(_ why: String = "") async {
+        let old = server
+        server = nil
+        me = nil
+        categories = []
+        space = nil
+        notice = why
+        Saved.delete()
+        Reminders.forget()
+        if why.isEmpty { try? await old?.logout() }
+    }
+
+    func refresh() {
+        version += 1
+        if me == nil { Task { await start() } }
+    }
+
+    /// Returns the words for the user, or nothing if there is nothing to say.
+    @discardableResult
+    func check(_ error: any Error) -> String? {
+        if error is CancellationError { return nil }
+        if let e = error as? ServerError, e.needsLogin {
+            Task { await leave("Deine Anmeldung ist abgelaufen. Bitte melde dich noch einmal an.") }
+            return nil
+        }
+        return error.localizedDescription
+    }
+
+    func spaceName(_ id: Int) -> String? { me?.spaces.first { $0.id == id }?.name }
+}
+
+/// Address and session. The keychain keeps them on this device only.
+struct Saved: Codable {
+    let address: URL
+    let token: String
+
+    private static let query: [CFString: Any] = [
+        kSecClass: kSecClassGenericPassword, kSecAttrService: "BankGuru", kSecAttrAccount: "session",
+    ]
+
+    static func load() -> Saved? {
+        var found: CFTypeRef?
+        let q = query.merging([kSecReturnData: true, kSecMatchLimit: kSecMatchLimitOne]) { $1 }
+        guard SecItemCopyMatching(q as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
+        return try? JSONDecoder().decode(Saved.self, from: data)
+    }
+
+    func store() {
+        Self.delete()
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        let q = Self.query.merging([
+            kSecValueData: data, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+        ]) { $1 }
+        SecItemAdd(q as CFDictionary, nil)
+    }
+
+    static func delete() { SecItemDelete(query as CFDictionary) }
+}

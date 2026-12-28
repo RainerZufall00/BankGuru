@@ -1,0 +1,33 @@
+{
+ "id": 1,
+ "username": "demo",
+ "is_admin": true,
+ "has_password": true,
+ "oidc_linked": false,
+ "spaces": [
+  {
+   "id": 1,
+   "name": "Privat",
+   "shared": 0,
+   "month_limit": null,
+   "members": [
+    {
+     "id": 1,
+     "username": "demo"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "Family",
+   "shared": 1,
+   "month_limit": 60000,
+   "members": [
+    {
+     "id": 1,
+     "username": "demo"
+    }
+   ]
+  }
+ ]
+}
