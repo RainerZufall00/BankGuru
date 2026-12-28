@@ -1,0 +1,92 @@
+name: Server
+
+# Tests the server and the web interface. Every part runs on its own, so the slowest one sets the time.
+on:
+  workflow_dispatch:
+  push:
+    paths-ignore: ["ios/**", "docs/**", "*.md", ".github/workflows/ios.yml"]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1" # a package can turn out to have a hole without any change here
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -q -r backend/requirements.txt -e "backend[dev]"
+      - run: ruff check backend e2e ios
+      - run: cd backend && pytest -q -n auto
+
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Bekannte Lücken in den Paketen
+        run: |
+          pip install -q pip-audit
+          pip-audit -r backend/requirements.txt --no-deps --disable-pip
+          cd frontend && npm audit --omit=dev
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Oberfläche bauen
+        run: cd frontend && npm ci --no-audit --no-fund && npm run build
+      - name: Server und Browser einrichten
+        run: |
+          python -m venv .venv && .venv/bin/pip install -q -r backend/requirements.txt -e "backend[dev]"
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Im Browser durchklicken
+        run: mkdir -p out && node e2e/run.cjs out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bilder-browser
+          path: out
+          retention-days: 7
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Container bauen und mit Beispieldaten starten
+        run: |
+          docker compose up -d --build --wait --wait-timeout 90
+          docker compose exec -T bankguru python -m bankguru.demo
+          curl -fs http://127.0.0.1:8000/api/status
+      - if: failure()
+        run: docker compose logs

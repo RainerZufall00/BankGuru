@@ -186,7 +186,8 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - Vorschläge vom lokalen KI-Modell für offene Umsätze, bestätigt wird von Hand
 - Mitteilungen über offene Umsätze und Monatslimits, erzeugt auf dem iPhone und ohne Dienst dazwischen
 - Noch offen: wie gut das Modell deutsche Buchungstexte versteht
-- Bau und Tests laufen bei GitHub, veröffentlicht wird per Knopfdruck unter „Actions“, installiert über SideStore
+- Bau und Tests laufen bei GitHub, veröffentlicht wird per Knopfdruck unter „Actions“, installiert über TestFlight oder SideStore
+- Ziel ist der App Store. Offen sind dafür der Name, eine Datenschutzerklärung, ein Testzugang für Apples Prüfung und eine Ausnahme in der Lizenz
 
 **6. Urlaube und Tags** (gebaut)
 - Urlaube und Projekte als eigener Posten mit Gesamtkosten, ohne den normalen Monat und die Limits zu verändern
@@ -209,10 +210,11 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 | Trade Republic ändert die inoffizielle Schnittstelle | CSV-Export bleibt der Standardweg |
 | iOS erlaubt KI im Hintergrund nur begrenzt (nicht geklärt) | Vorschläge entstehen beim Öffnen der App, der Server schafft das meiste allein |
 | On-Device-Modell versteht deutsche Buchungstexte schlecht | Mit echten Umsätzen testen. Es macht nur Vorschläge und lässt sich abschalten |
+| Apple lehnt die App ab, weil Finanz-Apps in der Regel von Firmen kommen sollen | Zuerst über TestFlight nutzen. Sie zeigt nur Daten vom eigenen Server |
 | Aktuelle Depotkurse brauchen eine externe Quelle | Zuerst die Kurse der Bank nutzen, externe Abfrage nur optional |
 
 ## Offene Fragen
 
-1. Welches iPhone ist vorhanden? Das lokale Modell braucht ein Gerät mit Apple Intelligence (ab iPhone 15 Pro).
+1. Welches iPhone ist vorhanden? Ein iPhone 15 Pro, das reicht für das lokale Modell.
 2. Worauf läuft der Container, z. B. NAS, Raspberry Pi oder Mini-PC?
 3. Bleibt der Name? „BankGuru“ liegt nah an „Finanzguru“, laut Impressum eine eingetragene Marke, und „Bank“ ist als Bezeichnung in Deutschland geschützt (§ 39 KWG). Vor einer Veröffentlichung klären.

@@ -2,6 +2,7 @@
 
 import base64
 import logging
+import warnings
 from datetime import date
 
 import requests
@@ -23,6 +24,7 @@ from .base import BankAccount, BankError, Fetched, Holding, Provider, guess_kind
 
 # The library logs whole messages, which contain account data.
 logging.getLogger("fints").setLevel(logging.CRITICAL)
+warnings.filterwarnings("ignore", module=r"fints\.")  # these quote what the bank sent, too
 
 BANKS = [
     {"name": "DKB", "blz": "12030000", "url": "https://fints.dkb.de/fints"},

@@ -11,7 +11,7 @@ from decimal import Decimal, InvalidOperation
 
 from ..depots import Trade
 from ..ingest import Booking, cents, tidy_iban
-from . import broker
+from . import broken_files_as, broker
 
 MAX_XML_BYTES = 50 * 1024 * 1024
 
@@ -32,9 +32,12 @@ class Statement:
     trades: list[Trade] = field(default_factory=list)
 
 
-def read(data: bytes) -> list[Statement]:
+@broken_files_as(FileError)
+def read(data: bytes, packed: bool = False) -> list[Statement]:
     """One statement per account in the file."""
     if data[:2] == b"PK":
+        if packed:  # sizes are only checked for the outer file
+            raise FileError("In der ZIP-Datei steckt noch eine ZIP-Datei. Bitte entpacke sie zuerst.")
         return _read_zip(data)
     head = data[:4000].lstrip(b"\xef\xbb\xbf \r\n\t")
     if head.startswith(b"<"):
@@ -50,7 +53,7 @@ def _read_zip(data: bytes) -> list[Statement]:
             entries = [i for i in z.infolist() if i.filename.lower().endswith((".xml", ".csv", ".sta", ".mta"))]
             if sum(i.file_size for i in entries) > MAX_XML_BYTES:
                 raise FileError("Die ZIP-Datei ist zu groß.")
-            parts = [s for i in entries for s in read(z.read(i))]
+            parts = [s for i in entries for s in read(z.read(i), packed=True)]
     except (zipfile.BadZipFile, RuntimeError):
         raise FileError("Das ist keine lesbare ZIP-Datei.") from None
     merged: dict[tuple, Statement] = {}

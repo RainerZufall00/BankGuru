@@ -123,7 +123,14 @@ Die App im Ordner `ios` zeigt Übersicht, Umsätze, Urlaube, Verträge und Konte
 
 **Installieren mit einem Mac:** Öffne `ios/BankGuru.xcodeproj` in Xcode 26 oder neuer. Wähle unter „Signing & Capabilities“ dein Team und trage eine eigene Bundle-ID ein, zum Beispiel `de.deinname.bankguru`. Schließe das iPhone an und drücke auf „Run“. Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach installierst du sie neu. Mit einer bezahlten Entwickler-Mitgliedschaft hält sie ein Jahr.
 
-**Installieren ohne Mac:** GitHub baut und testet die App bei jeder Änderung in `ios` auf einem Mac. In einem öffentlichen Repo ist das kostenlos, in einem privaten zählt es zehnfach gegen deine freien Minuten. Signiert wird sie erst mit deiner eigenen Apple-ID:
+**Installieren über TestFlight:** der bequemste Weg, wenn du ein bezahltes Apple-Entwicklerkonto hast. Eine Version läuft 90 Tage. Dieser Weg ist vorbereitet, aber noch nicht mit einem echten Konto getestet.
+
+1. **App anlegen:** Registriere bei Apple die Bundle-ID aus dem Xcode-Projekt und lege damit in App Store Connect eine neue App an. Die Bundle-ID lässt sich nach dem ersten Hochladen nicht mehr ändern.
+2. **Schlüssel erzeugen:** in App Store Connect unter „Benutzer und Zugriff“ → „Integrationen“ einen Team-Schlüssel mit der Rolle „Admin“. Die Datei lässt sich nur einmal laden.
+3. **Secrets eintragen:** auf GitHub unter „Settings“ → „Secrets and variables“ → „Actions“: `APPSTORE_KEY` (Inhalt der `.p8`-Datei), `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` und `APPLE_TEAM_ID`.
+4. **Senden:** „Actions“ → „iOS-App“ → „Run workflow“ mit dem Häkchen für TestFlight.
+
+**Installieren ohne Mac und ohne Entwicklerkonto:** GitHub baut und testet die App bei jeder Änderung in `ios` auf einem Mac. In einem öffentlichen Repo ist das kostenlos, in einem privaten zählt es zehnfach gegen deine freien Minuten. Signiert wird sie erst mit deiner eigenen Apple-ID:
 
 1. **Version veröffentlichen:** auf GitHub unter „Actions“ → „iOS-App“ → „Run workflow“ das Häkchen setzen. Bestehen alle Tests, liegt die App danach unter „Releases“. Zum Ausprobieren reicht auch die Datei `BankGuru-unsigniert` am Ende jedes Laufs.
 2. **SideStore einrichten:** einmalig mit einem Computer, zum Beispiel mit dem Programm iloader unter Windows, macOS oder Linux.

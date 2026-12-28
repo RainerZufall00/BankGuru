@@ -6,11 +6,11 @@ Must run as a single process, because running bank fetches live in memory.
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import __version__, db
+from . import __version__, db, security
 from .banking.base import BankError
 from .banking.service import Scheduler
 from .categorize.rules import RuleError
@@ -19,6 +19,7 @@ from .importers.actual import ActualError
 from .importers.files import FileError
 from .oidc import OidcError
 from .routes import banks, contracts, depots, imports, money, people, tags
+from .routes.deps import COOKIE
 
 STATIC = Path(__file__).parent / "static"
 CSRF_HEADER = "x-requested-with"
@@ -41,6 +42,49 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="BankGuru", version=__version__, lifespan=lifespan, openapi_url=None)
+
+
+MAX_BODY = 2 * 1024 * 1024
+MAX_UPLOAD = imports.MAX_BYTES + 1024 * 1024  # the file and what the form adds around it
+
+
+class BodyLimit:
+    """Refuses large requests while they arrive. FastAPI reads a body before it asks who sent it."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] in ("GET", "HEAD"):
+            return await self.inner(scope, receive, send)
+        request, received = Request(scope), 0
+        limit = MAX_UPLOAD if scope["path"].startswith("/api/import/") and _logged_in(request) else MAX_BODY
+        if int(request.headers.get("content-length", 0)) > limit:
+            return await JSONResponse({"detail": TOO_LARGE}, 413)(scope, receive, send)
+
+        async def counted():
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:  # sent in pieces, without saying how much
+                raise HTTPException(413, TOO_LARGE)
+            return message
+
+        await self.inner(scope, counted, send)
+
+
+TOO_LARGE = "Die Anfrage ist zu groß."
+
+
+def _logged_in(request: Request) -> bool:
+    conn = db.connect()
+    try:
+        return security.session_user(conn, request.cookies.get(COOKIE)) is not None
+    finally:
+        conn.close()
+
+
+app.add_middleware(BodyLimit)
 
 
 @app.middleware("http")

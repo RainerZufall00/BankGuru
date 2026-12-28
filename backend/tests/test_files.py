@@ -1,4 +1,5 @@
 import io
+import re
 import zipfile
 
 import pytest
@@ -140,3 +141,32 @@ def test_mt940_around_new_year():
     assert (a.date, a.amount, a.payee, a.counter_iban) == ("2026-12-31", -5423, "REWE Markt GmbH", "DE02500105170137075030")
     assert a.purpose == "Einkauf Nr. 7"
     assert (b.date, b.amount, b.payee) == ("2026-12-30", 1000, "Oma")
+
+
+def test_zip_inside_a_zip_is_refused():
+    inner, outer = io.BytesIO(), io.BytesIO()
+    for out, name, content in ((inner, "a.xml", CAMT), (outer, "b.xml", None)):
+        with zipfile.ZipFile(out, "w") as z:
+            z.writestr(name, content or inner.getvalue())
+    with pytest.raises(files.FileError, match="noch eine ZIP"):
+        files.read(outer.getvalue())
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        (DKB + '"' + "x" * 200_000).encode(),
+        re.sub(r"\.(\d\d)</Amt>", r",\1,0</Amt>", CAMT).encode(),
+        b'<?xml version="1.0" encoding="nonsense"?><a/>',
+    ],
+)
+def test_damaged_files_get_an_answer(data):
+    with pytest.raises(files.FileError):
+        files.read(data)
+
+
+def test_the_log_never_quotes_a_statement(caplog, capfd):
+    with pytest.raises(files.FileError):
+        files.read(MT940.replace(":61:26", ":61:x6", 1).encode())
+    err = capfd.readouterr().err
+    assert "no match" not in caplog.text + err and "NONREF" not in caplog.text + err

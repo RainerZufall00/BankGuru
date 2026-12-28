@@ -429,3 +429,17 @@ def test_enable_banking_over_the_api(anna, ben, monkeypatch):
     job = anna.ok("POST", "/enablebanking/finish", json={"code": "c2", "state": sent["state"]})
     assert play(anna, job, {})["result"] == {"new": 0, "known": 2, "unsure": 0, "depots": 0, "accounts": ["Girokonto"]}
     assert len(anna.ok("GET", "/connections")) == 1
+
+
+def test_strangers_cannot_send_large_requests(anna):
+    piece = b"a" * 2**20
+    with client() as stranger:
+        for path, kind in (("/login", "application/json"), ("/import/file", "multipart/form-data; boundary=b")):
+            assert "zu groß" in stranger.fails("POST", path, 413, content=piece * 3)
+            # Without a length it only shows on the way.
+            assert "zu groß" in stranger.fails(
+                "POST", path, 413, content=(piece for _ in range(3)), headers={"Content-Type": kind}
+            )
+        stranger.fails("POST", "/import/file", 401, files={"file": b"x"})
+    # Three of them are fine for someone who is logged in; the file itself is nonsense.
+    assert "zu groß" not in anna.fails("POST", "/import/file", files={"file": piece * 3})

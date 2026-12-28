@@ -18,6 +18,7 @@ from ..categorize import defaults, rules
 from ..categorize.text import strip_masked_iban
 from ..db import tx
 from ..ingest import Booking, same_from_other_source
+from . import broken_files_as
 
 MAX_DB_BYTES = 500 * 1024 * 1024
 # The database stores rule fields under internal names.
@@ -185,6 +186,7 @@ def _guess_kind(account: dict) -> str:
     return "giro"
 
 
+@broken_files_as(ActualError)
 def preview(data: bytes) -> dict:
     with open_export(data) as conn:
         export = Export(conn)

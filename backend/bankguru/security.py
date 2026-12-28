@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 import secrets
+import threading
 import time
 from functools import cache
 
@@ -15,17 +16,23 @@ from .config import settings
 
 SESSION_SECONDS = 30 * 24 * 3600
 _SCRYPT = {"n": 2**15, "r": 8, "p": 1, "maxmem": 64 * 1024 * 1024}
+# Each one takes 32 MB, and nobody has to be logged in to cause it.
+_few_at_once = threading.BoundedSemaphore(2)
+
+
+def _scrypt(password: str, salt: bytes) -> bytes:
+    with _few_at_once:
+        return hashlib.scrypt(password.encode(), salt=salt, **_SCRYPT)
 
 
 def hash_password(password: str) -> str:
     salt = os.urandom(16)
-    digest = hashlib.scrypt(password.encode(), salt=salt, **_SCRYPT)
-    return base64.b64encode(salt + digest).decode()
+    return base64.b64encode(salt + _scrypt(password, salt)).decode()
 
 
 def check_password(password: str, stored: str) -> bool:
     raw = base64.b64decode(stored)
-    return hmac.compare_digest(hashlib.scrypt(password.encode(), salt=raw[:16], **_SCRYPT), raw[16:])
+    return hmac.compare_digest(_scrypt(password, raw[:16]), raw[16:])
 
 
 @cache
