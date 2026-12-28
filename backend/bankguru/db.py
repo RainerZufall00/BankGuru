@@ -5,7 +5,7 @@ from pathlib import Path
 from .config import settings
 
 # Later schema changes are appended here; the position is stored in PRAGMA user_version.
-MIGRATIONS = [(Path(__file__).parent / "schema.sql").read_text()]
+MIGRATIONS = [(Path(__file__).parent / name).read_text() for name in ("schema.sql", "schema2.sql")]
 
 
 def connect() -> sqlite3.Connection:

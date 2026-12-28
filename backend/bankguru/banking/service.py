@@ -259,7 +259,8 @@ def _sync(conn, job: Job) -> None:
                     if fetched.holdings is not None:
                         conn.execute("DELETE FROM holdings WHERE account_id = ?", (account_id,))
                         conn.executemany(
-                            "INSERT OR REPLACE INTO holdings VALUES (?, ?, ?, ?, ?, ?)",
+                            "INSERT OR REPLACE INTO holdings (account_id, isin, name, quantity, value, as_of)"
+                            " VALUES (?, ?, ?, ?, ?, ?)",
                             [(account_id, h.isin, h.name, h.quantity, h.value, h.as_of) for h in fetched.holdings],
                         )
                 summary["new"] += len(result.new)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, change, refresh, type Account, type Category, type Tx, useApi } from '../api'
-import { day, eur, euroInput, fullDay, parseEuro, plural, signed, today } from '../format'
+import { day, eur, euroInput, fullDay, parseEuro, plural, rhythms, signed, today } from '../format'
 import { CategoryOptions, DuplicateChoice, useDecide } from '../review'
 import { Button, Confirm, Dialog, Field, Form, go, useAction, usePhone, Problem } from '../ui'
 import { useView } from '../view'
@@ -62,7 +62,7 @@ export function Transactions({ query }: { query: URLSearchParams }) {
             {data?.items.map((t) => (
               <tr key={t.id} className={t.id === current ? 'on' : ''} onClick={() => setPicked(t.id)}>
                 <td className="muted">{day(t.date)}</td>
-                <th scope="row"><button type="button" onClick={() => setPicked(t.id)}>{title(t)}<small>{phone && `${day(t.date)} · `}{t.account}</small></button></th>
+                <th scope="row"><button type="button" onClick={() => setPicked(t.id)}>{title(t)}<small>{phone && `${day(t.date)} · `}{t.shared ? `von ${t.shared.by ?? 'jemandem'} freigegeben` : t.account}{t.share && ` · für ${t.share.space}`}</small></button></th>
                 <td><Tag t={t} /></td>
                 <td className={`right num ${t.amount > 0 ? 'plus' : ''}`}>{signed(t.amount)}{phone && <small><Tag t={t} /></small>}</td>
               </tr>
@@ -89,7 +89,7 @@ function categoryText(t: Tx): string {
   if (t.flow === 'transfer') return 'Umbuchung'
   if (t.flow === 'opening') return 'Zählt nicht mit'
   if (t.splits.length) return 'Aufgeteilt'
-  return t.category ?? 'Bitte prüfen'
+  return t.category ?? (t.shared || !t.open ? 'Ohne Kategorie' : 'Bitte prüfen')
 }
 const Tag = ({ t }: { t: Tx }) => <span className={`tag ${t.open ? 'open' : ''}`}>{categoryText(t)}</span>
 
@@ -101,8 +101,11 @@ function Detail({ id, close }: { id: number; close: () => void }) {
   const { data: t, error } = useApi<Tx>(`/transactions/${id}`)
   const { data: all } = useApi<Category[]>('/categories')
   const { busy, decide, always } = useDecide()
-  const [dialog, setDialog] = useState<'split' | 'edit' | 'transfer' | 'delete' | ''>('')
+  const [dialog, setDialog] = useState<'split' | 'edit' | 'transfer' | 'delete' | 'share' | 'contract' | ''>('')
+  const { me } = useView()
+  const { run } = useAction()
   if (!t) return <Problem text={error} />
+  if (t.shared) return <SharedDetail t={t} categories={(all ?? []).filter((c) => c.space_id === t.space_id)} />
   const categories = (all ?? []).filter((c) => c.space_id === t.space_id)
   const suggestion = t.open && !t.duplicate ? t.suggestions[0] : undefined
   const decided = t.flow === 'normal' && t.category_id !== null
@@ -144,8 +147,20 @@ function Detail({ id, close }: { id: number; close: () => void }) {
         {suggestion && <Button look="main" disabled={busy} onClick={() => decide(t, suggestion.id)}>{suggestion.name} übernehmen</Button>}
         {decided && t.cat_source !== 'rule' && t.payee && <Button look="main" disabled={busy} onClick={() => always(t)}>Immer so einordnen</Button>}
         {t.flow === 'normal' && <Button onClick={() => setDialog('split')}>Betrag aufteilen</Button>}
+        {t.flow === 'normal' && !t.share && me.spaces.length > 1 && <Button onClick={() => setDialog('share')}>Für anderen Bereich freigeben</Button>}
+        {t.flow === 'normal' && <Button onClick={() => setDialog('contract')}>Ist ein Vertrag</Button>}
         <Button onClick={() => setDialog('edit')}>Name und Notiz ändern</Button>
       </div>
+      {t.share && (
+        <div className="box">
+          <strong>Zählt in „{t.share.space}“</strong>
+          <p>Dort als {t.share.category ?? 'Ausgabe ohne Kategorie'}. Hier steht der Betrag als Übertrag in einen anderen Bereich.</p>
+          <div className="actions">
+            <button type="button" className="text-button" onClick={() => setDialog('share')}>Ändern</button>
+            <button type="button" className="text-button" onClick={() => run(() => change('DELETE', `/transactions/${t.id}/share`))}>Nicht mehr freigeben</button>
+          </div>
+        </div>
+      )}
       {t.notes && <div><h3>Notiz</h3><p>{t.notes}</p></div>}
       <div>
         <h3>Text der Bank</h3>
@@ -154,6 +169,8 @@ function Detail({ id, close }: { id: number; close: () => void }) {
       </div>
       <button type="button" className="text-button danger" onClick={() => setDialog('delete')}>Umsatz löschen</button>
       {dialog === 'split' && <SplitDialog t={t} categories={categories} onClose={() => setDialog('')} />}
+      {dialog === 'share' && <ShareDialog t={t} all={all ?? []} onClose={() => setDialog('')} />}
+      {dialog === 'contract' && <ContractDialog t={t} onClose={() => setDialog('')} />}
       {dialog === 'edit' && <EditDialog t={t} onClose={() => setDialog('')} />}
       {dialog === 'transfer' && <TransferDialog t={t} onClose={() => setDialog('')} />}
       {dialog === 'delete' && <Confirm title="Umsatz löschen?" text="Er verschwindet aus allen Auswertungen und kommt auch beim nächsten Abruf nicht wieder." action="Löschen"
@@ -200,6 +217,59 @@ function SplitDialog({ t, categories, onClose }: { t: Tx; categories: Category[]
         <button type="button" className="text-button" onClick={() => setParts([...parts, { category: '', amount: '', note: '' }])}>Weiterer Teil</button>
         <p className="hint" role="status">{rest === 0 || empty === 1 ? 'Ein leeres Feld bekommt den Rest.' : rest > 0 ? `Noch ${eur(rest)} zu verteilen` : `${eur(-rest)} zu viel verteilt`}</p>
         <Button look="main" type="submit" disabled={!ready || busy}>Aufteilen</Button>
+      </Form>
+    </Dialog>
+  )
+}
+
+/** What members of the other space see of a shared booking. */
+function SharedDetail({ t, categories }: { t: Tx; categories: Category[] }) {
+  const { busy, run } = useAction()
+  return (
+    <>
+      <div><h2>{title(t)}</h2><div className="amount">{signed(t.amount)}</div><div className="muted">{fullDay(t.date)}</div></div>
+      <Field label="Kategorie">
+        {(id) => (
+          <select id={id} value={t.category_id ?? ''} disabled={busy} onChange={(e) => run(() => change('PATCH', `/shares/${t.id}`, { category_id: Number(e.target.value) }))}>
+            {t.category_id === null && <option value="">Bitte wählen</option>}
+            <CategoryOptions categories={categories} amount={t.amount} />
+          </select>
+        )}
+      </Field>
+      <div className="box"><strong>Freigegeben von {t.shared!.by ?? 'jemandem'}</strong><p>Bezahlt mit einem privaten Konto. Mehr als Name, Tag und Betrag ist hier nicht zu sehen.</p></div>
+    </>
+  )
+}
+
+function ShareDialog({ t, all, onClose }: { t: Tx; all: Category[]; onClose: () => void }) {
+  const { me } = useView()
+  const { busy, run } = useAction()
+  const others = me.spaces.filter((s) => s.id !== t.space_id)
+  const [target, setTarget] = useState(t.share?.space_id ?? others[0].id)
+  const [chosen, setChosen] = useState<number | null>(t.share?.category_id ?? null)
+  const categories = all.filter((c) => c.space_id === target)
+  const category = categories.find((c) => c.id === chosen) ?? categories.find((c) => c.name === t.category && !c.hidden)
+  return (
+    <Dialog title="Umsatz freigeben" onClose={onClose}>
+      <Form onSubmit={() => run(async () => { await change('PUT', `/transactions/${t.id}/share`, { space_id: target, category_id: category!.id }); onClose() })}>
+        <p>Der Umsatz zählt dann in dem anderen Bereich mit. Wer dazugehört, sieht Name, Tag und Betrag, aber weder dein Konto noch Verwendungszweck oder Notiz.</p>
+        <Field label="Bereich">{(id) => <select id={id} value={target} onChange={(e) => setTarget(Number(e.target.value))}>{others.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}</Field>
+        <Field label="Kategorie dort">{(id) => <select id={id} value={category?.id ?? ''} onChange={(e) => setChosen(Number(e.target.value))}><option value="" disabled>Bitte wählen</option><CategoryOptions categories={categories} amount={t.amount} /></select>}</Field>
+        <Button look="main" type="submit" disabled={busy || !category}>Freigeben</Button>
+      </Form>
+    </Dialog>
+  )
+}
+
+function ContractDialog({ t, onClose }: { t: Tx; onClose: () => void }) {
+  const { busy, run } = useAction()
+  const [months, setMonths] = useState('1')
+  return (
+    <Dialog title="Als Vertrag merken" onClose={onClose}>
+      <Form onSubmit={() => run(async () => { await change('PUT', `/contracts/${t.id}`, { months: Number(months) }); onClose(); go('/vertraege') })}>
+        <p>„{title(t)}“ erscheint dann unter „Verträge“, zusammen mit früheren Zahlungen in ähnlicher Höhe.</p>
+        <Field label="Wird gezahlt">{(id) => <select id={id} value={months} onChange={(e) => setMonths(e.target.value)}>{Object.entries(rhythms).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
+        <Button look="main" type="submit" disabled={busy}>Übernehmen</Button>
       </Form>
     </Dialog>
   )

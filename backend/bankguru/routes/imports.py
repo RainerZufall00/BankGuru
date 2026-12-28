@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, UploadFile
 from pydantic import BaseModel, Field, StringConstraints
 
+from .. import depots
 from ..config import settings
 from ..db import tx
 from ..importers import actual, files
@@ -122,12 +123,21 @@ def preview_file(file: UploadFile, conn: Conn, user: User):
                 "iban": s.iban,
                 "kind": s.kind,
                 "count": len(s.bookings),
-                "from": min((b.date for b in s.bookings), default=None),
-                "to": max((b.date for b in s.bookings), default=None),
+                "trades": len(s.trades),
+                "from": min((b.date for b in s.bookings + s.trades), default=None),
+                "to": max((b.date for b in s.bookings + s.trades), default=None),
                 "balance": s.balance,
                 "suggestion": by_iban.get(s.iban),
                 "sample": [
                     {"date": b.date, "payee": b.payee or b.purpose, "amount": b.amount} for b in s.bookings[:3]
+                ]
+                or [
+                    {
+                        "date": t.date,
+                        "payee": f"{t.shares.normalize()!s:.12} × {t.name or t.isin}",
+                        "amount": t.amount,
+                    }
+                    for t in s.trades[:3]
                 ],
             }
             for i, s in enumerate(found)
@@ -148,7 +158,7 @@ class FileCommit(BaseModel):
 def commit_file(body: FileCommit, conn: Conn, user: User):
     data, name = _kept(user, "file", body.token)
     found = files.read(data)
-    summary = {"new": 0, "known": 0, "unsure": 0}
+    summary = {"new": 0, "known": 0, "unsure": 0, "trades": 0, "incomplete": False}
     with tx(conn):
         targets = _checked(conn, user, body.targets)
         import_id = _new_import(conn, user, "file", name)
@@ -157,6 +167,8 @@ def commit_file(body: FileCommit, conn: Conn, user: User):
                 raise HTTPException(400, "Die Datei hat sich geändert. Bitte wähle sie noch einmal aus.")
             s = found[t["index"]]
             account_id = t["account_id"]
+            if s.trades:
+                _check_depot(conn, t)
             if t["action"] == "create":
                 account_id = conn.execute(
                     "INSERT INTO accounts (space_id, name, kind, iban, in_stats, import_id) VALUES (?, ?, ?, ?, ?, ?)",
@@ -168,12 +180,29 @@ def commit_file(body: FileCommit, conn: Conn, user: User):
             if s.balance is not None:
                 newest = max((b.date for b in s.bookings), default=str(date.today()))
                 set_balance(conn, account_id, s.balance, s.balance_at or newest, import_id)
+            if s.trades:
+                summary["trades"] += depots.store(conn, account_id, s.trades, import_id)
+                depots.rebuild(conn, account_id)
+                summary["incomplete"] |= depots.incomplete(conn, account_id)
             summary["new"] += len(result.new)
             summary["known"] += result.known
             summary["unsure"] += result.unsure
         answer = _finish(conn, import_id, summary)
     _forget(body.token)
     return answer
+
+
+def _check_depot(conn, target: dict) -> None:
+    if target["action"] == "create":
+        target["kind"] = "depot"
+        return
+    kind = conn.execute("SELECT kind FROM accounts WHERE id = ?", (target["account_id"],)).fetchone()["kind"]
+    if kind != "depot":
+        raise HTTPException(
+            400, "Käufe und Verkäufe gehören in ein Depot. Wähle ein Depot oder lege ein neues an."
+        )
+    if conn.execute("SELECT 1 FROM bank_accounts WHERE account_id = ?", (target["account_id"],)).fetchone():
+        raise HTTPException(400, "Dieses Depot füllt schon deine Bank. Lege für die Datei ein eigenes an.")
 
 
 # --- Actual --------------------------------------------------------------------------------
@@ -240,6 +269,13 @@ def undo_import(import_id: int, conn: Conn, user: User):
         )
         removed = conn.execute("DELETE FROM transactions WHERE import_id = ?", (import_id,)).rowcount
         conn.execute("DELETE FROM rules WHERE import_id = ?", (import_id,))
+        conn.execute("DELETE FROM balance_history WHERE import_id = ?", (import_id,))
+        filled = conn.execute(
+            "SELECT DISTINCT account_id FROM trades WHERE import_id = ?", (import_id,)
+        ).fetchall()
+        removed += conn.execute("DELETE FROM trades WHERE import_id = ?", (import_id,)).rowcount
+        for r in filled:
+            depots.rebuild(conn, r["account_id"])
         conn.execute(
             """UPDATE accounts SET balance = NULL, balance_at = NULL, balance_import_id = NULL
                WHERE balance_import_id = ?""",
@@ -247,7 +283,8 @@ def undo_import(import_id: int, conn: Conn, user: User):
         )
         conn.execute(
             """DELETE FROM accounts WHERE import_id = ? AND id NOT IN (SELECT account_id FROM transactions)
-               AND id NOT IN (SELECT account_id FROM bank_accounts WHERE account_id IS NOT NULL)""",
+               AND id NOT IN (SELECT account_id FROM bank_accounts WHERE account_id IS NOT NULL)
+               AND id NOT IN (SELECT account_id FROM trades)""",
             (import_id,),
         )
         conn.execute(

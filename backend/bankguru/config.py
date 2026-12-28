@@ -17,6 +17,14 @@ class Settings:
     fints_product_id: str = field(default_factory=lambda: _env("FINTS_PRODUCT_ID"))
     public_url: str = field(default_factory=lambda: _env("PUBLIC_URL").rstrip("/"))
     scheduler: bool = field(default_factory=lambda: _env("SCHEDULER", "1") != "0")
+    # Login through an identity provider; needs PUBLIC_URL, too.
+    oidc_issuer: str = field(default_factory=lambda: _env("OIDC_ISSUER").strip())
+    oidc_client_id: str = field(default_factory=lambda: _env("OIDC_CLIENT_ID").strip())
+    oidc_client_secret: str = field(default_factory=lambda: _env("OIDC_CLIENT_SECRET").strip())
+    oidc_name: str = field(default_factory=lambda: _env("OIDC_NAME") or "Single Sign-on")
+    oidc_auto_create: bool = field(default_factory=lambda: _env("OIDC_AUTO_CREATE", "0") == "1")
+    password_login: bool = field(default_factory=lambda: _env("PASSWORD_LOGIN", "1") != "0")
+    allow_insecure_oidc: bool = False  # only for tests
     allow_insecure_banks: bool = False  # only tests talk to a bank server over plain http
 
     @property

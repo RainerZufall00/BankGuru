@@ -1,15 +1,19 @@
 """BankGuru on http://127.0.0.1:8766 with an empty database and simulated banks, for e2e/run.cjs."""
 
+import json
 import sys
 import tempfile
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 root = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(root / "backend"), str(root / "backend" / "tests")]
 
 import test_banks as fakes
+import test_oidc
 import uvicorn
+from bankguru import oidc
 from bankguru.app import app
 from bankguru.banking import comdirect, enablebanking, fints
 from bankguru.config import settings
@@ -28,7 +32,10 @@ if __name__ == "__main__":
         (4, "D31,40", "Marktstand Huber", "Kartenzahlung"),
         (3, "D12,99", "Spotify AB", "Premium"),
     ]:
-        bank.book(GIRO, (f"{date.today() - timedelta(days=days):%y%m%d}", amount, payee, purpose))
+        bank.book(
+            GIRO,
+            (f"{date.today() - timedelta(days=days):%y%m%d}", amount, payee, purpose),
+        )
     bank.book(SAVE)
     fints.BANKS[0]["url"] = bank.url
 
@@ -39,10 +46,32 @@ if __name__ == "__main__":
 
     def enable(method, url, json=None, **more):
         if url.endswith("/auth"):
-            return fakes.Reply({"url": f"https://bank.example/login?state={json['state']}", "authorization_id": "x"})
+            return fakes.Reply(
+                {
+                    "url": f"https://bank.example/login?state={json['state']}",
+                    "authorization_id": "x",
+                }
+            )
         return fake_enable(method, url, json=json, **more)
 
     enablebanking.requests.request = enable
+    settings.oidc_issuer, settings.oidc_client_id, settings.oidc_client_secret = (
+        test_oidc.ISSUER,
+        "bankguru",
+        "geheim",
+    )
+    settings.oidc_name, settings.public_url = "Heim-Login", "http://127.0.0.1:8766"
+    provider = test_oidc.Provider("http://127.0.0.1:8766")
+
+    def sso(method, url, **more):
+        if (
+            method == "POST"
+        ):  # the browser's request to the provider travels in the code, see run.cjs
+            provider.codes[more["data"]["code"]] = json.loads(more["data"]["code"])
+        return provider(method, url, **more)
+
+    oidc.requests = SimpleNamespace(request=sso, RequestException=OSError)
+
     (home / "key.pem").write_text(fakes.APP["private_key"])
     print(home / "key.pem", flush=True)
     uvicorn.run(app, port=8766, log_level="warning")

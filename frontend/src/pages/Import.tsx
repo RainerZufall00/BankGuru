@@ -5,13 +5,13 @@ import { TargetSelect } from '../sync'
 import { Button, Check, Confirm, Field, Form, Link, useAction } from '../ui'
 import { useView } from '../view'
 
-interface Statement { index: number; label: string; iban: string | null; kind: Kind; count: number; from: string | null; to: string | null; balance: number | null; suggestion: number | null; sample: { date: string; payee: string; amount: number }[] }
+interface Statement { index: number; label: string; iban: string | null; kind: Kind; count: number; trades: number; from: string | null; to: string | null; balance: number | null; suggestion: number | null; sample: { date: string; payee: string; amount: number }[] }
 interface ActualAccount { id: string; name: string; kind: Kind; offbudget: boolean; closed: boolean; balance: number; count: number; first: string | null }
 interface ActualPreview {
   token: string; accounts: ActualAccount[]; rules: { id: string; text: string; result: string }[]
   refused_rules: { text: string; reason: string }[]; schedules: number; splits: number; broken_splits: number
 }
-interface Done { new?: number; known?: number; unsure?: number; transactions?: number; rules?: number; categories?: number; transfers?: number; balances?: { name: string; actual: number; bankguru: number }[] }
+interface Done { new?: number; known?: number; unsure?: number; trades?: number; incomplete?: boolean; transactions?: number; rules?: number; categories?: number; transfers?: number; balances?: { name: string; actual: number; bankguru: number }[] }
 interface Past { id: number; source: string; filename: string; created_at: string; undone_at: string | null; summary: Done }
 
 export function Import() {
@@ -47,6 +47,11 @@ export function Import() {
           <p>CSV-Dateien von DKB, comdirect und Volksbank sowie CAMT- und MT940-Dateien. Schon vorhandene Umsätze erkennt BankGuru wieder.</p>
           <FileInput label="Datei wählen" accept=".csv,.xml,.zip,.sta,.mta,.txt" busy={busy} pick={(f) => send('/import/file', f, setFile)} />
         </section>
+        <section className="card">
+          <h2>Depot</h2>
+          <p>Die CSV-Datei mit allen Transaktionen von Trade Republic, finanzen.net zero oder einem anderen Broker. Wähle beim Export den ganzen Zeitraum, damit die Bestände stimmen.</p>
+          <FileInput label="Depot-Datei wählen" accept=".csv,.txt" busy={busy} pick={(f) => send('/import/file', f, setFile)} />
+        </section>
       </div>
       <History />
     </>
@@ -69,11 +74,12 @@ function Report({ done }: { done: Done }) {
     <section className="box" role="status">
       <strong>Import fertig</strong>
       <p>
-        {plural(added, 'Umsatz', 'Umsätze')} übernommen
+        {plural(added, 'Umsatz', 'Umsätze')}{!!done.trades && ` und ${plural(done.trades, 'Kauf oder Verkauf', 'Käufe und Verkäufe')}`} übernommen
         {done.rules !== undefined && `, dazu ${plural(done.rules, 'Regel', 'Regeln')}`}
         {done.known ? `, ${done.known} kannte BankGuru schon` : ''}
         {done.unsure ? `, ${done.unsure} davon möglicherweise doppelt` : ''}.
       </p>
+      {done.incomplete && <p>In der Datei stehen mehr Verkäufe als Käufe, der Anfang fehlt also. Exportiere am besten noch einmal den ganzen Zeitraum. Was schon da ist, wird nicht doppelt angelegt.</p>}
       {done.balances && (wrong.length
         ? <p>Bei {wrong.map((b) => `${b.name} (Actual ${eur(b.actual)}, BankGuru ${eur(b.bankguru)})`).join(', ')} stimmt die Summe nicht überein. Mache den Import am besten rückgängig und melde den Fehler.</p>
         : <p>Alle Kontosummen stimmen mit Actual überein.</p>)}
@@ -119,7 +125,7 @@ function FileTargets({ data, done, cancel }: { data: { token: string; statements
   const home = useHome()
   const { busy, run } = useAction()
   const { target, fields, any } = useTargets(Object.fromEntries(data.statements.map((s) => [s.index, s.suggestion ? `link:${s.suggestion}` : `new:${home}`])))
-  const nameOf = (s: Statement) => s.label
+  const nameOf = (s: Statement) => s.label.replace(/ \(CSV\)$/, '')
   const save = () => run(async () => done(await change<Done>('POST', '/import/file/commit', {
     token: data.token, targets: data.statements.map((s) => ({ index: s.index, ...target(String(s.index), nameOf(s), s.kind) })),
   })))
@@ -128,7 +134,7 @@ function FileTargets({ data, done, cancel }: { data: { token: string; statements
       {data.statements.map((s) => (
         <fieldset key={s.index} className="card">
           <legend>{s.label}{s.iban && ` …${s.iban.slice(-4)}`}</legend>
-          <p>{plural(s.count, 'Umsatz', 'Umsätze')}{s.from && ` vom ${fullDay(s.from)} bis ${fullDay(s.to!)}`}{s.balance !== null && `, Kontostand ${eur(s.balance)}`}</p>
+          <p>{[s.trades > 0 && plural(s.trades, 'Kauf oder Verkauf', 'Käufe und Verkäufe'), (s.count > 0 || !s.trades) && plural(s.count, 'Umsatz', 'Umsätze')].filter(Boolean).join(', ')}{s.from && ` vom ${fullDay(s.from)} bis ${fullDay(s.to!)}`}{s.balance !== null && `, Kontostand ${eur(s.balance)}`}</p>
           <div className="rows small">{s.sample.map((b, i) => <div key={i}><span className="muted">{day(b.date)}</span><span className="grow ellipsis">{b.payee}</span><span className="num">{eur(b.amount)}</span></div>)}</div>
           {fields(String(s.index), nameOf(s), s.kind)}
         </fieldset>
@@ -192,7 +198,7 @@ function History() {
       <div className="rows">
         {data.map((i) => (
           <div key={i.id} className={i.undone_at ? 'off' : ''}>
-            <span className="grow">{i.filename || 'Datei'}<small>{fullDay(i.created_at)}, {i.undone_at ? 'rückgängig gemacht' : plural(i.summary.transactions ?? i.summary.new ?? 0, 'Umsatz', 'Umsätze')}</small></span>
+            <span className="grow">{i.filename || 'Datei'}<small>{fullDay(i.created_at)}, {i.undone_at ? 'rückgängig gemacht' : plural((i.summary.transactions ?? i.summary.new ?? 0) + (i.summary.trades ?? 0), 'Umsatz', 'Umsätze')}</small></span>
             {!i.undone_at && <button type="button" className="text-button" onClick={() => setUndo(i)}>Rückgängig machen</button>}
           </div>
         ))}

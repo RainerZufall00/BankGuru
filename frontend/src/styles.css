@@ -61,10 +61,10 @@ section > * + * { margin-top: 12px; }
 .switch button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 20px; background: transparent; color: #d4e9e7; }
 .switch button[aria-pressed='true'] { background: #f2fbf9; color: var(--ink); font-weight: 500; }
 .bottom {
-  position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr);
+  position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: repeat(5, auto);
   padding: 2px 8px max(8px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #b7caca;
 }
-.bottom a { display: flex; align-items: center; justify-content: center; min-height: 48px; color: var(--muted); text-decoration: none; }
+.bottom a { font-size: 15px; display: flex; align-items: center; justify-content: center; min-height: 48px; color: var(--muted); text-decoration: none; }
 .bottom a[aria-current] { color: var(--ink); font-weight: 600; }
 .phone-top { padding: max(8px, env(safe-area-inset-top)) var(--side) 0; font-weight: 500; }
 
@@ -264,3 +264,22 @@ dialog > * + *, dialog p + p { margin-top: 14px; }
 @media (prefers-reduced-motion: no-preference) {
   .flow path { transition: fill 0.15s; }
 }
+
+/* contracts, limits, wealth */
+.narrow { max-width: calc(860px + 2 * var(--side)); }
+.contracts > button { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 60px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
+.contracts > button:hover { background: #f7fafa; }
+.contracts strong { font-weight: 500; overflow-wrap: anywhere; }
+.contracts .tag { margin-top: 4px; font-size: 14px; }
+.contracts .right { text-align: right; }
+.limit { padding: 6px 0; }
+.limit strong { font-weight: 500; }
+.limit .track { height: 10px; margin: 6px 0 4px; border-radius: 0 5px 5px 0; background: var(--line); }
+.holding { padding: 4px 0; }
+.holding .text-button { min-height: 32px; }
+.chart { position: relative; touch-action: pan-y; }
+.chart svg { display: block; }
+.chart text { font-size: 14px; fill: var(--muted); }
+.tip { position: absolute; top: -8px; width: 190px; padding: 8px 12px; border-radius: 10px; background: var(--ink); color: #fff; pointer-events: none; }
+.tip > * { display: block; color: inherit; }
+.tip strong { font-size: 18px; font-weight: 500; }

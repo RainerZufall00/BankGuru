@@ -13,6 +13,11 @@ export function parseEuro(text: string): number | undefined {
   if (!/^[+-]?(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(t)) return undefined
   return Math.round(Number(t.replace(/\./g, '').replace(',', '.')) * 100)
 }
+/** "1.234,5678" -> 1234.5678, for prices with many decimals */
+export function parseNumber(text: string): number | undefined {
+  const t = text.trim().replace(/\s|€/g, '')
+  return /^(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(t) ? Number(t.replace(/\./g, '').replace(',', '.')) : undefined
+}
 export const euroInput = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
 
 export const day = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`
@@ -42,4 +47,5 @@ export const plural = (n: number, one: string, many: string) => `${n.toLocaleStr
 export const kinds: Record<string, string> = {
   giro: 'Girokonto', savings: 'Tagesgeld, Sparkonto', card: 'Kreditkarte', depot: 'Depot', cash: 'Bargeld',
 }
+export const rhythms: Record<number, string> = { 1: 'monatlich', 2: 'alle 2 Monate', 3: 'vierteljährlich', 6: 'halbjährlich', 12: 'jährlich' }
 export const sides: Record<string, string> = { expense: 'Ausgaben', income: 'Einnahmen', saving: 'Sparen & Anlegen' }

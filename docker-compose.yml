@@ -8,10 +8,17 @@ services:
     environment:
       TZ: Europe/Berlin
       # Adresse, unter der du BankGuru im Browser öffnest, z. B. https://bankguru.example.de
-      # Nur für den Rücksprung von Enable Banking nötig.
+      # Nötig für den Rücksprung von Enable Banking und für OIDC.
       BANKGURU_PUBLIC_URL: ${BANKGURU_PUBLIC_URL:-}
       # Kann auch später in der App eingetragen werden.
       BANKGURU_FINTS_PRODUCT_ID: ${BANKGURU_FINTS_PRODUCT_ID:-}
+      # Anmeldung über einen eigenen Anmeldedienst (OIDC), siehe README.
+      BANKGURU_OIDC_ISSUER: ${BANKGURU_OIDC_ISSUER:-}
+      BANKGURU_OIDC_CLIENT_ID: ${BANKGURU_OIDC_CLIENT_ID:-}
+      BANKGURU_OIDC_CLIENT_SECRET: ${BANKGURU_OIDC_CLIENT_SECRET:-}
+      BANKGURU_OIDC_NAME: ${BANKGURU_OIDC_NAME:-}
+      BANKGURU_OIDC_AUTO_CREATE: ${BANKGURU_OIDC_AUTO_CREATE:-0}
+      BANKGURU_PASSWORD_LOGIN: ${BANKGURU_PASSWORD_LOGIN:-1}
     volumes:
       - data:/data
       # Enthält den Schlüssel für die gespeicherten Bankzugänge. Getrennt von den Daten sichern.

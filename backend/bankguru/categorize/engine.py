@@ -267,8 +267,10 @@ def _categories_of(conn, ids: list[int]) -> list:
     return rows
 
 
-def needs_review_sql(alias: str = "t") -> str:
-    """A transaction is open when nothing decided its category, or when it may be a duplicate."""
-    a = alias
-    return f"""({a}.deleted = 0 AND ({a}.dup_of IS NOT NULL OR ({a}.flow = 'normal' AND {a}.category_id IS NULL
-        AND {a}.cat_source IS NULL AND NOT EXISTS (SELECT 1 FROM splits s WHERE s.transaction_id = {a}.id))))"""
+def needs_review_sql() -> str:
+    """A transaction is open when nothing decided its category, or when it may be a duplicate.
+
+    Needs its account as "a": where nothing is counted, nobody has to sort anything.
+    """
+    return """(t.deleted = 0 AND (t.dup_of IS NOT NULL OR (a.in_stats = 1 AND t.flow = 'normal' AND t.category_id IS NULL
+        AND t.cat_source IS NULL AND NOT EXISTS (SELECT 1 FROM splits s WHERE s.transaction_id = t.id))))"""

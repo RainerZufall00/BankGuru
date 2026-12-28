@@ -145,7 +145,7 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 
 ## Phasen
 
-**Stand 28.12.2026:** Phase 1 und 2 sind gebaut und gegen nachgebaute Banken und einen selbst erzeugten Actual-Export getestet. Der Test mit echten Konten (Phase 0) steht aus und entscheidet, was noch angepasst werden muss.
+**Stand 28.12.2026:** Phase 1 bis 4 sind gebaut und gegen nachgebaute Banken und einen selbst erzeugten Actual-Export getestet. Der Test mit echten Konten (Phase 0) steht aus und entscheidet, was noch angepasst werden muss.
 
 **0. Machbarkeit klären** (offen)
 - FinTS-Produkt-ID beantragen und comdirect-API freischalten
@@ -169,14 +169,16 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - Freigabe am Handy, Erinnerung an ablaufende Zugänge
 - Lernendes Modell
 
-**3. Family**
-- Gemeinsame Bereiche (schon gebaut), Monatslimits, Freigabe einzelner Umsätze
+**3. Family** (gebaut)
+- Gemeinsame Bereiche, Monatslimits, Freigabe einzelner Umsätze
 - Vertragserkennung
+- Anmeldung über OIDC
 
-**4. Depots**
+**4. Depots** (gebaut, Test mit echten Dateien offen)
 - DKB und comdirect: Bestand kommt schon mit dem Bankabruf, Käufe und Verkäufe fehlen noch
-- Trade Republic und Zero per CSV
-- Vermögensverlauf, optional pytr
+- Trade Republic und Zero per CSV, Kurse von Hand
+- Vermögensverlauf
+- Noch offen: optional pytr und eine freiwillige Kursabfrage
 
 **5. iOS-App**
 - Umsätze ansehen, lokale KI-Kategorisierung, Mitteilungen

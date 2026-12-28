@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 export type Kind = 'giro' | 'savings' | 'card' | 'depot' | 'cash'
 export type Side = 'income' | 'expense' | 'saving'
-export interface Space { id: number; name: string; shared: number; members: { id: number; username: string }[] }
-export interface Me { id: number; username: string; is_admin: boolean; spaces: Space[] }
+export interface Space { id: number; name: string; shared: number; month_limit: number | null; members: { id: number; username: string }[] }
+export interface Me { id: number; username: string; is_admin: boolean; has_password: boolean; oidc_linked: boolean; spaces: Space[] }
+export interface Status { ready: boolean; version: string; oidc: string | null; oidc_create: boolean; password_login: boolean }
 export interface Group { name: string; amount: number; normal: number | null; above: boolean; open: boolean }
 export interface Split { category_id: number | null; category?: string | null; amount: number; note: string }
 export interface Tx {
@@ -12,20 +13,30 @@ export interface Tx {
   account_id: number; account: string; space_id: number; category_id: number | null; category: string | null
   cat_source: string | null; cat_reason: string; flow: 'normal' | 'transfer' | 'opening'
   transfer_account: string | null; open: boolean; splits: Split[]; suggestions: { id: number; name: string }[]
+  share: { space_id: number; space: string; category_id: number | null; category: string | null } | null
+  shared: { by: string | null; mine: boolean } | null
   duplicate?: { date: string; payee: string; purpose: string }
 }
 export interface Overview {
   month: string; income: Group[]; expense: Group[]; saving: Group[]; earned: number; spent: number; saved: number
   left: number; normal_spent: number | null; compared_months: number; first_month: string; last_month: string
   review: Tx[]; review_count: number
+  limits: { space_id: number; category_id: number | null; name: string | null; limit: number; spent: number }[]
+  coming: { id: number; name: string; amount: number; steady: boolean; next: string }[]
 }
+export interface Contract {
+  id: number; name: string; category: string | null; account: string; space_id: number; amount: number; months: number
+  monthly: number; steady: boolean; next: string | null; last: string; count: number; ended: boolean; hidden: boolean
+  change: { before: number; since: string } | null; payments: { date: string; amount: number }[]
+}
+export interface Wealth { points: { date: string; accounts: number; depots: number; total: number }[] }
 export interface Account {
   id: number; name: string; kind: Kind; iban: string | null; space_id: number; space: string; last_sync: string | null
   newest: string | null; balance: number; balance_at: string | null; in_stats: boolean; closed: boolean
-  connection_id: number | null; connected: boolean
-  holdings: { isin: string; name: string; quantity: string; value: number }[]
+  connection_id: number | null; connected: boolean; from_file: boolean
+  holdings: { isin: string; name: string; quantity: string; value: number; cost: number | null; as_of: string | null }[]
 }
-export interface Category { id: number; space_id: number; name: string; kind: Side; hidden: number; used: number }
+export interface Category { id: number; space_id: number; name: string; kind: Side; hidden: number; used: number; month_limit: number | null }
 export interface Condition { field: string; op: string; value: unknown; options?: unknown }
 export interface Rule {
   id: number; space_id: number; enabled: boolean; imported: boolean; text: string; result: string; used: number

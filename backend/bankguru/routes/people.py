@@ -1,17 +1,21 @@
 """Setup, login, users and spaces."""
 
+import secrets
 import sqlite3
 import threading
 import time
 from typing import Annotated
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, StringConstraints
 
-from .. import __version__, security
+from .. import __version__, oidc, security
 from ..categorize import defaults
+from ..config import settings
 from ..db import tx
-from .deps import COOKIE, Admin, Conn, User, own_space
+from .deps import COOKIE, Admin, Conn, User, get_user, own_space
 
 router = APIRouter(prefix="/api")
 
@@ -59,17 +63,25 @@ def _log_in(conn, request: Request, response: Response, user_id: int) -> None:
         max_age=security.SESSION_SECONDS,
         httponly=True,
         samesite="lax",
-        # Behind a proxy the browser's own scheme arrives as a header.
-        secure="https" in (request.url.scheme, request.headers.get("x-forwarded-proto")),
+        secure=_is_https(request),
     )
 
 
-def _create_user(conn, body: NewUser, admin: bool) -> int:
+def _is_https(request: Request) -> bool:
+    # Behind a proxy the browser's own scheme arrives as a header.
+    return "https" in (request.url.scheme, request.headers.get("x-forwarded-proto"))
+
+
+def _create_user(conn, name: str, password: str | None, admin: bool) -> int:
+    """Without a password the person can only log in through the identity provider."""
     try:
         user_id = conn.execute(
-            "INSERT INTO users (username, display_name, pw_hash, is_admin) VALUES (?, ?, ?, ?)",
-            (body.username, body.username, security.hash_password(body.password), int(admin)),
-        ).lastrowid
+            "INSERT INTO users (username, display_name, pw_hash, is_admin, has_password) VALUES (?, ?, ?, ?, ?)",
+            (
+                name, name, security.hash_password(password or secrets.token_hex(32)), int(admin),
+                int(password is not None),
+            ),
+        ).lastrowid  # fmt: skip
     except sqlite3.IntegrityError:
         raise HTTPException(400, "Diesen Namen gibt es schon.") from None
     _create_space(conn, "Privat", [user_id], shared=False)
@@ -89,7 +101,17 @@ def _create_space(conn, name: str, users: list[int], shared: bool) -> int:
 @router.get("/status")
 def status(conn: Conn):
     has_users = conn.execute("SELECT 1 FROM users").fetchone() is not None
-    return {"ready": has_users, "version": __version__}
+    return {
+        "ready": has_users,
+        "version": __version__,
+        "oidc": settings.oidc_name if oidc.enabled() else None,
+        "oidc_create": settings.oidc_auto_create,
+        "password_login": _password_login(),
+    }
+
+
+def _password_login() -> bool:
+    return settings.password_login or not oidc.enabled()
 
 
 @router.post("/setup")
@@ -97,17 +119,18 @@ def setup(body: NewUser, request: Request, response: Response, conn: Conn):
     with tx(conn):
         if conn.execute("SELECT 1 FROM users").fetchone():
             raise HTTPException(400, "BankGuru ist schon eingerichtet.")
-        user_id = _create_user(conn, body, admin=True)
+        user_id = _create_user(conn, body.username, body.password, admin=True)
         _log_in(conn, request, response, user_id)
     return {"ok": True}
 
 
 @router.post("/login")
 def login(body: Credentials, request: Request, response: Response, conn: Conn):
+    _needs_password_login()
     key = (body.username.lower(), request.client.host if request.client else "")
     if wait := _wait_seconds(key):
         raise HTTPException(429, f"Zu viele Versuche. Bitte warte {wait} Sekunden.")
-    user = conn.execute("SELECT * FROM users WHERE username = ?", (body.username,)).fetchone()
+    user = conn.execute("SELECT * FROM users WHERE username = ? AND has_password", (body.username,)).fetchone()
     right = security.check_password(body.password, user["pw_hash"] if user else security.dummy_hash())
     if not user or not right:
         _count_failure(key)
@@ -131,6 +154,8 @@ class PasswordChange(BaseModel):
 
 @router.post("/password")
 def change_password(body: PasswordChange, request: Request, response: Response, conn: Conn, user: User):
+    if not user["has_password"]:
+        raise HTTPException(400, "Du hast kein Passwort. Wer BankGuru verwaltet, kann dir eines geben.")
     if not security.check_password(body.old, user["pw_hash"]):
         raise HTTPException(400, "Das alte Passwort stimmt nicht.")
     with tx(conn):
@@ -140,14 +165,16 @@ def change_password(body: PasswordChange, request: Request, response: Response, 
 
 
 def _set_password(conn, user_id: int, password: str) -> None:
-    conn.execute("UPDATE users SET pw_hash = ? WHERE id = ?", (security.hash_password(password), user_id))
+    conn.execute(
+        "UPDATE users SET pw_hash = ?, has_password = 1 WHERE id = ?", (security.hash_password(password), user_id)
+    )
     conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
 
 
 @router.get("/me")
 def me(conn: Conn, user: User):
     spaces = conn.execute(
-        """SELECT s.id, s.name, s.shared FROM spaces s JOIN members m ON m.space_id = s.id
+        """SELECT s.id, s.name, s.shared, s.month_limit FROM spaces s JOIN members m ON m.space_id = s.id
            WHERE m.user_id = ? ORDER BY s.shared, s.id""",
         (user["id"],),
     ).fetchall()
@@ -160,6 +187,9 @@ def me(conn: Conn, user: User):
         "id": user["id"],
         "username": user["username"],
         "is_admin": bool(user["is_admin"]),
+        "has_password": bool(user["has_password"]),
+        "oidc_linked": conn.execute("SELECT 1 FROM oidc_links WHERE user_id = ?", (user["id"],)).fetchone()
+        is not None,
         "spaces": [
             dict(s)
             | {
@@ -170,6 +200,103 @@ def me(conn: Conn, user: User):
             for s in spaces
         ],
     }
+
+
+# --- login through an identity provider ------------------------------------------------------
+
+LOGIN_COOKIE = "bankguru-oidc"
+
+
+def _needs_password_login() -> None:
+    if not _password_login():
+        raise HTTPException(400, f"Bitte melde dich über {settings.oidc_name} an.")
+
+
+class OidcStart(BaseModel):
+    link: bool = False  # connect with the account that is logged in right now
+
+
+@router.post("/oidc/start")
+def oidc_start(body: OidcStart, request: Request, response: Response, conn: Conn):
+    if not oidc.enabled():
+        raise HTTPException(400, "Die Anmeldung über einen Anmeldedienst ist nicht eingerichtet.")
+    link_user = get_user(request, conn)["id"] if body.link else None
+    url, browser = oidc.start(link_user)
+    response.set_cookie(
+        LOGIN_COOKIE, browser, max_age=oidc.LOGIN_SECONDS, httponly=True, samesite="lax", secure=_is_https(request)
+    )
+    return {"url": url}
+
+
+@router.get("/oidc/callback")
+def oidc_callback(request: Request, conn: Conn, state: str = "", code: str = ""):
+    """The provider sends the browser back here, so problems are shown by the interface, not as JSON."""
+    try:
+        if not oidc.enabled():
+            raise oidc.OidcError("Die Anmeldung über einen Anmeldedienst ist nicht eingerichtet.")
+        person, link_user = oidc.finish(state, request.cookies.get(LOGIN_COOKIE), code)
+        with tx(conn):
+            if link_user is None:
+                user_id, target = _oidc_user(conn, person), "/"
+            else:
+                current = security.session_user(conn, request.cookies.get(COOKIE))
+                if not current or current["id"] != link_user:
+                    raise oidc.OidcError(
+                        "Du bist inzwischen nicht mehr angemeldet. Bitte versuche es noch einmal."
+                    )
+                _oidc_link(conn, person, link_user)
+                user_id, target = None, "/mehr/zugang"
+            response = RedirectResponse(target, 303)
+            if user_id:
+                _log_in(conn, request, response, user_id)
+    except oidc.OidcError as e:
+        response = RedirectResponse(f"/?anmeldung={quote(str(e))}", 303)
+    response.delete_cookie(LOGIN_COOKIE)
+    return response
+
+
+def _oidc_user(conn, person: oidc.Person) -> int:
+    row = conn.execute(
+        "SELECT user_id FROM oidc_links WHERE issuer = ? AND subject = ?", (person.issuer, person.subject)
+    ).fetchone()
+    if row:
+        return row["user_id"]
+    first = conn.execute("SELECT 1 FROM users").fetchone() is None
+    if not settings.oidc_auto_create:
+        raise oidc.OidcError(
+            "Lege zuerst ein Konto mit Passwort an und verknüpfe es dann unter „Mehr“, „Mein Zugang“."
+            if first
+            else "Mit dieser Anmeldung ist noch kein Konto verknüpft. Melde dich mit deinem Passwort an und "
+            "verknüpfe es unter „Mehr“, „Mein Zugang“."
+        )
+    if not person.name:
+        raise oidc.OidcError("Der Anmeldedienst nennt keinen Benutzernamen.")
+    if conn.execute("SELECT 1 FROM users WHERE username = ?", (person.name,)).fetchone():
+        # Equal names prove nothing, so this must not open the existing account.
+        raise oidc.OidcError(
+            f"Den Namen „{person.name}“ gibt es in BankGuru schon. Ist das dein Konto, melde dich mit deinem "
+            "Passwort an und verknüpfe es unter „Mehr“, „Mein Zugang“."
+        )
+    user_id = _create_user(conn, person.name, None, admin=first)
+    _oidc_link(conn, person, user_id)
+    return user_id
+
+
+def _oidc_link(conn, person: oidc.Person, user_id: int) -> None:
+    owner = conn.execute(
+        "SELECT user_id FROM oidc_links WHERE issuer = ? AND subject = ?", (person.issuer, person.subject)
+    ).fetchone()
+    if owner and owner["user_id"] != user_id:
+        raise oidc.OidcError("Diese Anmeldung gehört schon zu einem anderen Konto.")
+    conn.execute("INSERT OR IGNORE INTO oidc_links VALUES (?, ?, ?)", (person.issuer, person.subject, user_id))
+
+
+@router.delete("/oidc/link")
+def oidc_unlink(conn: Conn, user: User):
+    if not user["has_password"] or not _password_login():
+        raise HTTPException(400, "Ohne diese Verknüpfung könntest du dich nicht mehr anmelden.")
+    conn.execute("DELETE FROM oidc_links WHERE user_id = ?", (user["id"],))
+    return {"ok": True}
 
 
 # --- users ---------------------------------------------------------------------------------
@@ -186,7 +313,7 @@ def users(conn: Conn, user: User):
 @router.post("/users")
 def add_user(body: NewUser, conn: Conn, admin: Admin):
     with tx(conn):
-        return {"id": _create_user(conn, body, admin=False)}
+        return {"id": _create_user(conn, body.username, body.password, admin=False)}
 
 
 class PasswordReset(BaseModel):

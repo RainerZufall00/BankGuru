@@ -74,6 +74,42 @@ function MonthSelect({ first, last }: { first: string; last: string }) {
   )
 }
 
+/** A limit warns, it does not block anything. */
+function Limits({ data }: { data: Data }) {
+  const { me, space } = useView()
+  if (!data.limits.length) return null
+  return (
+    <section>
+      <h2>Monatslimits</h2>
+      {data.limits.map((l) => {
+        const over = l.spent > l.limit
+        const home = space === 'all' ? me.spaces.find((s) => s.id === l.space_id)?.name : ''
+        return (
+          <div key={`${l.space_id}-${l.category_id}`} className="limit">
+            <div className="line"><strong>{l.name ?? 'Alle Ausgaben'}{home && <span className="muted"> {home}</span>}</strong><span className="num">{eur(l.spent, true)} von {eur(l.limit, true)}</span></div>
+            <span className="track" aria-hidden="true"><span className={over ? 'above' : ''} style={{ width: `${Math.min(100, (l.spent / l.limit) * 100)}%` }} /></span>
+            <small>{over ? `${eur(l.spent - l.limit, true)} über dem Limit` : `noch ${eur(l.limit - l.spent, true)}`}</small>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
+function Coming({ data }: { data: Data }) {
+  if (!data.coming.length) return null
+  const sum = data.coming.reduce((n, c) => n + c.amount, 0)
+  return (
+    <section>
+      <div className="line"><h2>Kommt noch diesen Monat</h2><span className="muted">{data.coming.every((c) => c.steady) ? '' : 'etwa '}{eur(-sum, true)}</span></div>
+      <div className="rows small">
+        {data.coming.map((c) => <div key={c.id}><span className="muted">{day(c.next)}</span><span className="grow ellipsis">{c.name}</span><span className="num">{!c.steady && 'etwa '}{eur(-c.amount)}</span></div>)}
+      </div>
+      <Link to="/vertraege">Alle Verträge</Link>
+    </section>
+  )
+}
+
 // --- desktop ------------------------------------------------------------------------------
 
 const MANY = 11
@@ -109,6 +145,8 @@ function Large({ data, accounts }: { data: Data; accounts: Account[] }) {
         )}
         <div className="stack wide">
           <Review items={data.review} count={data.review_count} />
+          <Limits data={data} />
+          <Coming data={data} />
           <AccountList accounts={accounts} />
         </div>
       </div>
@@ -302,6 +340,7 @@ function Small({ data, accounts }: { data: Data; accounts: Account[] }) {
           )
         })}
       </section>
+      {(data.limits.length > 0 || data.coming.length > 0) && <div className="page stack wide"><Limits data={data} /><Coming data={data} /></div>}
       <section className="page"><AccountList accounts={accounts} /></section>
     </main>
   )

@@ -4,9 +4,10 @@ import '@fontsource/outfit/600.css'
 import './styles.css'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { api, ApiError, onSignedOut, type Job, type Me, useApi } from './api'
+import { api, ApiError, onSignedOut, type Job, type Me, type Status, useApi } from './api'
 import { today } from './format'
 import { Accounts, finishEnable } from './pages/Accounts'
+import { Contracts } from './pages/Contracts'
 import { Login } from './pages/Login'
 import { More } from './pages/More'
 import { Overview } from './pages/Overview'
@@ -17,10 +18,12 @@ import { ViewContext } from './view'
 
 function App() {
   const [state, setState] = useState<'loading' | 'setup' | 'login' | 'in' | 'offline'>('loading')
+  const [status, setStatus] = useState<Status | null>(null)
   const check = async () => {
     try {
-      const { ready } = await api<{ ready: boolean }>('GET', '/status')
-      if (!ready) return setState('setup')
+      const found = await api<Status>('GET', '/status')
+      setStatus(found)
+      if (!found.ready) return setState('setup')
       await api('GET', '/me')
       setState('in')
     } catch (e) {
@@ -33,11 +36,11 @@ function App() {
   }, [])
   if (state === 'loading') return null
   if (state === 'offline') return <main className="page"><p>BankGuru ist gerade nicht erreichbar.</p><Button look="main" onClick={check}>Noch einmal versuchen</Button></main>
-  if (state !== 'in') return <Login key={state} first={state === 'setup'} done={() => setState('in')} />
+  if (state !== 'in') return <Login key={state} status={status!} first={state === 'setup'} done={() => setState('in')} />
   return <Shell signOut={async () => { await api('POST', '/logout').catch(() => {}); setState('login') }} />
 }
 
-const NAV: [string, string][] = [['/', 'Übersicht'], ['/umsaetze', 'Umsätze'], ['/konten', 'Konten'], ['/mehr', 'Mehr']]
+const NAV: [string, string][] = [['/', 'Übersicht'], ['/umsaetze', 'Umsätze'], ['/vertraege', 'Verträge'], ['/konten', 'Konten'], ['/mehr', 'Mehr']]
 
 function Shell({ signOut }: { signOut: () => void }) {
   const { data: me } = useApi<Me>('/me')
@@ -86,6 +89,7 @@ function Shell({ signOut }: { signOut: () => void }) {
       {home ? <Overview />
         : path === '/umsaetze' ? <Transactions key={url.searchParams.get('id')} query={url.searchParams} />
         : path === '/konten' ? <Accounts query={url.searchParams} />
+        : path === '/vertraege' ? <Contracts />
         : path.startsWith('/mehr') ? <More section={path.split('/')[2] ?? ''} signOut={signOut} />
         : path === '/eb' ? <BackFromBank query={url.search} show={view.showJob} />
         : <main className="page"><h1>Diese Seite gibt es nicht</h1><Link to="/">Zur Übersicht</Link></main>}

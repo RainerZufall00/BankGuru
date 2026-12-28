@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { api, change, refresh, type Account, type Connection, type Job, type Kind, useApi } from '../api'
-import { ago, day, eur, euroInput, fullDay, kinds, parseEuro, plural } from '../format'
+import { ago, day, eur, euroInput, fullDay, kinds, parseEuro, parseNumber, plural } from '../format'
 import { Button, Check, Confirm, Dialog, Field, Form, Link, Problem, useAction } from '../ui'
 import { useView } from '../view'
+import { WealthChart } from '../wealth'
 
 export function Accounts({ query }: { query: URLSearchParams }) {
   const { space, startSync, me } = useView()
@@ -24,6 +25,7 @@ export function Accounts({ query }: { query: URLSearchParams }) {
           <h1>Konten</h1>
           <Button onClick={() => setEdit('new')}>Konto anlegen</Button>
         </div>
+        {mine.length > 0 && <WealthChart />}
         {!mine.length && <p>Hier ist noch kein Konto. Verbinde eine Bank, importiere einen Kontoauszug oder lege eines von Hand an.</p>}
         {groups.map(([title, list]) => list.length > 0 && (
           <section key={title}>
@@ -49,6 +51,8 @@ export function Accounts({ query }: { query: URLSearchParams }) {
 
 function AccountRow({ a, many, edit }: { a: Account; many: boolean; edit: () => void }) {
   const [open, setOpen] = useState(false)
+  const [price, setPrice] = useState<Account['holdings'][0] | null>(null)
+  const invested = a.holdings.reduce((n, h) => n + h.value, 0)
   const dated = a.kind === 'depot' ? a.balance_at : a.newest
   const facts = [many && a.space, a.iban && `…${a.iban.slice(-4)}`, a.connected ? ago(a.last_sync) : dated && `Stand ${day(dated)}`, !a.in_stats && a.kind !== 'depot' && 'nicht in der Auswertung']
   return (
@@ -65,11 +69,34 @@ function AccountRow({ a, many, edit }: { a: Account; many: boolean; edit: () => 
         <div className="holdings">
           <button type="button" className="text-button" aria-expanded={open} onClick={() => setOpen(!open)}>{plural(a.holdings.length, 'Position', 'Positionen')} {open ? 'ausblenden' : 'zeigen'}</button>
           {open && a.holdings.map((h) => (
-            <div key={h.isin} className="line"><span className="ellipsis">{h.name} <span className="muted">{Number(h.quantity).toLocaleString('de-DE', { maximumFractionDigits: 4 })} Stück</span></span><span className="num">{eur(h.value)}</span></div>
+            <div key={h.isin} className="holding">
+              <div className="line"><span className="ellipsis">{h.name}</span><span className="num">{eur(h.value)}</span></div>
+              <div className="line">
+                <small>{[`${Number(h.quantity).toLocaleString('de-DE', { maximumFractionDigits: 4 })} Stück`, h.cost && `${eur(Math.abs(h.value - h.cost))} ${h.value < h.cost ? 'Verlust' : 'Gewinn'}`, a.from_file && h.as_of && `Kurs vom ${day(h.as_of)}`].filter(Boolean).join(' · ')}</small>
+                {a.from_file && <button type="button" className="text-button" aria-label={`Kurs für ${h.name} eintragen`} onClick={() => setPrice(h)}>Kurs eintragen</button>}
+              </div>
+            </div>
           ))}
+          {open && a.from_file && a.balance > invested && <div className="line"><span>Guthaben im Depot</span><span className="num">{eur(a.balance - invested)}</span></div>}
+          {open && a.from_file && <p className="hint">Die Datei enthält keine aktuellen Kurse. Es zählt der Kurs deines letzten Kaufs oder Verkaufs, bis du einen neueren einträgst.</p>}
+          {price && <PriceDialog account={a.id} holding={price} onClose={() => setPrice(null)} />}
         </div>
       )}
     </>
+  )
+}
+
+function PriceDialog({ account, holding, onClose }: { account: number; holding: Account['holdings'][0]; onClose: () => void }) {
+  const { busy, run } = useAction()
+  const [text, setText] = useState('')
+  const price = parseNumber(text)
+  return (
+    <Dialog title={holding.name} onClose={onClose}>
+      <Form onSubmit={() => run(async () => { await change('PUT', `/accounts/${account}/holdings/${encodeURIComponent(holding.isin)}`, { price: String(price) }); onClose() })}>
+        <Field label="Kurs heute, in Euro je Stück" hint={price ? `Deine Position ist damit ${eur(Math.round(price * Number(holding.quantity) * 100))} wert.` : `ISIN ${holding.isin}`}>{(id) => <input id={id} inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} />}</Field>
+        <Button look="main" type="submit" disabled={busy || !price}>Speichern</Button>
+      </Form>
+    </Dialog>
   )
 }
 
@@ -84,9 +111,13 @@ function AccountDialog({ account, onClose }: { account: Account | null; onClose:
   const [balance, setBalance] = useState('')
   const [removing, setRemoving] = useState(false)
   const start = balance.trim() ? parseEuro(balance) : 0
+  const byHand = account?.kind === 'depot' && kind === 'depot' && !account.connected && !account.from_file
   const save = () => run(async () => {
     const body = { name: name.trim(), kind, space_id: Number(home), in_stats: inStats, closed }
-    if (account) await change('PUT', `/accounts/${account.id}`, body)
+    if (account) {
+      await change('PUT', `/accounts/${account.id}`, body)
+      if (byHand && balance.trim()) await change('PUT', `/accounts/${account.id}/value`, { value: start })
+    }
     else await change('POST', '/accounts', { ...body, balance: start })
     onClose()
   })
@@ -105,7 +136,7 @@ function AccountDialog({ account, onClose }: { account: Account | null; onClose:
             {(id) => <select id={id} value={home} onChange={(e) => setHome(e.target.value)}>{me.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
           </Field>
         )}
-        {!account && <Field label="Stand heute in Euro">{(id) => <input id={id} inputMode="decimal" placeholder={euroInput(0)} value={balance} onChange={(e) => setBalance(e.target.value)} />}</Field>}
+        {(!account || byHand) && <Field label="Stand heute in Euro">{(id) => <input id={id} inputMode="decimal" placeholder={euroInput(account?.balance ?? 0)} value={balance} onChange={(e) => setBalance(e.target.value)} />}</Field>}
         <Check label="Umsätze in der Übersicht mitzählen" checked={inStats} onChange={setInStats} />
         {account && <Check label="Konto ist geschlossen" checked={closed} onChange={setClosed} />}
         <div className="actions">

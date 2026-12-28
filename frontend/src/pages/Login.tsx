@@ -1,11 +1,24 @@
 import { useState } from 'react'
-import { api } from '../api'
+import { api, type Status } from '../api'
 import { Button, Field, Form, Problem } from '../ui'
 
-export function Login({ first, done }: { first: boolean; done: () => void }) {
+/** Sends the browser to the identity provider; it comes back to /api/oidc/callback. */
+export async function toProvider(link: boolean) {
+  const { url } = await api<{ url: string }>('POST', '/oidc/start', { link })
+  location.assign(url)
+}
+
+/** What went wrong at the identity provider arrives in the address. */
+function takeProblem(): string {
+  const text = new URLSearchParams(location.search).get('anmeldung') ?? ''
+  if (text) history.replaceState(null, '', '/')
+  return text
+}
+
+export function Login({ first, status, done }: { first: boolean; status: Status; done: () => void }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(takeProblem)
   const [busy, setBusy] = useState(false)
   const submit = async () => {
     setBusy(true)
@@ -18,20 +31,29 @@ export function Login({ first, done }: { first: boolean; done: () => void }) {
     }
     setBusy(false)
   }
+  const provider = async () => {
+    setBusy(true)
+    setError('')
+    await toProvider(false).catch((e) => setError(e.message))
+    setBusy(false)
+  }
+  const withPassword = first || status.password_login
+  const withProvider = status.oidc && (!first || status.oidc_create)
   return (
     <main className="login">
       <div className="login-card">
         <strong className="brand">BankGuru</strong>
         <h1>{first ? 'Willkommen' : 'Anmelden'}</h1>
         {first && <p>Lege dein Konto für BankGuru an. Deine Daten bleiben auf diesem Server.</p>}
-        <Form onSubmit={submit}>
+        {withPassword && <Form onSubmit={submit}>
           <Field label="Name">{(id) => <input id={id} autoComplete="username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />}</Field>
           <Field label="Passwort" hint={first ? 'Mindestens 10 Zeichen. Es lässt sich nicht per E-Mail zurücksetzen.' : undefined}>
             {(id) => <input id={id} type="password" autoComplete={first ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />}
           </Field>
-          <Problem text={error} />
           <Button look="accent" type="submit" disabled={busy || !username || !password}>{first ? 'Loslegen' : 'Anmelden'}</Button>
-        </Form>
+        </Form>}
+        <Problem text={error} />
+        {withProvider && <Button look={withPassword ? 'plain' : 'accent'} disabled={busy} onClick={provider}>Mit {status.oidc} anmelden</Button>}
       </div>
     </main>
   )

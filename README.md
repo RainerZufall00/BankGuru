@@ -9,8 +9,11 @@ Einnahmen und Ausgaben automatisch abrufen, erkennen und einordnen. Kostenlos, O
 - **Übersicht:** wohin das Geld im Monat ging und was anders war als sonst
 - **Automatische Kategorien:** eigene Regeln, eine Liste bekannter Händler und ein kleines Modell, das auf deinem Server aus deinen Entscheidungen lernt
 - **Bankabruf:** FinTS (DKB, Volksbank und andere), comdirect-Schnittstelle und Enable Banking. BankGuru liest nur, Überweisungen sind nicht eingebaut.
+- **Verträge:** erkennt laufende Kosten, zeigt die nächsten Abbuchungen und Preiserhöhungen
+- **Depots und Vermögen:** Bestände von der Bank oder aus einer CSV-Datei (Trade Republic, finanzen.net zero), dazu der Verlauf über die Zeit
 - **Umzug aus Actual Budget** mit Konten, Kategorien, Regeln und Historie, dazu Import von CSV, CAMT und MT940
-- **Mehrere Personen und Bereiche:** zum Beispiel „Privat“ für jeden und „Family“ für alle
+- **Mehrere Personen und Bereiche:** zum Beispiel „Privat“ für jeden und „Family“ für alle, mit Monatslimits und Freigabe einzelner privater Umsätze
+- **Anmeldung** mit Passwort oder über deinen eigenen Anmeldedienst (OIDC)
 
 **Stand:** frühe Version. Alle Abrufe sind gegen nachgebaute Banken getestet, noch nicht mit echten Konten. Was als Nächstes kommt, steht im [Plan](PLAN.md).
 
@@ -58,6 +61,38 @@ Unter „Konten“, „Bank verbinden“. Braucht eine Bank bei jedem Abruf dein
 
 **comdirect:** Lehne Freigaben nicht mehrmals hintereinander ab. Nach fünf offenen TAN-Anfragen sperrt die Bank das Verfahren. BankGuru warnt nach drei.
 
+## Depot von Trade Republic oder finanzen.net zero
+
+Exportiere beim Broker alle Transaktionen als CSV-Datei, möglichst über den ganzen Zeitraum, und wähle sie unter „Mehr“, „Import“, „Depot“ aus. Eine spätere, längere Datei ergänzt nur, was neu ist.
+
+- **Kurse:** Die Dateien enthalten keine aktuellen. BankGuru rechnet mit dem Kurs deines letzten Kaufs oder Verkaufs, bis du unter „Konten“ einen neueren einträgst. Eine Kursabfrage im Internet gibt es bewusst nicht.
+- **Trade Republic:** Der Aufbau der Datei stammt aus der [Beschreibung eines anderen Projekts](https://github.com/aritzmmartinez/libtraderepublic), nicht aus einer echten Datei.
+- **finanzen.net zero:** Für den Aufbau habe ich keine Beschreibung gefunden. BankGuru sucht nach üblichen Spalten wie Datum, ISIN, Anzahl und Kurs. Klappt das nicht, nennt die Fehlermeldung die gefundenen Spalten.
+
+## Anmeldung über OIDC
+
+BankGuru lässt sich an Authentik, Keycloak, Pocket ID, Authelia und andere Anmeldedienste mit OpenID Connect anschließen. Der Dienst muss über https erreichbar sein.
+
+1. Lege dort eine Anwendung an, mit der Weiterleitungs-Adresse `https://<deine-adresse>/api/oidc/callback`.
+2. Trage die Werte in eine Datei `.env` neben der `docker-compose.yml` ein und starte mit `docker compose up -d` neu:
+
+```sh
+BANKGURU_PUBLIC_URL=https://bankguru.example.de
+BANKGURU_OIDC_ISSUER=https://sso.example.de/application/o/bankguru/
+BANKGURU_OIDC_CLIENT_ID=...
+BANKGURU_OIDC_CLIENT_SECRET=...
+BANKGURU_OIDC_NAME=Authentik
+```
+
+3. Melde dich mit deinem Passwort an und wähle „Mehr“, „Mein Zugang“, „Verknüpfen“. Gleiche Namen verknüpft BankGuru absichtlich nicht von selbst.
+
+| Freiwillig | Wirkung |
+|---|---|
+| `BANKGURU_OIDC_AUTO_CREATE=1` | Wer sich zum ersten Mal über den Dienst anmeldet, bekommt ein eigenes Konto. In einer leeren Installation verwaltet die erste Person BankGuru. |
+| `BANKGURU_PASSWORD_LOGIN=0` | Schaltet die Anmeldung mit Passwort ab. Verknüpfe vorher dein Konto. |
+
+Ob jemand den Dienst noch benutzen darf, prüft BankGuru nur bei der Anmeldung. Entziehst du jemandem dort den Zugang, lösche die Person auch in BankGuru.
+
 ## Sichern und zurückspielen
 
 ```sh
@@ -84,6 +119,7 @@ docker compose up -d --build
 
 - PINs speichert BankGuru nur, wenn du es willst, und dann verschlüsselt. Der Schlüssel liegt getrennt von der Datenbank. Wer vollen Zugriff auf den Server hat, kommt trotzdem an beides.
 - Umsätze liegen unverschlüsselt in der Datenbank. Schütze den Server und verschlüssele am besten seine Festplatte.
+- Wer einen einzelnen Umsatz für einen anderen Bereich freigibt, zeigt dort Name, Tag und Betrag, sonst nichts.
 - Nach außen verbindet sich BankGuru nur mit den Banken und Diensten, die du einrichtest.
 
 ## Entwickeln

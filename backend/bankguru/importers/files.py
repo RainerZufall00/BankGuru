@@ -9,7 +9,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
+from ..depots import Trade
 from ..ingest import Booking, cents, tidy_iban
+from . import broker
 
 MAX_XML_BYTES = 50 * 1024 * 1024
 
@@ -27,6 +29,7 @@ class Statement:
     kind: str = "giro"
     balance: int | None = None
     balance_at: str | None = None
+    trades: list[Trade] = field(default_factory=list)
 
 
 def read(data: bytes) -> list[Statement]:
@@ -56,6 +59,7 @@ def _read_zip(data: bytes) -> list[Statement]:
             merged[s.iban, s.source] = s
             continue
         known.bookings += s.bookings
+        known.trades += s.trades
         if s.balance_at and (not known.balance_at or s.balance_at > known.balance_at):
             known.balance, known.balance_at = s.balance, s.balance_at
     if not merged:
@@ -154,6 +158,11 @@ def _read_csv(data: bytes) -> Statement:
     best = None
     for delimiter in ";,\t":
         rows = list(csv.reader(io.StringIO(text), delimiter=delimiter))
+        if depot := broker.read(rows, delimiter, _parse_date):
+            source, label, bookings, trades, problem = depot
+            if problem:
+                raise FileError(problem)
+            return Statement(source, label, bookings, kind="depot", trades=trades)
         if (found := _find_header(rows)) and (best is None or len(found[1]) > len(best[2])):
             best = (rows, *found)
     if best is None:

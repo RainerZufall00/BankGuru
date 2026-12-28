@@ -9,13 +9,15 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
 
-from .. import stats
+from .. import contracts, stats
 from ..categorize import engine, rules
 from ..db import placeholders, tx
+from ..ingest import set_balance
 from .deps import (
     Conn,
     User,
     chosen_spaces,
+    missing,
     own_account,
     own_category,
     own_rule,
@@ -41,8 +43,11 @@ def overview(conn: Conn, user: User, space: str = "all", month: Month | None = N
     spaces = chosen_spaces(conn, user, space)
     month = month or str(date.today())[:7]
     first, last = stats.month_range(conn, spaces)
-    review, count = _review(conn, spaces)
+    review, count = _review(conn, user, spaces)
+    coming = contracts.coming(conn, spaces) if month == str(date.today())[:7] else []
     return stats.overview(conn, spaces, month) | {
+        "limits": stats.limits(conn, spaces, month),
+        "coming": coming,
         "first_month": first,
         "last_month": last,
         "review": review,
@@ -59,13 +64,14 @@ def overview_group(
     name: str,
     space: str = "all",
 ):
-    found = stats.group_lines(conn, chosen_spaces(conn, user, space), month, side, name)
-    items = {t["id"]: t for t in _items(conn, list({x.tx_id for x in found}))}
+    spaces = chosen_spaces(conn, user, space)
+    found = stats.group_lines(conn, spaces, month, side, name)
+    items = {t["id"]: t for t in _items(conn, user, list({x.tx_id for x in found}), spaces)}
     # A split booking shows up with the part that belongs here.
     return [items[x.tx_id] | {"shown_amount": x.amount} for x in found]
 
 
-def _review(conn, spaces: list[int], limit: int = 5) -> tuple[list[dict], int]:
+def _review(conn, user, spaces: list[int], limit: int = 5) -> tuple[list[dict], int]:
     if not spaces:
         return [], 0
     where = f"""FROM transactions t JOIN accounts a ON a.id = t.account_id
@@ -74,26 +80,36 @@ def _review(conn, spaces: list[int], limit: int = 5) -> tuple[list[dict], int]:
     ids = [
         r[0] for r in conn.execute(f"SELECT t.id {where} ORDER BY t.date DESC, t.id DESC LIMIT {limit}", spaces)
     ]
-    return _items(conn, ids), count
+    return _items(conn, user, ids), count
 
 
 # --- transactions --------------------------------------------------------------------------
 
 
-def _items(conn, ids: list[int]) -> list[dict]:
-    """Transactions as the interface needs them, in the order of ids."""
+def _items(conn, user, ids: list[int], spaces: list[int] | None = None) -> list[dict]:
+    """Transactions as the interface needs them, in the order of ids.
+
+    Seen from spaces that its account does not belong to, a shared one shows only what was shared.
+    """
     if not ids:
         return []
     marks = placeholders(ids)
     rows = conn.execute(
         f"""SELECT t.*, a.name AS account, a.space_id, c.name AS category, ta.name AS transfer_account,
-               d.date AS dup_date, d.payee AS dup_payee, d.purpose AS dup_purpose, {engine.needs_review_sql()} AS open
+               d.date AS dup_date, d.payee AS dup_payee, d.purpose AS dup_purpose, {engine.needs_review_sql()} AS open,
+               sh.space_id AS share_space, ss.name AS share_space_name, sh.category_id AS share_category_id,
+               sc.name AS share_category, su.username AS share_user,
+               EXISTS (SELECT 1 FROM members m WHERE m.space_id = a.space_id AND m.user_id = ?) AS mine
             FROM transactions t JOIN accounts a ON a.id = t.account_id
             LEFT JOIN categories c ON c.id = t.category_id
             LEFT JOIN accounts ta ON ta.id = t.transfer_account_id
             LEFT JOIN transactions d ON d.id = t.dup_of
+            LEFT JOIN shares sh ON sh.transaction_id = t.id AND t.flow = 'normal'
+            LEFT JOIN spaces ss ON ss.id = sh.space_id
+            LEFT JOIN categories sc ON sc.id = sh.category_id
+            LEFT JOIN users su ON su.id = sh.user_id
             WHERE t.id IN ({marks})""",
-        ids,
+        (user["id"], *ids),
     ).fetchall()
     splits: dict[int, list] = {}
     for s in conn.execute(
@@ -112,7 +128,22 @@ def _items(conn, ids: list[int]) -> list[dict]:
     )  # fmt: skip
     result = {}
     for r in rows:
+        if spaces is not None and r["space_id"] not in spaces:
+            result[r["id"]] = dict.fromkeys(shown) | {
+                "id": r["id"], "date": r["date"], "amount": r["amount"], "payee": r["payee"], "flow": "normal",
+                "raw_payee": "", "purpose": "", "notes": "", "cat_reason": "", "account": "Freigegeben",
+                "space_id": r["share_space"], "category_id": r["share_category_id"], "category": r["share_category"],
+                "open": False, "splits": [], "suggestions": [], "share": None,
+                "shared": {"by": r["share_user"], "mine": bool(r["mine"])},
+            }  # fmt: skip
+            continue
         item = {k: r[k] for k in shown} | {"open": bool(r["open"]), "splits": splits.get(r["id"], [])}
+        item["shared"] = item["share"] = None
+        if r["share_space"]:
+            item["share"] = {
+                "space_id": r["share_space"], "space": r["share_space_name"],
+                "category_id": r["share_category_id"], "category": r["share_category"],
+            }  # fmt: skip
         item["suggestions"] = []
         if r["open"]:
             names = popular[r["space_id"]]
@@ -156,18 +187,27 @@ def transactions(
     spaces = chosen_spaces(conn, user, space)
     if not spaces:
         return {"items": [], "total": 0, "sum": 0, "open": 0}
-    base = f"a.space_id IN ({placeholders(spaces)}) AND t.deleted = 0"
-    where, args = [base], [*spaces]
+    marks = placeholders(spaces)
+    # What someone shared can be found by what is visible of it, never by its private text or account.
+    rows = f"""(SELECT t.*, 1 AS own FROM transactions t JOIN accounts a ON a.id = t.account_id
+          WHERE a.space_id IN ({marks}) AND t.deleted = 0
+        UNION ALL
+        SELECT t.*, 0 FROM shares sh JOIN transactions t ON t.id = sh.transaction_id
+          JOIN accounts a ON a.id = t.account_id
+          WHERE sh.space_id IN ({marks}) AND a.space_id NOT IN ({marks}) AND {stats.SHARED})"""
+    cat = "CASE t.own WHEN 1 THEN t.category_id ELSE sh.category_id END"
+    where, args = ["1"], [*spaces] * 3
     if show == "open":
-        where.append(engine.needs_review_sql())
+        where.append(f"t.own = 1 AND {engine.needs_review_sql()}")
     elif show == "income":
         where.append("t.amount > 0 AND t.flow = 'normal'")
     if account:
-        where.append("t.account_id = ?")
+        where.append("t.own = 1 AND t.account_id = ?")
         args.append(account)
     if category:
         where.append(
-            "(t.category_id = ? OR EXISTS (SELECT 1 FROM splits s WHERE s.transaction_id = t.id AND s.category_id = ?))"
+            f"""({cat} = ? OR t.own = 1 AND EXISTS
+                 (SELECT 1 FROM splits s WHERE s.transaction_id = t.id AND s.category_id = ?))"""
         )
         args += [category, category]
     if month:
@@ -175,17 +215,19 @@ def transactions(
         args.append(month)
     for word in q.split():
         like = "%" + re.sub(r"([\\%_])", r"\\\1", word) + "%"
-        fields = ["t.payee", "t.raw_payee", "t.purpose", "t.notes", "c.name"]
-        parts = [f"{f} LIKE ? ESCAPE '\\'" for f in fields]
-        args += [like] * len(fields)
+        fields = ["t.raw_payee", "t.purpose", "t.notes"]
+        parts = [f"{f} LIKE ? ESCAPE '\\'" for f in ("t.payee", "c.name")]
+        parts += [f"t.own = 1 AND {f} LIKE ? ESCAPE '\\'" for f in fields]
+        args += [like] * len(parts)
         if re.fullmatch(r"-?[\d.]+(,\d{1,2})?", word):  # "54,23" finds the amount
             parts.append("abs(t.amount) = ?" if "," in word else "abs(t.amount) / 100 = ?")
             digits = word.lstrip("-").replace(".", "")
             euros, _, cents = digits.partition(",")
             args.append(int(euros or 0) * 100 + int(cents.ljust(2, "0")) if cents else int(euros or 0))
         where.append(f"({' OR '.join(parts)})")
-    source = f"""FROM transactions t JOIN accounts a ON a.id = t.account_id
-        LEFT JOIN categories c ON c.id = t.category_id WHERE {" AND ".join(where)}"""
+    source = f"""FROM {rows} t JOIN accounts a ON a.id = t.account_id
+        LEFT JOIN shares sh ON sh.transaction_id = t.id
+        LEFT JOIN categories c ON c.id = {cat} WHERE {" AND ".join(where)}"""
     total, amount = conn.execute(f"SELECT count(*), coalesce(sum(t.amount), 0) {source}", args).fetchone()
     ids = [
         r[0]
@@ -193,14 +235,22 @@ def transactions(
             f"SELECT t.id {source} ORDER BY t.date DESC, t.id DESC LIMIT ? OFFSET ?", [*args, limit, offset]
         )
     ]
-    _, still_open = _review(conn, spaces, limit=0)
-    return {"items": _items(conn, ids), "total": total, "sum": amount, "open": still_open}
+    _, still_open = _review(conn, user, spaces, limit=0)
+    return {"items": _items(conn, user, ids, spaces), "total": total, "sum": amount, "open": still_open}
 
 
 @router.get("/transactions/{tx_id}")
 def transaction(tx_id: int, conn: Conn, user: User):
+    mine = space_ids(conn, user)
+    if conn.execute(
+        f"""SELECT 1 FROM shares sh JOIN transactions t ON t.id = sh.transaction_id JOIN accounts a ON a.id = t.account_id
+            WHERE t.id = ? AND sh.space_id IN ({placeholders(mine)}) AND a.space_id NOT IN ({placeholders(mine)})
+              AND {stats.SHARED}""",
+        (tx_id, *mine, *mine),
+    ).fetchone():
+        return _items(conn, user, [tx_id], mine)[0]
     own_transaction(conn, user, tx_id)
-    return _items(conn, [tx_id])[0]
+    return _items(conn, user, [tx_id])[0]
 
 
 class Split(BaseModel):
@@ -243,6 +293,7 @@ def change_transaction(tx_id: int, body: TxChange, conn: Conn, user: User):
                 if body.transfer_account_id == t["account_id"]:
                     raise HTTPException(400, "Eine Umbuchung braucht zwei verschiedene Konten.")
             _clear(conn, tx_id)
+            conn.execute("DELETE FROM shares WHERE transaction_id = ?", (tx_id,))
             engine.link_transfer(conn, tx_id, body.transfer_account_id)
             conn.execute(
                 "UPDATE transactions SET cat_source = 'manual', cat_reason = 'Von dir als Umbuchung markiert' "
@@ -274,7 +325,54 @@ def change_transaction(tx_id: int, body: TxChange, conn: Conn, user: User):
                 "UPDATE transactions SET cat_source = 'manual', cat_reason = 'Von dir aufgeteilt' WHERE id = ?",
                 (tx_id,),
             )
-    return _items(conn, [tx_id])[0]
+    return _items(conn, user, [tx_id])[0]
+
+
+class Share(BaseModel):
+    space_id: int
+    category_id: int
+
+
+@router.put("/transactions/{tx_id}/share")
+def share(tx_id: int, body: Share, conn: Conn, user: User):
+    """Lets a booking count in another space. Its members see day, name and amount, nothing else."""
+    with tx(conn):
+        t = own_transaction(conn, user, tx_id)
+        own_space(conn, user, body.space_id)
+        if body.space_id == t["space_id"]:
+            raise HTTPException(400, "Der Umsatz gehört schon zu diesem Bereich.")
+        if t["flow"] != "normal":
+            raise HTTPException(400, "Umbuchungen lassen sich nicht freigeben.")
+        own_category(conn, user, body.category_id, body.space_id)
+        conn.execute(
+            """INSERT INTO shares VALUES (?, ?, ?, ?) ON CONFLICT (transaction_id)
+               DO UPDATE SET space_id = excluded.space_id, category_id = excluded.category_id""",
+            (tx_id, body.space_id, body.category_id, user["id"]),
+        )
+    return _items(conn, user, [tx_id])[0]
+
+
+@router.delete("/transactions/{tx_id}/share")
+def unshare(tx_id: int, conn: Conn, user: User):
+    own_transaction(conn, user, tx_id)
+    conn.execute("DELETE FROM shares WHERE transaction_id = ?", (tx_id,))
+    return {"ok": True}
+
+
+class ShareCategory(BaseModel):
+    category_id: int
+
+
+@router.patch("/shares/{tx_id}")
+def change_share(tx_id: int, body: ShareCategory, conn: Conn, user: User):
+    """The members of the other space may sort it as well."""
+    with tx(conn):
+        row = conn.execute("SELECT space_id FROM shares WHERE transaction_id = ?", (tx_id,)).fetchone()
+        if row is None or row["space_id"] not in space_ids(conn, user):
+            raise missing("Diesen Umsatz")
+        own_category(conn, user, body.category_id, row["space_id"])
+        conn.execute("UPDATE shares SET category_id = ? WHERE transaction_id = ?", (body.category_id, tx_id))
+    return {"ok": True}
 
 
 def _clear(conn, tx_id: int) -> None:
@@ -343,7 +441,7 @@ def add_transaction(body: NewTx, conn: Conn, user: User):
         ).lastrowid  # fmt: skip
         if not body.category_id:
             engine.categorize(conn, [new])
-    return _items(conn, [new])[0]
+    return _items(conn, user, [new])[0]
 
 
 @router.delete("/transactions/{tx_id}")
@@ -364,9 +462,10 @@ def categories(conn: Conn, user: User):
     return [
         dict(r)
         for r in conn.execute(
-            f"""SELECT c.id, c.space_id, c.name, c.kind, c.hidden,
+            f"""SELECT c.id, c.space_id, c.name, c.kind, c.hidden, c.month_limit,
                   (SELECT count(*) FROM transactions t WHERE t.category_id = c.id AND t.deleted = 0)
-                  + (SELECT count(*) FROM splits s WHERE s.category_id = c.id) AS used
+                  + (SELECT count(*) FROM splits s WHERE s.category_id = c.id)
+                  + (SELECT count(*) FROM shares s WHERE s.category_id = c.id) AS used
                 FROM categories c WHERE c.space_id IN ({placeholders(mine)})
                 ORDER BY c.space_id, c.kind = 'income', c.kind = 'saving', c.name COLLATE NOCASE""",
             mine,
@@ -407,6 +506,24 @@ def change_category(category_id: int, body: CategoryBody, conn: Conn, user: User
     return {"ok": True}
 
 
+class Limit(BaseModel):
+    space_id: int
+    category_id: int | None = None  # None = everything spent in this space
+    amount: Annotated[int, Field(gt=0, le=10**12)] | None = None  # None = no limit
+
+
+@router.put("/limits")
+def set_limit(body: Limit, conn: Conn, user: User):
+    own_space(conn, user, body.space_id)
+    if body.category_id is None:
+        conn.execute("UPDATE spaces SET month_limit = ? WHERE id = ?", (body.amount, body.space_id))
+        return {"ok": True}
+    if own_category(conn, user, body.category_id, body.space_id)["kind"] != "expense":
+        raise HTTPException(400, "Limits gibt es nur für Ausgaben.")
+    conn.execute("UPDATE categories SET month_limit = ? WHERE id = ?", (body.amount, body.category_id))
+    return {"ok": True}
+
+
 def _unique(conn, sql: str, args: tuple):
     try:
         return conn.execute(sql, args)
@@ -425,6 +542,7 @@ def delete_category(category_id: int, conn: Conn, user: User, move_to: int | Non
             own_category(conn, user, move_to, old["space_id"])
             conn.execute("UPDATE transactions SET category_id = ? WHERE category_id = ?", (move_to, category_id))
             conn.execute("UPDATE splits SET category_id = ? WHERE category_id = ?", (move_to, category_id))
+            conn.execute("UPDATE shares SET category_id = ? WHERE category_id = ?", (move_to, category_id))
         else:
             conn.execute(
                 """UPDATE transactions SET category_id = NULL, cat_source = NULL, cat_reason = '', rule_id = NULL
@@ -557,9 +675,12 @@ def accounts(conn: Conn, user: User):
             WHERE a.space_id IN ({marks}) ORDER BY h.value DESC""",
         mine,
     ):
-        holdings.setdefault(h["account_id"], []).append({k: h[k] for k in ("isin", "name", "quantity", "value")})
+        holdings.setdefault(h["account_id"], []).append(
+            {k: h[k] for k in ("isin", "name", "quantity", "value", "cost", "as_of")}
+        )
     rows = conn.execute(
         f"""SELECT a.*, s.name AS space, c.id AS connection_id, c.last_sync, c.user_id AS owner,
+              EXISTS (SELECT 1 FROM trades t WHERE t.account_id = a.id) AS from_file,
               (SELECT coalesce(sum(amount), 0) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0) AS booked,
               (SELECT max(date) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0
                  AND t.flow != 'opening') AS newest
@@ -580,6 +701,7 @@ def accounts(conn: Conn, user: User):
             "connection_id": r["connection_id"] if r["owner"] == user["id"] else None,
             "connected": r["connection_id"] is not None,
             "holdings": holdings.get(r["id"], []),
+            "from_file": bool(r["from_file"]),
         }
         for r in rows
     ]
@@ -605,7 +727,9 @@ def add_account(body: NewAccount, conn: Conn, user: User):
             "INSERT INTO accounts (space_id, name, kind, in_stats) VALUES (?, ?, ?, ?)",
             (body.space_id, body.name, body.kind, int(body.in_stats)),
         ).lastrowid
-        if body.balance:
+        if body.kind == "depot":
+            set_balance(conn, new, body.balance, str(date.today()))
+        elif body.balance:
             conn.execute(
                 """INSERT INTO transactions (account_id, date, amount, payee, source, flow)
                    VALUES (?, ?, ?, 'Anfangsbestand', 'manual', 'opening')""",
@@ -620,6 +744,10 @@ def change_account(account_id: int, body: AccountBody, conn: Conn, user: User):
         old = own_account(conn, user, account_id)
         own_space(conn, user, body.space_id)
         if body.space_id != old["space_id"]:
+            conn.execute(
+                "DELETE FROM shares WHERE space_id = ? AND transaction_id IN (SELECT id FROM transactions WHERE account_id = ?)",
+                (body.space_id, account_id),
+            )
             _move_categories(conn, account_id, body.space_id)
         conn.execute(
             "UPDATE accounts SET name = ?, kind = ?, space_id = ?, in_stats = ?, closed = ? WHERE id = ?",

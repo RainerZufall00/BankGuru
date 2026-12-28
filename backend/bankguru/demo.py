@@ -5,10 +5,12 @@ Everything runs through the same steps as real bank data, so categories are real
 
 import random
 from datetime import date, timedelta
+from decimal import Decimal
 
-from . import db, security
+from . import db, depots, security
 from .categorize import defaults, engine
-from .ingest import Booking, ingest, set_balance
+from .depots import Trade
+from .ingest import Booking, cents, ingest
 
 USER, PASSWORD = "demo", "demo-passwort"
 MONTHLY = [
@@ -119,11 +121,41 @@ def fill(today: date | None = None) -> None:
                        WHERE account_id = ? AND payee = ? COLLATE NOCASE AND cat_source IS NOT 'manual'""",
                     (spaces["Privat"], key, giro, payee),
                 )
-        holdings = [("IE00B4L5Y983", "MSCI World ETF", "210.5", 2115525), ("DE0007164600", "SAP SE", "12", 284400)]
-        conn.executemany(
-            "INSERT INTO holdings VALUES (?, ?, ?, ?, ?, ?)", [(depot, *h, str(today)) for h in holdings]
+        trades = []
+        for n, start in enumerate(reversed(months)):
+            for isin, name, shares, price in (
+                ("IE00B4L5Y983", "MSCI World ETF", "3.5", 94 + n * 1.7 - (n == 4) * 6),
+                ("DE0007164600", "SAP SE", "1", 210 + n * 4),
+            ):
+                price = Decimal(str(round(price, 2)))
+                trades.append(
+                    Trade(
+                        f"{isin}{n}",
+                        str(start),
+                        isin,
+                        name,
+                        Decimal(shares),
+                        price,
+                        -cents(price * Decimal(shares)),
+                    )
+                )
+        depots.store(conn, depot, trades, None)
+        depots.rebuild(conn, depot)
+        conn.execute("UPDATE spaces SET month_limit = 60000 WHERE id = ?", (spaces["Family"],))
+        for space, key, limit in (
+            ("Privat", "groceries", 45000),
+            ("Privat", "dining", 12000),
+            ("Family", "home", 15000),
+        ):
+            conn.execute(
+                "UPDATE categories SET month_limit = ? WHERE space_id = ? AND key = ?", (limit, spaces[space], key)
+            )
+        # Paid with the private card, but meant for the family.
+        conn.execute(
+            """INSERT INTO shares SELECT t.id, c.space_id, c.id, ? FROM transactions t, categories c
+               WHERE t.payee LIKE 'Spielwaren%' AND c.space_id = ? AND c.key = 'gifts'""",
+            (user, spaces["Family"]),
         )
-        set_balance(conn, depot, sum(h[3] for h in holdings), str(today))
         for space in spaces.values():
             engine.recategorize_open(conn, space)
     conn.close()

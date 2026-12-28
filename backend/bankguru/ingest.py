@@ -142,3 +142,7 @@ def set_balance(conn, account_id: int, balance: int, day: str, import_id: int | 
            WHERE id = ? AND (balance_at IS NULL OR balance_at <= ?)""",
         (balance, day, import_id, account_id, day),
     )
+    conn.execute(
+        "INSERT OR REPLACE INTO balance_history (account_id, date, balance, import_id) VALUES (?, ?, ?, ?)",
+        (account_id, day, balance, import_id),
+    )

@@ -3,6 +3,9 @@
 Money moved between own accounts is not spending. Two exceptions keep the picture honest:
 moving it to savings or a depot counts as saved, and moving it to a space that is not part of the
 view (say, from the private to the family account) shows up as such.
+
+A single booking can be shared with another space. For the statistics that is the same as if the
+person had moved the money there first and then spent it from the other space.
 """
 
 from collections import defaultdict
@@ -12,6 +15,8 @@ from statistics import median
 
 from .db import placeholders
 
+# A shared booking is only visible in the other space while it is an ordinary, existing one.
+SHARED = "t.deleted = 0 AND t.flow = 'normal'"
 SPENDING_KINDS = ("giro", "card", "cash")
 OPEN = "Noch offen"
 OPEN_INCOME = "Sonstige Eingänge"
@@ -43,24 +48,30 @@ def lines(conn, spaces: list[int], first: str, last: str) -> list[Line]:
     rows = conn.execute(
         f"""SELECT t.id, substr(t.date, 1, 7) AS month, t.amount, t.flow, a.kind AS account_kind,
                c.kind, c.name, ta.kind AS target_kind, ta.space_id AS target_space,
-               s.id AS split, s.amount AS part, sc.kind AS part_kind, sc.name AS part_name
+               s.id AS split, s.amount AS part, sc.kind AS part_kind, sc.name AS part_name,
+               sh.space_id AS given_to
             FROM transactions t JOIN accounts a ON a.id = t.account_id
+            LEFT JOIN shares sh ON sh.transaction_id = t.id AND t.flow = 'normal'
+              AND sh.space_id NOT IN ({placeholders(spaces)})
             LEFT JOIN categories c ON c.id = t.category_id
             LEFT JOIN accounts ta ON ta.id = t.transfer_account_id
-            LEFT JOIN splits s ON s.transaction_id = t.id AND t.flow = 'normal'
+            LEFT JOIN splits s ON s.transaction_id = t.id AND t.flow = 'normal' AND sh.space_id IS NULL
             LEFT JOIN categories sc ON sc.id = s.category_id
             WHERE a.space_id IN ({placeholders(spaces)}) AND a.in_stats = 1 AND t.deleted = 0
               AND t.flow != 'opening' AND t.date >= ? AND t.date < ?
             ORDER BY t.date DESC, t.id DESC""",
-        (*spaces, f"{first}-01", f"{shift(last, 1)}-01"),
+        (*spaces, *spaces, f"{first}-01", f"{shift(last, 1)}-01"),
     )
     result = []
     for r in rows:
+        if r["given_to"]:
+            result.append(Line(r["id"], r["month"], *_moved(r["amount"]), r["amount"]))
+            continue
         if r["flow"] == "transfer":
             if r["target_space"] is None or r["account_kind"] not in SPENDING_KINDS:
                 continue
             if r["target_space"] not in spaces:
-                kind, name = ("expense", TO_OTHER) if r["amount"] < 0 else ("income", FROM_OTHER)
+                kind, name = _moved(r["amount"])
             elif r["target_kind"] in ("savings", "depot"):
                 kind, name = "saving", SAVING
             else:
@@ -70,16 +81,33 @@ def lines(conn, spaces: list[int], first: str, last: str) -> list[Line]:
         amount, kind, name = r["amount"], r["kind"], r["name"]
         if r["split"]:
             amount, kind, name = r["part"], r["part_kind"], r["part_name"]
-        if kind:
-            result.append(Line(r["id"], r["month"], kind, name, amount))
-        else:
-            income = amount > 0
-            result.append(
-                Line(
-                    r["id"], r["month"], *(("income", OPEN_INCOME) if income else ("expense", OPEN)), amount, False
-                )
-            )
+        result.append(_decided(r["id"], r["month"], kind, name, amount))
+    for r in conn.execute(
+        f"""SELECT t.id, substr(t.date, 1, 7) AS month, t.amount, c.kind, c.name {_shared_rows(spaces)}
+              AND t.date >= ? AND t.date < ? ORDER BY t.date DESC, t.id DESC""",
+        (*spaces, *spaces, f"{first}-01", f"{shift(last, 1)}-01"),
+    ):
+        result.append(_decided(r["id"], r["month"], r["kind"], r["name"], r["amount"]))
+        result.append(Line(r["id"], r["month"], *_moved(-r["amount"]), -r["amount"]))
     return result
+
+
+def _shared_rows(spaces: list[int]) -> str:
+    """Bookings shared with these spaces from outside; takes the spaces twice as arguments."""
+    marks = placeholders(spaces)
+    return f"""FROM shares sh JOIN transactions t ON t.id = sh.transaction_id
+        JOIN accounts a ON a.id = t.account_id LEFT JOIN categories c ON c.id = sh.category_id
+        WHERE sh.space_id IN ({marks}) AND a.space_id NOT IN ({marks}) AND {SHARED}"""
+
+
+def _moved(amount: int) -> tuple[str, str]:
+    return ("expense", TO_OTHER) if amount < 0 else ("income", FROM_OTHER)
+
+
+def _decided(tx_id: int, month: str, kind: str | None, name: str | None, amount: int) -> Line:
+    if kind:
+        return Line(tx_id, month, kind, name, amount)
+    return Line(tx_id, month, *(("income", OPEN_INCOME) if amount > 0 else ("expense", OPEN)), amount, False)
 
 
 def _totals(found: list[Line]) -> dict[str, dict[tuple[str, str], int]]:
@@ -107,12 +135,7 @@ def full_months(conn, spaces: list[int], month: str) -> list[str]:
     """Up to six months before this one that are completely covered by bookings."""
     if not spaces:
         return []
-    first = conn.execute(
-        f"""SELECT min(t.date) FROM transactions t JOIN accounts a ON a.id = t.account_id
-            WHERE a.space_id IN ({placeholders(spaces)}) AND a.in_stats = 1 AND t.deleted = 0
-              AND t.flow != 'opening'""",
-        spaces,
-    ).fetchone()[0]
+    first, _ = _covered(conn, spaces, "AND a.in_stats = 1")
     months = [shift(month, -n) for n in range(NORMAL_MONTHS, 0, -1)]
     # The account's first booking rarely falls on the 1st; a few days late still counts as full.
     return [m for m in months if first and first <= f"{m}-05" and m < str(date.today())[:7]]
@@ -185,9 +208,50 @@ def month_range(conn, spaces: list[int]) -> tuple[str, str]:
     today = str(date.today())[:7]
     if not spaces:
         return today, today
+    first, last = _covered(conn, spaces)
+    return (first or today)[:7], max((last or today)[:7], today)
+
+
+def _covered(conn, spaces: list[int], more: str = "") -> tuple[str | None, str | None]:
+    """First and last booking day; shared bookings count only where a space has none of its own."""
     first, last = conn.execute(
         f"""SELECT min(t.date), max(t.date) FROM transactions t JOIN accounts a ON a.id = t.account_id
-            WHERE a.space_id IN ({placeholders(spaces)}) AND t.deleted = 0 AND t.flow != 'opening'""",
+            WHERE a.space_id IN ({placeholders(spaces)}) AND t.deleted = 0 AND t.flow != 'opening' {more}""",
         spaces,
     ).fetchone()
-    return (first or today)[:7], max((last or today)[:7], today)
+    if first:
+        return first, last
+    return tuple(
+        conn.execute(f"SELECT min(t.date), max(t.date) {_shared_rows(spaces)}", (*spaces, *spaces)).fetchone()
+    )
+
+
+def limits(conn, spaces: list[int], month: str) -> list[dict]:
+    """How much of each monthly limit is used. A limit belongs to one space and counts only there."""
+    result = []
+    for space in spaces:
+        wanted = conn.execute(
+            """SELECT NULL AS id, NULL AS name, month_limit FROM spaces WHERE id = ? AND month_limit IS NOT NULL
+               UNION ALL SELECT id, name, month_limit FROM categories
+               WHERE space_id = ? AND month_limit IS NOT NULL AND kind = 'expense'""",
+            (space, space),
+        ).fetchall()
+        if not wanted:
+            continue
+        spent = {
+            n: a
+            for (kind, n), a in _totals(lines(conn, [space], month, month)).get(month, {}).items()
+            if kind == "expense"
+        }
+        for w in wanted:
+            used = sum(spent.values()) if w["id"] is None else spent.get(w["name"], 0)
+            result.append(
+                {
+                    "space_id": space,
+                    "category_id": w["id"],
+                    "name": w["name"],
+                    "limit": w["month_limit"],
+                    "spent": used,
+                }
+            )
+    return sorted(result, key=lambda x: (x["category_id"] is not None, -x["spent"] / x["limit"]))

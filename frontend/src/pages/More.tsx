@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react'
-import { api, change, type Account, type Category, type Condition, type Rule, type Side, useApi } from '../api'
-import { euroInput, parseEuro, plural, sides } from '../format'
+import { api, change, refresh, type Account, type Category, type Condition, type Rule, type Side, type Status, useApi } from '../api'
+import { eur, euroInput, parseEuro, plural, sides } from '../format'
 import { CategoryOptions } from '../review'
 import { Button, Check, Chevron, Confirm, Dialog, Field, Form, Link, Problem, useAction, usePhone, useToast } from '../ui'
 import { useView } from '../view'
 import { Import } from './Import'
+import { toProvider } from './Login'
 
 const SECTIONS: [string, string][] = [['regeln', 'Regeln'], ['kategorien', 'Kategorien'], ['import', 'Import'], ['bereiche', 'Bereiche und Personen'], ['zugang', 'Mein Zugang']]
 
@@ -153,7 +154,7 @@ function Categories() {
                 <h3>{sides[kind]}</h3>
                 <div className="tiles">
                   {all.filter((c) => c.space_id === spaceId && c.kind === kind).map((c) => (
-                    <button key={c.id} type="button" className={c.hidden ? 'off' : ''} onClick={() => setEdit({ space: spaceId, category: c })}>{c.name}<small>{c.hidden ? 'ausgeblendet' : c.used ? plural(c.used, 'Umsatz', 'Umsätze') : 'nicht benutzt'}</small></button>
+                    <button key={c.id} type="button" className={c.hidden ? 'off' : ''} onClick={() => setEdit({ space: spaceId, category: c })}>{c.name}<small>{c.month_limit !== null && `Limit ${eur(c.month_limit, true)} · `}{c.hidden ? 'ausgeblendet' : c.used ? plural(c.used, 'Umsatz', 'Umsätze') : 'nicht benutzt'}</small></button>
                   ))}
                 </div>
               </div>
@@ -167,11 +168,23 @@ function Categories() {
   )
 }
 
+const limitText = (cents: number | null | undefined) => (cents ? euroInput(cents) : '')
+/** null = no limit, undefined = not an amount */
+function parseLimit(text: string): number | null | undefined {
+  if (!text.trim()) return null
+  const cents = parseEuro(text)
+  return cents && cents > 0 ? cents : undefined
+}
+const LimitField = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => (
+  <Field label={label} hint="Die Übersicht zeigt dann, wie viel davon noch übrig ist.">{(id) => <input id={id} inputMode="decimal" placeholder="Kein Limit" value={value} onChange={(e) => onChange(e.target.value)} />}</Field>
+)
+
 function CategoryDialog({ spaceId, category, all, onClose }: { spaceId: number; category?: Category; all: Category[]; onClose: () => void }) {
   const { busy, run } = useAction()
   const [name, setName] = useState(category?.name ?? '')
   const [kind, setKind] = useState<Side>(category?.kind ?? 'expense')
   const [hidden, setHidden] = useState(!!category?.hidden)
+  const [limit, setLimit] = useState(limitText(category?.month_limit))
   const [removing, setRemoving] = useState(false)
   const [target, setTarget] = useState('')
   if (removing && category) {
@@ -190,12 +203,19 @@ function CategoryDialog({ spaceId, category, all, onClose }: { spaceId: number; 
   const body = { name: name.trim(), kind, hidden }
   return (
     <Dialog title={category ? 'Kategorie bearbeiten' : 'Kategorie anlegen'} onClose={onClose}>
-      <Form onSubmit={() => run(async () => { await (category ? change('PUT', `/categories/${category.id}`, body) : change('POST', '/categories', { ...body, space_id: spaceId })); onClose() })}>
+      <Form onSubmit={() => run(async () => {
+        const id = category ? category.id : (await api<{ id: number }>('POST', '/categories', { ...body, space_id: spaceId })).id
+        if (category) await api('PUT', `/categories/${id}`, body)
+        if (kind === 'expense') await api('PUT', '/limits', { space_id: spaceId, category_id: id, amount: parseLimit(limit) })
+        refresh()
+        onClose()
+      })}>
         <Field label="Name">{(id) => <input id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
         <Field label="Zählt als">{(id) => <select id={id} value={kind} onChange={(e) => setKind(e.target.value as Side)}>{Object.entries(sides).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
+        {kind === 'expense' && <LimitField label="Limit im Monat (freiwillig)" value={limit} onChange={setLimit} />}
         {category && <Check label="Nicht mehr zur Auswahl anbieten" checked={hidden} onChange={setHidden} />}
         <div className="actions">
-          <Button look="main" type="submit" disabled={busy || !name.trim()}>Speichern</Button>
+          <Button look="main" type="submit" disabled={busy || !name.trim() || parseLimit(limit) === undefined}>Speichern</Button>
           {category && <button type="button" className="text-button danger" onClick={() => setRemoving(true)}>Löschen</button>}
         </div>
       </Form>
@@ -207,10 +227,12 @@ function CategoryDialog({ spaceId, category, all, onClose }: { spaceId: number; 
 
 interface Person { id: number; username: string; is_admin: number }
 
+interface SpaceEdit { id?: number; name: string; members: number[]; limit?: number | null }
+
 function Spaces() {
   const { me } = useView()
   const { data: people } = useApi<Person[]>('/users')
-  const [edit, setEdit] = useState<{ id?: number; name: string; members: number[] } | null>(null)
+  const [edit, setEdit] = useState<SpaceEdit | null>(null)
   const [person, setPerson] = useState<Person | 'new' | null>(null)
   return (
     <>
@@ -219,7 +241,7 @@ function Spaces() {
         {me.spaces.map((s) => (
           <div key={s.id}>
             <span className="grow">{s.name}<small>{s.members.map((m) => (m.id === me.id ? 'du' : m.username)).join(', ')}</small></span>
-            <button type="button" className="text-button" onClick={() => setEdit({ id: s.id, name: s.name, members: s.members.map((m) => m.id) })}>Bearbeiten</button>
+            <button type="button" className="text-button" onClick={() => setEdit({ id: s.id, name: s.name, members: s.members.map((m) => m.id), limit: s.month_limit })}>Bearbeiten</button>
           </div>
         ))}
       </div>
@@ -240,15 +262,19 @@ function Spaces() {
   )
 }
 
-function SpaceDialog({ start, people, onClose }: { start: { id?: number; name: string; members: number[] }; people: Person[]; onClose: () => void }) {
+function SpaceDialog({ start, people, onClose }: { start: SpaceEdit; people: Person[]; onClose: () => void }) {
   const { me } = useView()
   const { busy, run } = useAction()
   const [name, setName] = useState(start.name)
   const [members, setMembers] = useState(start.members)
+  const [limit, setLimit] = useState(limitText(start.limit))
   const others = people.filter((p) => p.id !== me.id)
   const save = () => run(async () => {
     const body = { name: name.trim(), members }
-    await (start.id ? change('PUT', `/spaces/${start.id}`, body) : change('POST', '/spaces', body))
+    const id = start.id ?? (await api<{ id: number }>('POST', '/spaces', body)).id
+    if (start.id) await api('PUT', `/spaces/${id}`, body)
+    await api('PUT', '/limits', { space_id: id, amount: parseLimit(limit) })
+    refresh()
     onClose()
   })
   return (
@@ -260,8 +286,9 @@ function SpaceDialog({ start, people, onClose }: { start: { id?: number; name: s
             {others.map((p) => <Check key={p.id} label={p.username} checked={members.includes(p.id)} onChange={(on) => setMembers(on ? [...members, p.id] : members.filter((m) => m !== p.id))} />)}
           </fieldset>
         ) : <p className="hint">Um ihn zu teilen, lege zuerst eine weitere Person an.</p>}
+        <LimitField label="Limit für alle Ausgaben im Monat (freiwillig)" value={limit} onChange={setLimit} />
         <div className="actions">
-          <Button look="main" type="submit" disabled={busy || !name.trim()}>Speichern</Button>
+          <Button look="main" type="submit" disabled={busy || !name.trim() || parseLimit(limit) === undefined}>Speichern</Button>
           {start.id && <button type="button" className="text-button danger" disabled={busy} onClick={() => run(async () => { await change('DELETE', `/spaces/${start.id}`); onClose() })}>Löschen</button>}
         </div>
       </Form>
@@ -297,6 +324,7 @@ function PersonDialog({ person, onClose }: { person: Person | null; onClose: () 
 
 function MyAccess({ signOut }: { signOut: () => void }) {
   const { me } = useView()
+  const { data: status } = useApi<Status>('/status')
   const toast = useToast()
   const { busy, run } = useAction()
   const [old, setOld] = useState('')
@@ -304,14 +332,22 @@ function MyAccess({ signOut }: { signOut: () => void }) {
   return (
     <>
       <p>Angemeldet als {me.username}.</p>
-      <Form onSubmit={() => run(async () => { await api('POST', '/password', { old, new: fresh }); setOld(''); setFresh(''); toast({ text: 'Passwort geändert. Andere Geräte sind jetzt abgemeldet.' }) })}>
+      {me.has_password && status?.password_login && <Form onSubmit={() => run(async () => { await api('POST', '/password', { old, new: fresh }); setOld(''); setFresh(''); toast({ text: 'Passwort geändert. Andere Geräte sind jetzt abgemeldet.' }) })}>
         <Field label="Altes Passwort">{(id) => <input id={id} type="password" autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} />}</Field>
         <Field label="Neues Passwort" hint="Mindestens 10 Zeichen.">{(id) => <input id={id} type="password" autoComplete="new-password" value={fresh} onChange={(e) => setFresh(e.target.value)} />}</Field>
         <div className="actions">
           <Button look="main" type="submit" disabled={busy || !old || fresh.length < 10}>Passwort ändern</Button>
-          <Button onClick={signOut}>Abmelden</Button>
         </div>
-      </Form>
+      </Form>}
+      {status?.oidc && (
+        <section>
+          <h2>{status.oidc}</h2>
+          <p>{me.oidc_linked ? `Du kannst dich mit ${status.oidc} anmelden.` : `Verknüpfe dein Konto, um dich künftig mit ${status.oidc} anzumelden.`}</p>
+          {!me.oidc_linked ? <Button look="main" disabled={busy} onClick={() => run(() => toProvider(true))}>Mit {status.oidc} verknüpfen</Button>
+            : me.has_password && status.password_login && <Button disabled={busy} onClick={() => run(() => change('DELETE', '/oidc/link'))}>Verknüpfung lösen</Button>}
+        </section>
+      )}
+      <Button onClick={signOut}>Abmelden</Button>
       <p className="hint">BankGuru ist freie Software unter der AGPL-3.0. <a href="https://github.com/RainerZufall00/BankGuru" target="_blank" rel="noreferrer">Quellcode ansehen</a></p>
     </>
   )

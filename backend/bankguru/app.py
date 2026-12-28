@@ -17,7 +17,8 @@ from .categorize.rules import RuleError
 from .config import settings
 from .importers.actual import ActualError
 from .importers.files import FileError
-from .routes import banks, imports, money, people
+from .oidc import OidcError
+from .routes import banks, contracts, depots, imports, money, people
 
 STATIC = Path(__file__).parent / "static"
 CSRF_HEADER = "x-requested-with"
@@ -60,7 +61,7 @@ async def _told(_request, error):
     return JSONResponse({"detail": str(error)}, 400)
 
 
-for kind in (RuleError, FileError, ActualError, BankError):
+for kind in (RuleError, FileError, ActualError, BankError, OidcError):
     app.add_exception_handler(kind, _told)
 
 
@@ -72,7 +73,7 @@ async def _invalid(_request, error: RequestValidationError):
     return JSONResponse({"detail": "Eine Angabe fehlt oder ist ungültig."}, 422)
 
 
-for module in (people, money, imports, banks):
+for module in (people, money, imports, banks, contracts, depots):
     app.include_router(module.router)
 
 
