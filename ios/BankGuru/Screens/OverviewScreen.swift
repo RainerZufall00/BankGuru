@@ -19,8 +19,7 @@ struct OverviewScreen: View {
                     if !o.limits.isEmpty { Section("Monatslimits") { ForEach(o.limits, id: \.self) { LimitRow(limit: $0) } } }
                     if !o.coming.isEmpty { Coming(due: o.coming) }
                 }
-                // The categories may arrive after the bookings.
-                .task(id: o.review.map(\.id) + [store.categories.count]) { store.ideas.think(about: o.review, categories: store.categories) }
+                .ideas(for: o.review)
                 .toolbar { MonthMenu(first: o.firstMonth, last: o.lastMonth) }
             }
             .toolbar { SpaceMenu() }

@@ -83,6 +83,8 @@ final class WalkThrough: XCTestCase {
         app.tabBars.buttons["Mehr"].tap()
         find(app.staticTexts["KI auf dem iPhone"])
         shot("12-mehr")
+        let report = app.staticTexts["ideas"]
+        print("KI-STATUS: \(report.exists ? report.label : "Modell hier nicht verfügbar")")
         // The session survives a restart, and logging out ends it.
         app.terminate()
         app.launch()

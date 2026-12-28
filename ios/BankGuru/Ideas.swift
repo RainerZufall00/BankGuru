@@ -55,10 +55,10 @@ final class Ideas {
     }
 
     /// For the settings: what the model has done since the app was opened.
-    var report: String? {
+    var report: String {
         if isBusy { return "Das Modell denkt gerade nach." }
         if let problem { return "Beim letzten Umsatz hat es nicht geklappt: \(problem)" }
-        if asked.isEmpty { return nil }
+        if asked.isEmpty { return "Noch kein offener Umsatz angesehen." }
         return "Seit dem Öffnen: \(Format.count(asked.count, "Umsatz", "Umsätze")) angesehen, \(Format.count(found.count, "Vorschlag", "Vorschläge"))."
     }
 
@@ -70,5 +70,29 @@ final class Ideas {
         let answer = try await session.respond(
             to: question.prompt, schema: schema, options: GenerationOptions(sampling: .greedy))
         return question.category(for: try answer.content.value(String.self))
+    }
+}
+
+extension View {
+    /// Lets the model look at these open bookings.
+    func ideas(for bookings: [Booking]) -> some View { modifier(Thinking(bookings: bookings)) }
+}
+
+private struct Thinking: ViewModifier {
+    let bookings: [Booking]
+    @Environment(Store.self) private var store
+
+    private struct Reason: Equatable {
+        let bookings: [Int]
+        let categories: Int
+        let isReady: Bool
+    }
+
+    func body(content: Content) -> some View {
+        // Categories may arrive after the bookings, and right after the start the model may not be ready yet.
+        let isReady = store.ideas.isOn && store.ideas.obstacle == nil
+        content.task(id: Reason(bookings: bookings.map(\.id), categories: store.categories.count, isReady: isReady)) {
+            store.ideas.think(about: bookings, categories: store.categories)
+        }
     }
 }

@@ -82,7 +82,7 @@ private struct ReviewList: View {
             Loaded(key: "open \(space ?? 0)") { try await $0.transactions(space: space, onlyOpen: true) } content: { page in
                 List(page.items) { b in Section { ReviewButtons(booking: b) }.listRowBackground(Color.peach) }
                     .overlay { if page.items.isEmpty { ContentUnavailableView("Alles eingeordnet", systemImage: "checkmark.circle") } }
-                    .task(id: page.items.map(\.id) + [store.categories.count]) { store.ideas.think(about: page.items, categories: store.categories) }
+                    .ideas(for: page.items)
             }
             .navigationTitle("Was war das?")
             .navigationBarTitleDisplayMode(.inline)
