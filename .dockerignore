@@ -1,0 +1,8 @@
+**
+!backend/pyproject.toml
+!backend/requirements.txt
+!backend/bankguru
+!frontend
+backend/bankguru/static
+**/__pycache__
+frontend/node_modules

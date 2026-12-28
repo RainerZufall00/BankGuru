@@ -312,6 +312,7 @@ function MyAccess({ signOut }: { signOut: () => void }) {
           <Button onClick={signOut}>Abmelden</Button>
         </div>
       </Form>
+      <p className="hint">BankGuru ist freie Software unter der AGPL-3.0. <a href="https://github.com/RainerZufall00/BankGuru" target="_blank" rel="noreferrer">Quellcode ansehen</a></p>
     </>
   )
 }

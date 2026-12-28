@@ -1,0 +1,26 @@
+services:
+  bankguru:
+    build: .
+    container_name: bankguru
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      TZ: Europe/Berlin
+      # Adresse, unter der du BankGuru im Browser öffnest, z. B. https://bankguru.example.de
+      # Nur für den Rücksprung von Enable Banking nötig.
+      BANKGURU_PUBLIC_URL: ${BANKGURU_PUBLIC_URL:-}
+      # Kann auch später in der App eingetragen werden.
+      BANKGURU_FINTS_PRODUCT_ID: ${BANKGURU_FINTS_PRODUCT_ID:-}
+    volumes:
+      - data:/data
+      # Enthält den Schlüssel für die gespeicherten Bankzugänge. Getrennt von den Daten sichern.
+      - config:/config
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  data:
+  config:

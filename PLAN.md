@@ -118,7 +118,7 @@ Bereiche stecken von Anfang an im Datenmodell, weil sie sich nachträglich nur s
 
 **Entschieden** (Stil „Geldfluss“, siehe Mockups):
 - **Startseite am Desktop:** Flussdiagramm von den Einnahmen zu den Kategorien
-- **Startseite am Handy:** kein Flussdiagramm, sondern Restbetrag, offene Umsätze und Kategorien als Balken (Entwurf, noch zu bestätigen)
+- **Startseite am Handy:** kein Flussdiagramm, sondern Restbetrag, offene Umsätze und Kategorien als Balken
 - **Umsätze:** Liste mit Suche, Filter und Detailbereich, der jede Kategorie begründet
 - **„Was war das?“:** ungeklärte Umsätze mit einem Tipp einordnen
 
@@ -145,14 +145,16 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 
 ## Phasen
 
-**0. Machbarkeit klären**
+**Stand 28.12.2026:** Phase 1 und 2 sind gebaut und gegen nachgebaute Banken und einen selbst erzeugten Actual-Export getestet. Der Test mit echten Konten (Phase 0) steht aus und entscheidet, was noch angepasst werden muss.
+
+**0. Machbarkeit klären** (offen)
 - FinTS-Produkt-ID beantragen und comdirect-API freischalten
 - Enable Banking einrichten und mit DKB, comdirect und Volksbank testen, auch die Rückleitung zu einem Server im Heimnetz
 - Direkte Wege mit den echten Konten testen: DKB (auch Kreditkarte und Depot), comdirect, Volksbank
 - CSV-Exporte von Trade Republic und Zero sowie einen Actual-Export ansehen
 - *Fertig, wenn* für jedes Konto feststeht, welcher Weg funktioniert
 
-**1. Nutzbarer Kern**
+**1. Nutzbarer Kern** (gebaut, Abgleich mit deinen echten Daten offen)
 - Docker-Container, Login, Bereiche im Datenmodell
 - **Actual-Import** mit Regeln und Historie
 - CSV- und CAMT-Import für DKB, comdirect und Volksbank
@@ -160,7 +162,7 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - Übersicht und Umsatzliste
 - *Fertig, wenn* die Zahlen mit Actual übereinstimmen und du es nicht mehr brauchst
 
-**2. Bankabruf**
+**2. Bankabruf** (gebaut, Test mit echten Banken offen)
 - FinTS für DKB und Volksbank, API für comdirect
 - Enable Banking für den Abruf im Hintergrund
 - Auswahl der Quelle pro Konto, Abruf auf Knopfdruck oder automatisch
@@ -168,11 +170,12 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - Lernendes Modell
 
 **3. Family**
-- Einladungen, gemeinsamer Bereich, Monatslimits, Freigabe einzelner Umsätze
+- Gemeinsame Bereiche (schon gebaut), Monatslimits, Freigabe einzelner Umsätze
 - Vertragserkennung
 
 **4. Depots**
-- DKB und comdirect automatisch, Trade Republic und Zero per CSV
+- DKB und comdirect: Bestand kommt schon mit dem Bankabruf, Käufe und Verkäufe fehlen noch
+- Trade Republic und Zero per CSV
 - Vermögensverlauf, optional pytr
 
 **5. iOS-App**
@@ -184,7 +187,7 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - **[SWEN](https://maltewinckler.github.io/swen)**: FinTS und lokal lernende Zuordnung, aber als doppelte Buchführung. Depots konnte ich nicht belegen.
 - **[Sure](https://github.com/we-promise/sure)** (AGPL-3.0): Nachfolger von Maybe Finance, mit Investments und Enable Banking als Beta.
 
-**Empfehlung:** Vor Phase 1 Securo kurz ausprobieren. Gefällt die Oberfläche, wäre ein FinTS-Connector dafür deutlich weniger Arbeit als eine eigene App. Wenn nicht, wissen wir genauer, was BankGuru besser machen muss.
+**Entscheidung:** BankGuru wird eine eigene App mit eigener Oberfläche.
 
 ## Risiken
 

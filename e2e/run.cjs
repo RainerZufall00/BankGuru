@@ -58,6 +58,20 @@ async function main() {
     await shot('actual-done')
     step('Import aus Actual')
 
+    const csv = ['"Girokonto";"DE88100900001234567892"', '"Kontostand vom 18.12.2026:";"100,00 €"', '""',
+      '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"',
+      '"18.12.26";"18.12.26";"Gebucht";"Anna";"ALDI SUED";"Einkauf";"Ausgang";"DE02500105170137075030";"-12,50";"";"";""'].join('\n')
+    await p.goto(base + '/mehr/import')
+    await p.locator('input[type=file]').nth(1).setInputFiles({ name: 'umsaetze.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
+    await p.getByText(/^1 Umsatz vom/).waitFor()
+    await shot('file')
+    await button('Importieren').click()
+    await p.getByText('Import fertig').waitFor()
+    await button('Rückgängig machen').first().click()
+    await button('Rückgängig machen', dialog).click()
+    await p.getByText(/rückgängig gemacht/).waitFor()
+    step('Kontoauszug importieren und zurücknehmen')
+
     await p.goto(base + '/konten')
     await button('Bank verbinden').click()
     await dialog.getByText('DKB, Volksbank und andere').click()

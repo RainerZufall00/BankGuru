@@ -8,13 +8,12 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(root / "backend"), str(root / "backend" / "tests")]
 
-import test_banks as fakes  # noqa: E402
-import uvicorn  # noqa: E402
-from fakefints import GIRO, SAVE, FakeBank  # noqa: E402
-
-from bankguru.app import app  # noqa: E402
-from bankguru.banking import comdirect, enablebanking, fints  # noqa: E402
-from bankguru.config import settings  # noqa: E402
+import test_banks as fakes
+import uvicorn
+from bankguru.app import app
+from bankguru.banking import comdirect, enablebanking, fints
+from bankguru.config import settings
+from fakefints import GIRO, SAVE, FakeBank
 
 if __name__ == "__main__":
     home = Path(tempfile.mkdtemp(prefix="bankguru-e2e-"))

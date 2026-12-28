@@ -10,7 +10,6 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from .. import __version__, security
 from ..categorize import defaults
-from ..config import settings
 from ..db import tx
 from .deps import COOKIE, Admin, Conn, User, own_space
 
@@ -60,7 +59,8 @@ def _log_in(conn, request: Request, response: Response, user_id: int) -> None:
         max_age=security.SESSION_SECONDS,
         httponly=True,
         samesite="lax",
-        secure=request.url.scheme == "https" or settings.public_url.startswith("https://"),
+        # Behind a proxy the browser's own scheme arrives as a header.
+        secure="https" in (request.url.scheme, request.headers.get("x-forwarded-proto")),
     )
 
 

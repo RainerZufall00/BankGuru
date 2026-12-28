@@ -1,0 +1,53 @@
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+from .config import settings
+
+# Later schema changes are appended here; the position is stored in PRAGMA user_version.
+MIGRATIONS = [(Path(__file__).parent / "schema.sql").read_text()]
+
+
+def connect() -> sqlite3.Connection:
+    # Autocommit mode: transactions are opened explicitly with tx().
+    conn = sqlite3.connect(settings.db_path, timeout=15, isolation_level=None, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+@contextmanager
+def tx(conn: sqlite3.Connection):
+    """All or nothing. Nested use joins the outer transaction."""
+    if conn.in_transaction:
+        yield conn
+        return
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield conn
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+
+
+def init() -> None:
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    settings.data_dir.chmod(0o700)
+    settings.upload_dir.mkdir(exist_ok=True)
+    for leftover in settings.upload_dir.iterdir():
+        leftover.unlink()
+    conn = connect()
+    try:
+        conn.execute("PRAGMA journal_mode = WAL")
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if version > len(MIGRATIONS):
+            raise RuntimeError("Die Datenbank stammt von einer neueren BankGuru-Version.")
+        for number, script in enumerate(MIGRATIONS[version:], version + 1):
+            conn.executescript(f"BEGIN; {script}; PRAGMA user_version = {number}; COMMIT;")
+    finally:
+        conn.close()
+
+
+def placeholders(items) -> str:
+    return ",".join("?" * len(items))
