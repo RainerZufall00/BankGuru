@@ -12,7 +12,7 @@ coloredlogs==15.0.1
 cryptography==51.0.1
 curl-cffi==0.17.1
 elementpath==5.1.4
-enum-tools==0.12.0
+enum-tools==0.13.0
 fastapi==0.169.1
 fints==5.0.1
 h11==0.16.0
@@ -30,7 +30,7 @@ pygments==2.21.1
 pyjwt==2.15.1
 python-multipart==0.0.37
 pytr==0.4.10
-regex==2026.12.6
+regex==2026.12.19
 requests-futures==1.1.0
 requests==2.34.2
 sepaxml==2.7.0
