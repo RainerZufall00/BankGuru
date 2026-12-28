@@ -6,11 +6,15 @@ struct TripLink: Hashable {
     let name: String
 }
 
+struct TripsLink: Hashable {}
+
 extension View {
-    /// Every tab can lead to a booking and from there to its holiday, and back.
+    /// Every tab can lead to a booking and from there to its holiday, and back. Links always carry a value:
+    /// from a screen that was opened by a link with a view, those with a value lead nowhere.
     func bookingLinks() -> some View {
         navigationDestination(for: Booking.self) { BookingScreen(booking: $0) }
             .navigationDestination(for: TripLink.self) { TripScreen(link: $0) }
+            .navigationDestination(for: TripsLink.self) { _ in TripsScreen() }
     }
 }
 

@@ -12,7 +12,7 @@ struct MoreScreen: View {
         NavigationStack {
             Form {
                 Section {
-                    NavigationLink("Urlaube und Tags") { TripsScreen() }
+                    NavigationLink("Urlaube und Tags", value: TripsLink())
                 }
                 Section {
                     Toggle("Kategorien vorschlagen", isOn: $ideas.isOn).disabled(ideas.obstacle != nil)
