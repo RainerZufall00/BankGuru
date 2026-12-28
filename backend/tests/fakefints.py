@@ -3,6 +3,7 @@
 import base64
 import http.server
 import re
+import socketserver
 import threading
 
 from fints.formals import (
@@ -77,8 +78,10 @@ class FakeBank:
             def log_message(self, *args):
                 pass
 
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.url = f"http://127.0.0.1:{self.server.server_port}/"
+        # Not HTTPServer: that one looks up the name of the computer, which can take half a minute on a Mac.
+        self.server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}/"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
     def close(self):

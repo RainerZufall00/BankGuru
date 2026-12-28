@@ -43,7 +43,7 @@ jobs:
         run: |
           pip install -q "./backend[dev]"
           nohup python e2e/server.py --demo > out/server.log 2>&1 &
-          for i in $(seq 30); do curl -fs localhost:8766/api/status && break; sleep 1; done
+          for i in $(seq 90); do curl -fs 127.0.0.1:8766/api/status && break; sleep 1; done
           python ios/prepare.py
       - name: Paket testen
         run: |
