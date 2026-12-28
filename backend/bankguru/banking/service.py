@@ -101,7 +101,11 @@ class Job:
         self.approvals += 1
         if not self.interactive:
             raise NeedsUser
-        self.prompt, self.state = {"kind": "approve", "text": text, "id": uuid.uuid4().hex}, "waiting"
+        with self._lock:
+            # An earlier answer leaves the event set; without this the bank would be asked nonstop.
+            if not self._cancelled:
+                self._event.clear()
+            self.prompt, self.state = {"kind": "approve", "text": text, "id": uuid.uuid4().hex}, "waiting"
         try:
             end = time.monotonic() + ANSWER_SECONDS
             pause = first_wait
@@ -307,13 +311,23 @@ def _link_accounts(conn, job: Job, row, accounts: list[BankAccount]) -> dict[str
         return known
     if not job.interactive:
         return known  # asked at the next fetch that the user starts
-    free = conn.execute(
-        """SELECT a.id, a.name, a.iban, a.kind, s.name AS space FROM accounts a
+    # source: the connection that feeds the account so far. Choosing it here switches the source.
+    usable = conn.execute(
+        """SELECT a.id, a.name, a.iban, a.kind, s.name AS space, c.name AS source FROM accounts a
            JOIN members m ON m.space_id = a.space_id JOIN spaces s ON s.id = a.space_id
-           WHERE m.user_id = ? AND a.closed = 0 AND a.id NOT IN
-             (SELECT account_id FROM bank_accounts WHERE account_id IS NOT NULL)""",
-        (row["user_id"],),
+           LEFT JOIN bank_accounts b ON b.account_id = a.id LEFT JOIN connections c ON c.id = b.connection_id
+           WHERE m.user_id = ? AND a.closed = 0 AND c.id IS NOT ?""",
+        (row["user_id"], row["id"]),
     ).fetchall()
+    same = {a.external_id: next((u for u in usable if a.iban and u["iban"] == a.iban), None) for a in unknown}
+
+    def suggest(account: BankAccount) -> str:
+        """Enable Banking is only added to fetch in the background, so there it takes the account over."""
+        match = same[account.external_id]
+        if not match:
+            return "create"
+        return "skip" if match["source"] and row["provider"] != "enablebanking" else "link"
+
     answer = job.ask(
         {
             "kind": "accounts",
@@ -324,17 +338,18 @@ def _link_accounts(conn, job: Job, row, accounts: list[BankAccount]) -> dict[str
                     "name": a.name,
                     "kind": a.kind,
                     "iban": a.iban,
-                    "suggestion": next((f["id"] for f in free if a.iban and f["iban"] == a.iban), None),
+                    "suggestion": suggest(a),
+                    "match": same[a.external_id] and same[a.external_id]["id"],
                 }
                 for a in unknown
             ],
-            "existing": [dict(f) for f in free],
+            "existing": [dict(u) for u in usable],
         }
     )
     spaces = {
         r["space_id"] for r in conn.execute("SELECT space_id FROM members WHERE user_id = ?", (row["user_id"],))
     }
-    allowed = {f["id"] for f in free}
+    allowed = {u["id"] for u in usable}
     with tx(conn):
         for a in unknown:
             choice = (answer or {}).get(a.external_id) or {}
@@ -342,6 +357,7 @@ def _link_accounts(conn, job: Job, row, accounts: list[BankAccount]) -> dict[str
             if choice.get("action") == "link" and choice.get("account_id") in allowed:
                 account_id = choice["account_id"]
                 allowed.discard(account_id)
+                conn.execute("UPDATE bank_accounts SET account_id = NULL WHERE account_id = ?", (account_id,))
                 conn.execute("UPDATE accounts SET iban = coalesce(iban, ?) WHERE id = ?", (a.iban, account_id))
             elif choice.get("action") == "create" and choice.get("space_id") in spaces:
                 name = str(choice.get("name") or a.name).strip()[:80]

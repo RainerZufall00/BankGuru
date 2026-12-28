@@ -126,6 +126,20 @@ def test_fints_approval_at_every_login(conn, world, bank):
     assert service.run_due() == []
 
 
+def test_pauses_between_questions_to_the_bank_after_an_answer(conn, world):
+    job = service.Job(1, world.anna, True)
+    job._event.set()  # as after an answered PIN prompt
+    asked = []
+
+    def approved():
+        asked.append(time.monotonic())
+        return len(asked) == 3
+
+    start = time.monotonic()
+    job.approval("Bitte bestätigen", approved, 0.1, 0.05)
+    assert asked[0] - start >= 0.1 and asked[2] - asked[0] >= 0.1
+
+
 def test_fints_tan(conn, world, bank):
     bank.approval = "tan"
     cid = fints(conn, world, bank)
@@ -181,7 +195,7 @@ def test_fints_links_existing_account_and_ignores_others(conn, world, bank):
     cid = fints(conn, world, bank)
 
     def answer(prompt):
-        assert prompt["accounts"][0]["suggestion"] == mine
+        assert (prompt["accounts"][0]["suggestion"], prompt["accounts"][0]["match"]) == ("link", mine)
         assert foreign not in [e["id"] for e in prompt["existing"]]
         ids = [a["external_id"] for a in prompt["accounts"]]
         return {ids[0]: {"action": "link", "account_id": mine}, ids[1]: {"action": "link", "account_id": foreign}}
@@ -448,13 +462,22 @@ def test_same_account_from_two_sources_is_not_doubled(conn, world, bank, enable)
     cid = fints(conn, world, bank)
     drive(service.start(cid, world.anna), [("choose", "900"), ("accounts", create_all(world.anna_space))])
     giro = conn.execute("SELECT id FROM accounts WHERE iban = ?", (GIRO,)).fetchone()[0]
-    conn.execute("DELETE FROM bank_accounts WHERE account_id = ?", (giro,))
     conn.execute("INSERT INTO user_secrets VALUES (?, 'enablebanking', ?)", (world.anna, security.encrypt(APP)))
     state = enablebanking.finish(APP, "c")
     eb = connection(conn, world.anna, "enablebanking", state=security.encrypt(state), valid_until=state["valid_until"])
     job = service.start(eb, world.anna)
-    drive(job, [("accounts", lambda p: {"h1": {"action": "link", "account_id": p["accounts"][0]["suggestion"]}})])
+
+    def take_over(prompt):
+        (account,) = prompt["accounts"]
+        assert (account["suggestion"], account["match"]) == ("link", giro)
+        assert {e["id"]: e["source"] for e in prompt["existing"]}[giro] == "Testbank"
+        return {"h1": {"action": "link", "account_id": giro}}
+
+    drive(job, [("accounts", take_over)])
     assert job.result["new"] == 0 and job.result["known"] == 2 and len(world.txs(giro)) == 3
+    # From now on only one connection feeds it; the depot stays with FinTS.
+    feeds = conn.execute("SELECT connection_id FROM bank_accounts WHERE account_id = ?", (giro,)).fetchall()
+    assert [f[0] for f in feeds] == [eb]
 
 
 def test_stored_logins_are_unreadable(conn, world, bank, tmp_path):

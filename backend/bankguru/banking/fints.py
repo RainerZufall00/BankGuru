@@ -26,7 +26,6 @@ logging.getLogger("fints").setLevel(logging.CRITICAL)
 
 BANKS = [
     {"name": "DKB", "blz": "12030000", "url": "https://fints.dkb.de/fints"},
-    {"name": "comdirect", "blz": "20041133", "url": "https://fints.comdirect.de/fints"},
     {"name": "Volksbank / Raiffeisenbank", "blz": "", "url": "https://fints1.atruvia.de/cgi-bin/hbciservlet"},
     {"name": "Volksbank / Raiffeisenbank (Variante 2)", "blz": "", "url": "https://fints2.atruvia.de/cgi-bin/hbciservlet"},
     {"name": "Andere Bank", "blz": "", "url": "https://"},

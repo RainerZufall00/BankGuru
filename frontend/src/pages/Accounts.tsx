@@ -1,0 +1,337 @@
+import { useState } from 'react'
+import { api, change, refresh, type Account, type Connection, type Job, type Kind, useApi } from '../api'
+import { ago, day, eur, euroInput, fullDay, kinds, parseEuro, plural } from '../format'
+import { Button, Check, Confirm, Dialog, Field, Form, Link, Problem, useAction } from '../ui'
+import { useView } from '../view'
+
+export function Accounts({ query }: { query: URLSearchParams }) {
+  const { space, startSync, me } = useView()
+  const { data: accounts, error } = useApi<Account[]>('/accounts')
+  const { data: connections } = useApi<Connection[]>('/connections')
+  const [edit, setEdit] = useState<Account | 'new' | null>(null)
+  const [connect, setConnect] = useState<Connection | boolean>(query.has('neu'))
+  if (!accounts || !connections) return <main className="page"><Problem text={error} /></main>
+  const mine = accounts.filter((a) => space === 'all' || String(a.space_id) === space)
+  const groups: [string, Account[]][] = [
+    ['Bankkonten', mine.filter((a) => a.kind !== 'depot' && !a.closed)],
+    ['Depots', mine.filter((a) => a.kind === 'depot' && !a.closed)],
+    ['Geschlossen', mine.filter((a) => a.closed)],
+  ]
+  return (
+    <main className="page columns">
+      <div className="stack wide">
+        <div className="line">
+          <h1>Konten</h1>
+          <Button onClick={() => setEdit('new')}>Konto anlegen</Button>
+        </div>
+        {!mine.length && <p>Hier ist noch kein Konto. Verbinde eine Bank, importiere einen Kontoauszug oder lege eines von Hand an.</p>}
+        {groups.map(([title, list]) => list.length > 0 && (
+          <section key={title}>
+            <div className="line"><h2>{title}</h2><span className="muted">zusammen {eur(list.reduce((n, a) => n + a.balance, 0), true)}</span></div>
+            <div className="rows">
+              {list.map((a) => <AccountRow key={a.id} a={a} many={me.spaces.length > 1} edit={() => setEdit(a)} />)}
+            </div>
+          </section>
+        ))}
+      </div>
+      <section>
+        <div className="line"><h2>Bankzugänge</h2><Button look="main" onClick={() => setConnect(true)}>Bank verbinden</Button></div>
+        {!connections.length && <p>Noch keine Bank verbunden. BankGuru liest nur Umsätze und Kontostände, Überweisungen sind nicht möglich.</p>}
+        <div className="stack">
+          {connections.map((c) => <ConnectionCard key={c.id} c={c} sync={() => startSync(c.id)} renew={() => setConnect(c)} />)}
+        </div>
+      </section>
+      {edit && <AccountDialog account={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+      {connect && <ConnectDialog renew={typeof connect === 'object' ? connect : null} onClose={() => setConnect(false)} />}
+    </main>
+  )
+}
+
+function AccountRow({ a, many, edit }: { a: Account; many: boolean; edit: () => void }) {
+  const [open, setOpen] = useState(false)
+  const dated = a.kind === 'depot' ? a.balance_at : a.newest
+  const facts = [many && a.space, a.iban && `…${a.iban.slice(-4)}`, a.connected ? ago(a.last_sync) : dated && `Stand ${day(dated)}`, !a.in_stats && a.kind !== 'depot' && 'nicht in der Auswertung']
+  return (
+    <>
+      <div>
+        <span className="grow">
+          <Link to={`/umsaetze?account=${a.id}`}>{a.name}</Link>
+          <small>{facts.filter(Boolean).join(' · ')}</small>
+        </span>
+        <span className="num">{eur(a.balance)}</span>
+        <button type="button" className="text-button" aria-label={`${a.name} bearbeiten`} onClick={edit}>Bearbeiten</button>
+      </div>
+      {a.holdings.length > 0 && (
+        <div className="holdings">
+          <button type="button" className="text-button" aria-expanded={open} onClick={() => setOpen(!open)}>{plural(a.holdings.length, 'Position', 'Positionen')} {open ? 'ausblenden' : 'zeigen'}</button>
+          {open && a.holdings.map((h) => (
+            <div key={h.isin} className="line"><span className="ellipsis">{h.name} <span className="muted">{Number(h.quantity).toLocaleString('de-DE', { maximumFractionDigits: 4 })} Stück</span></span><span className="num">{eur(h.value)}</span></div>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+function AccountDialog({ account, onClose }: { account: Account | null; onClose: () => void }) {
+  const { me, space } = useView()
+  const { busy, run } = useAction()
+  const [name, setName] = useState(account?.name ?? '')
+  const [kind, setKind] = useState<Kind>(account?.kind ?? 'cash')
+  const [home, setHome] = useState(String(account?.space_id ?? (space === 'all' ? me.spaces[0].id : space)))
+  const [inStats, setInStats] = useState(account?.in_stats ?? true)
+  const [closed, setClosed] = useState(account?.closed ?? false)
+  const [balance, setBalance] = useState('')
+  const [removing, setRemoving] = useState(false)
+  const start = balance.trim() ? parseEuro(balance) : 0
+  const save = () => run(async () => {
+    const body = { name: name.trim(), kind, space_id: Number(home), in_stats: inStats, closed }
+    if (account) await change('PUT', `/accounts/${account.id}`, body)
+    else await change('POST', '/accounts', { ...body, balance: start })
+    onClose()
+  })
+  if (removing && account) {
+    return <Confirm title={`„${account.name}“ löschen?`} action="Endgültig löschen" onClose={onClose}
+      text="Alle Umsätze dieses Kontos werden mit gelöscht. Willst du sie behalten, schließe das Konto stattdessen."
+      onYes={() => change('DELETE', `/accounts/${account.id}`)} />
+  }
+  return (
+    <Dialog title={account ? 'Konto bearbeiten' : 'Konto anlegen'} onClose={onClose}>
+      <Form onSubmit={save}>
+        <Field label="Name">{(id) => <input id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+        <Field label="Art">{(id) => <select id={id} value={kind} onChange={(e) => { setKind(e.target.value as Kind); setInStats(e.target.value !== 'depot') }}>{Object.entries(kinds).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
+        {me.spaces.length > 1 && (
+          <Field label="Bereich" hint={account ? 'Beim Verschieben ziehen alle Umsätze mit um.' : undefined}>
+            {(id) => <select id={id} value={home} onChange={(e) => setHome(e.target.value)}>{me.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}
+          </Field>
+        )}
+        {!account && <Field label="Stand heute in Euro">{(id) => <input id={id} inputMode="decimal" placeholder={euroInput(0)} value={balance} onChange={(e) => setBalance(e.target.value)} />}</Field>}
+        <Check label="Umsätze in der Übersicht mitzählen" checked={inStats} onChange={setInStats} />
+        {account && <Check label="Konto ist geschlossen" checked={closed} onChange={setClosed} />}
+        <div className="actions">
+          <Button look="main" type="submit" disabled={busy || !name.trim() || start === undefined}>Speichern</Button>
+          {account && <button type="button" className="text-button danger" onClick={() => setRemoving(true)}>Löschen</button>}
+        </div>
+      </Form>
+    </Dialog>
+  )
+}
+
+const PROVIDERS = { fints: 'FinTS', comdirect: 'comdirect-Schnittstelle', enablebanking: 'Enable Banking' }
+
+function ConnectionCard({ c, sync, renew }: { c: Connection; sync: () => void; renew: () => void }) {
+  const { busy, run } = useAction()
+  const [dialog, setDialog] = useState<'pin' | 'delete' | ''>('')
+  const [pin, setPin] = useState('')
+  const expiring = c.days_left !== null && c.days_left < 14
+  const mode = c.auto ? 'wird automatisch abgerufen' : c.needs_approval || c.provider === 'comdirect' ? 'nur auf Knopfdruck, mit Freigabe' : 'nur auf Knopfdruck'
+  return (
+    <article className="card">
+      <div className="line"><h3>{c.name}</h3><span className="muted">{ago(c.last_sync)}</span></div>
+      <p className="muted">{PROVIDERS[c.provider]}, {mode}</p>
+      {c.error && <Problem text={c.error} />}
+      {expiring && <p className="box warn">{c.days_left! < 0 ? 'Die Erlaubnis ist abgelaufen.' : `Die Erlaubnis endet am ${fullDay(c.valid_until!)}.`} Erneuere sie, damit der Abruf weitergeht.</p>}
+      <div className="actions">
+        <Button look={expiring ? 'plain' : 'accent'} onClick={sync}>Jetzt abrufen</Button>
+        {c.provider === 'enablebanking' && <Button look={expiring ? 'accent' : 'plain'} onClick={renew}>Erlaubnis erneuern</Button>}
+      </div>
+      {c.provider !== 'comdirect' && c.needs_approval === false && (
+        <Check label="Automatisch abrufen" checked={c.auto} disabled={busy} onChange={(auto) => run(() => (auto && c.provider === 'fints' && !c.has_pin ? Promise.resolve(setDialog('pin')) : change('PATCH', `/connections/${c.id}`, { auto })))} />
+      )}
+      <details>
+        <summary>Verwalten</summary>
+        {c.accounts.map((a) => (
+          <div key={a.external_id} className="line">
+            <span className="ellipsis">{a.name} <span className="muted">→ {a.account ?? 'nicht übernommen'}</span></span>
+            <button type="button" className="text-button" onClick={() => run(() => change('DELETE', `/connections/${c.id}/accounts/${encodeURIComponent(a.external_id)}`))}>Neu zuordnen</button>
+          </div>
+        ))}
+        {c.provider !== 'enablebanking' && (c.has_pin
+          ? <button type="button" className="text-button" onClick={() => run(() => change('PATCH', `/connections/${c.id}`, { pin: '' }))}>Gespeicherte PIN löschen</button>
+          : <button type="button" className="text-button" onClick={() => setDialog('pin')}>PIN speichern</button>)}
+        <button type="button" className="text-button danger" onClick={() => setDialog('delete')}>Zugang entfernen</button>
+      </details>
+      {dialog === 'delete' && <Confirm title={`„${c.name}“ entfernen?`} text="Die Zugangsdaten werden gelöscht. Konten und Umsätze bleiben." action="Entfernen" onYes={() => change('DELETE', `/connections/${c.id}`)} onClose={() => setDialog('')} />}
+      {dialog === 'pin' && (
+        <Dialog title="PIN speichern" onClose={() => setDialog('')}>
+          <Form onSubmit={() => run(async () => { await change('PATCH', `/connections/${c.id}`, { pin, ...(c.needs_approval === false && c.provider === 'fints' ? { auto: true } : {}) }); setPin(''); setDialog('') })}>
+            <p>Die PIN wird verschlüsselt auf deinem Server abgelegt. {c.needs_approval === false && 'Danach ruft BankGuru dieses Konto mehrmals am Tag selbst ab.'}</p>
+            <Field label="PIN">{(id) => <input id={id} type="password" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />}</Field>
+            <Button look="main" type="submit" disabled={busy || !pin}>Speichern</Button>
+          </Form>
+        </Dialog>
+      )}
+    </article>
+  )
+}
+
+// --- connecting a bank --------------------------------------------------------------------
+
+interface Options { fints_banks: { name: string; blz: string; url: string }[]; fints_product_id: boolean; enablebanking: string | null; public_url: string }
+
+function ConnectDialog({ renew, onClose }: { renew: Connection | null; onClose: () => void }) {
+  const { data: options } = useApi<Options>('/bank-options')
+  const [way, setWay] = useState<'' | 'fints' | 'comdirect' | 'enablebanking'>(renew ? 'enablebanking' : '')
+  return (
+    <Dialog title={renew ? 'Erlaubnis erneuern' : 'Bank verbinden'} onClose={onClose}>
+      {!options ? <p className="waiting">Einen Moment …</p> : way === '' ? (
+        <div className="stack ways">
+          <button type="button" onClick={() => setWay('fints')}><strong>DKB, Volksbank und andere</strong><span>Direkt mit der Bank über FinTS. Umsätze, Kontostand und bei manchen Banken das Depot.</span></button>
+          <button type="button" onClick={() => setWay('comdirect')}><strong>comdirect</strong><span>Direkt über die Schnittstelle der Bank, mit Depot. Jeder Abruf braucht eine Freigabe.</span></button>
+          <button type="button" onClick={() => setWay('enablebanking')}><strong>Enable Banking</strong><span>Läuft automatisch im Hintergrund, ohne Depot. Deine Umsätze gehen dabei über diesen Dienstleister.</span></button>
+        </div>
+      ) : way === 'fints' ? <FintsForm options={options} onClose={onClose} />
+        : way === 'comdirect' ? <ComdirectForm onClose={onClose} />
+        : <EnableForm options={options} renew={renew} onClose={onClose} />}
+    </Dialog>
+  )
+}
+
+function useConnect(onClose: () => void) {
+  const { showJob } = useView()
+  const { busy, run } = useAction()
+  const connect = (body: object) => run(async () => {
+    const { job } = await api<{ job: Job }>('POST', '/connections', body)
+    refresh()
+    onClose()
+    showJob(job.id)
+  })
+  return { busy, connect }
+}
+
+const KeepPin = ({ on, set }: { on: boolean; set: (v: boolean) => void }) => (
+  <Check checked={on} onChange={set} label={<>PIN verschlüsselt speichern <small>Ohne Häkchen fragt BankGuru bei jedem Abruf danach.</small></>} />
+)
+
+function FintsForm({ options, onClose }: { options: Options; onClose: () => void }) {
+  const { me } = useView()
+  const { busy, connect } = useConnect(onClose)
+  const { busy: saving, run } = useAction()
+  const [bank, setBank] = useState(0)
+  const [f, setF] = useState({ blz: options.fints_banks[0].blz, url: options.fints_banks[0].url, login: '', pin: '' })
+  const [keep, setKeep] = useState(false)
+  const [product, setProduct] = useState('')
+  if (!options.fints_product_id) {
+    return (
+      <Form onSubmit={() => run(() => change('PUT', '/settings/fints-product-id', { value: product.trim() }))}>
+        <p>Für FinTS braucht jede Software eine kostenlose Produkt-ID der Deutschen Kreditwirtschaft. Du beantragst sie auf <a href="https://www.fints.org/de/hersteller/produktregistrierung" target="_blank" rel="noreferrer">fints.org</a>, das kann einige Wochen dauern.</p>
+        {me.is_admin ? (
+          <>
+            <Field label="Produkt-ID">{(id) => <input id={id} autoComplete="off" value={product} onChange={(e) => setProduct(e.target.value)} />}</Field>
+            <Button look="main" type="submit" disabled={saving || !product.trim()}>Weiter</Button>
+          </>
+        ) : <p>Eintragen kann sie, wer BankGuru verwaltet.</p>}
+      </Form>
+    )
+  }
+  const choose = (i: number) => {
+    setBank(i)
+    setF({ ...f, blz: options.fints_banks[i].blz, url: options.fints_banks[i].url })
+  }
+  const name = options.fints_banks[bank].name
+  return (
+    <Form onSubmit={() => connect({ provider: 'fints', name: name.replace(/ (\/|\().*/, ''), ...f, save_pin: keep })}>
+      <Field label="Bank">{(id) => <select id={id} value={bank} onChange={(e) => choose(Number(e.target.value))}>{options.fints_banks.map((b, i) => <option key={b.name} value={i}>{b.name}</option>)}</select>}</Field>
+      {name !== 'DKB' && (
+        <>
+          <Field label="Bankleitzahl">{(id) => <input id={id} inputMode="numeric" maxLength={8} value={f.blz} onChange={(e) => setF({ ...f, blz: e.target.value })} />}</Field>
+          <Field label="FinTS-Adresse" hint="Steht bei den Hinweisen deiner Bank zu FinTS oder HBCI.">{(id) => <input id={id} value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} />}</Field>
+        </>
+      )}
+      <Field label="Anmeldename">{(id) => <input id={id} autoComplete="off" value={f.login} onChange={(e) => setF({ ...f, login: e.target.value })} />}</Field>
+      <Field label="PIN oder Passwort">{(id) => <input id={id} type="password" autoComplete="off" value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} />}</Field>
+      <KeepPin on={keep} set={setKeep} />
+      <Button look="main" type="submit" disabled={busy || !f.login || !f.pin || f.blz.length !== 8}>Verbinden</Button>
+    </Form>
+  )
+}
+
+function ComdirectForm({ onClose }: { onClose: () => void }) {
+  const { busy, connect } = useConnect(onClose)
+  const [f, setF] = useState({ login: '', pin: '', client_id: '', client_secret: '' })
+  const [keep, setKeep] = useState(false)
+  const input = (key: keyof typeof f, label: string, secret = false, hint?: string) => (
+    <Field label={label} hint={hint}>{(id) => <input id={id} type={secret ? 'password' : 'text'} autoComplete="off" value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} />}</Field>
+  )
+  return (
+    <Form onSubmit={() => connect({ provider: 'comdirect', name: 'comdirect', ...f, save_pin: keep })}>
+      <p>Schalte zuerst im persönlichen Bereich von comdirect den API-Zugang frei. Dort bekommst du Client-ID und Client-Secret.</p>
+      {input('client_id', 'Client-ID')}
+      {input('client_secret', 'Client-Secret', true)}
+      {input('login', 'Zugangsnummer')}
+      {input('pin', 'PIN', true)}
+      <KeepPin on={keep} set={setKeep} />
+      <Button look="main" type="submit" disabled={busy || Object.values(f).some((v) => !v.trim())}>Verbinden</Button>
+    </Form>
+  )
+}
+
+function EnableForm({ options, renew, onClose }: { options: Options; renew: Connection | null; onClose: () => void }) {
+  const { showJob } = useView()
+  const { busy, run } = useAction()
+  const [redirect, setRedirect] = useState(() => localStorage.getItem('eb-redirect') ?? `${options.public_url || location.origin}/eb`)
+  const [app, setApp] = useState({ app_id: '', private_key: '' })
+  const { data: banks, error } = useApi<{ name: string; max_seconds: number }[]>(options.enablebanking ? '/enablebanking/banks' : null)
+  const [bank, setBank] = useState(renew?.config.bank ?? '')
+  const [url, setUrl] = useState('')
+  const [pasted, setPasted] = useState('')
+  const [change_, setChange] = useState(false)
+  const back = (
+    <Field label="Adresse für den Rücksprung" hint="Trage genau diese Adresse bei Enable Banking als Redirect-URL ein. Ist dein Server nur ohne https erreichbar, geht auch https://localhost/eb. Dann kopierst du die Adresse am Ende von Hand.">
+      {(id) => <input id={id} value={redirect} onChange={(e) => { setRedirect(e.target.value); localStorage.setItem('eb-redirect', e.target.value) }} />}
+    </Field>
+  )
+  if (!options.enablebanking || change_) {
+    return (
+      <Form onSubmit={() => run(async () => { await change('PUT', '/enablebanking', app); setChange(false) })}>
+        <p>Lege auf <a href="https://enablebanking.com/" target="_blank" rel="noreferrer">enablebanking.com</a> ein kostenloses Konto und darin eine Anwendung an. Für deine eigenen Konten genügt der eingeschränkte Zugang.</p>
+        {back}
+        <Field label="App-ID">{(id) => <input id={id} autoComplete="off" value={app.app_id} onChange={(e) => setApp({ ...app, app_id: e.target.value })} />}</Field>
+        <Field label="Privater Schlüssel (.pem-Datei)" hint="Er wird verschlüsselt auf deinem Server gespeichert.">
+          {(id) => <input id={id} type="file" accept=".pem,.key,text/plain" onChange={async (e) => { const file = e.target.files?.[0]; if (file) { const text = await file.text(); setApp((a) => ({ ...a, private_key: text })) } }} />}
+        </Field>
+        <Button look="main" type="submit" disabled={busy || !app.app_id || !app.private_key}>Weiter</Button>
+      </Form>
+    )
+  }
+  if (url) {
+    return (
+      <Form onSubmit={() => run(async () => { const job = await finishEnable(pasted); onClose(); showJob(job.id) })}>
+        <p>Melde dich jetzt bei deiner Bank an und erlaube den Lesezugriff. Danach landest du wieder bei BankGuru.</p>
+        <a className="button accent" href={url} target="_blank" rel="noreferrer">Zur Anmeldung bei der Bank</a>
+        <Field label="Du siehst danach eine Fehlerseite?" hint="Kopiere die vollständige Adresse aus der Adresszeile des Browsers hierher.">
+          {(id) => <input id={id} placeholder="https://…/eb?code=…" value={pasted} onChange={(e) => setPasted(e.target.value)} />}
+        </Field>
+        <Button type="submit" disabled={busy || !pasted.includes('code=')}>Mit dieser Adresse verbinden</Button>
+      </Form>
+    )
+  }
+  const start = () => run(async () => {
+    const chosen = banks?.find((b) => b.name === bank)
+    const answer = await api<{ url: string }>('POST', '/enablebanking/start', { bank, max_seconds: chosen?.max_seconds, redirect_url: redirect, connection_id: renew?.id })
+    setUrl(answer.url)
+  })
+  return (
+    <Form onSubmit={start}>
+      <Problem text={error} />
+      <Field label="Bank">
+        {(id) => <select id={id} value={bank} disabled={!banks || !!renew} onChange={(e) => setBank(e.target.value)}><option value="">{banks ? 'Bitte wählen' : 'Lade Banken …'}</option>{banks?.map((b) => <option key={b.name}>{b.name}</option>)}</select>}
+      </Field>
+      {back}
+      <div className="actions">
+        <Button look="main" type="submit" disabled={busy || !bank}>Weiter</Button>
+        <button type="button" className="text-button" onClick={() => setChange(true)}>App-ID oder Schlüssel ändern</button>
+      </div>
+    </Form>
+  )
+}
+
+export async function finishEnable(address: string): Promise<Job> {
+  const params = new URLSearchParams(address.slice(address.indexOf('?') + 1))
+  const code = params.get('code')
+  const state = params.get('state')
+  if (!code || !state) throw new Error(params.get('error_description') ?? 'Die Bank hat den Zugriff nicht erlaubt.')
+  const job = await api<Job>('POST', '/enablebanking/finish', { code, state })
+  refresh()
+  return job
+}

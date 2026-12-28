@@ -247,7 +247,7 @@ def apply(ranked: list[dict], tx: dict) -> dict:
 
 
 _FIELD_TEXT = {
-    "payee": "Empfänger", "imported_payee": "Bankname", "notes": "Verwendungszweck", "amount": "Betrag",
+    "payee": "Empfänger", "imported_payee": "Empfänger laut Bank", "notes": "Verwendungszweck", "amount": "Betrag",
     "date": "Datum", "account": "Konto", "category": "Kategorie",
 }  # fmt: skip
 _OP_TEXT = {

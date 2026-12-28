@@ -1,0 +1,324 @@
+import { useMemo, useState } from 'react'
+import { type Account, type Group, type Overview as Data, type Side, type Tx, useApi } from '../api'
+import { ago, day, eur, monthName, shiftMonth, today } from '../format'
+import { Review } from '../review'
+import { Button, Chevron, Link, Problem, usePhone } from '../ui'
+import { useView } from '../view'
+
+interface Item extends Group { side: Side | 'left' }
+
+export function Overview() {
+  const { space, month } = useView()
+  const { data, error } = useApi<Data>(`/overview?space=${space}&month=${month}`)
+  const { data: accounts } = useApi<Account[]>('/accounts')
+  const phone = usePhone()
+  if (!data || !accounts) return <main className="page"><Problem text={error} /></main>
+  if (!accounts.length) return <Welcome />
+  const mine = accounts.filter((a) => !a.closed && (space === 'all' || String(a.space_id) === space))
+  return phone ? <Small data={data} accounts={mine} /> : <Large data={data} accounts={mine} />
+}
+
+function Welcome() {
+  return (
+    <main>
+      <div className="hero"><h1>Schön, dass du da bist</h1><p className="hero-text">Womit möchtest du anfangen?</p></div>
+      <div className="page starts">
+        <Link to="/mehr/import"><strong>Aus Actual Budget umziehen</strong><span>Konten, Kategorien, Regeln und deine ganze Historie</span></Link>
+        <Link to="/konten?neu=1"><strong>Bank verbinden</strong><span>DKB, comdirect, Volksbank und andere</span></Link>
+        <Link to="/mehr/import"><strong>Kontoauszug importieren</strong><span>CSV-, CAMT- oder MT940-Datei aus dem Onlinebanking</span></Link>
+      </div>
+    </main>
+  )
+}
+
+function headline(d: Data): string {
+  const whole = (n: number) => eur(n, true)
+  if (!d.earned && !d.spent && !d.saved) return `Keine Umsätze im ${monthName(d.month)}`
+  if (!d.earned) return `${whole(d.spent)} ausgegeben, noch nichts eingenommen`
+  if (d.left < 0) return `${whole(-d.left)} mehr ausgegeben, als hereinkam`
+  return `Von ${whole(d.earned)} bleiben ${d.saved > 0 ? 'nach Sparplänen ' : ''}${whole(d.left)}`
+}
+
+function compare(g: Item): string {
+  if (g.side === 'left') return 'nach Ausgaben und Sparen'
+  if (g.normal === null || g.open) return ''
+  if (!g.normal) return 'kommt in einem normalen Monat nicht vor'
+  const diff = g.amount - g.normal
+  if (Math.abs(diff) < Math.max(100, g.normal * 0.02)) return 'wie in einem normalen Monat'
+  return `${eur(Math.abs(diff), true)} ${diff > 0 ? 'mehr' : 'weniger'} als in einem normalen Monat`
+}
+
+export function MonthPicker({ first, last }: { first: string; last: string }) {
+  const { month, setMonth } = useView()
+  return (
+    <div className="months">
+      <button type="button" className="round" aria-label="Vorheriger Monat" disabled={month <= first} onClick={() => setMonth(shiftMonth(month, -1))}><Chevron dir="left" /></button>
+      <MonthSelect first={first} last={last} />
+      <button type="button" className="round" aria-label="Nächster Monat" disabled={month >= last} onClick={() => setMonth(shiftMonth(month, 1))}><Chevron dir="right" /></button>
+    </div>
+  )
+}
+
+function MonthSelect({ first, last }: { first: string; last: string }) {
+  const { month, setMonth } = useView()
+  const all = useMemo(() => {
+    const list = []
+    const start = month < first ? month : first
+    for (let m = month > last ? month : last; m >= start && list.length < 600; m = shiftMonth(m, -1)) list.push(m)
+    return list
+  }, [first, last, month])
+  return (
+    <select className="quiet-select" aria-label="Monat" value={month} onChange={(e) => setMonth(e.target.value)}>
+      {all.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}
+    </select>
+  )
+}
+
+// --- desktop ------------------------------------------------------------------------------
+
+const MANY = 11
+const REST = 'Weitere Kategorien'
+
+function Large({ data, accounts }: { data: Data; accounts: Account[] }) {
+  const { space, month } = useView()
+  const [picked, setPicked] = useState('')
+  const [all, setAll] = useState(false)
+  const items: Item[] = [
+    ...data.expense.map((g) => ({ ...g, side: 'expense' as const })),
+    ...data.saving.filter((g) => g.amount > 0).map((g) => ({ ...g, side: 'saving' as const })),
+  ]
+  if (data.left > 0) items.push({ name: 'Noch übrig', amount: data.left, normal: null, above: false, open: false, side: 'left' })
+  const selected = items.find((i) => i.name === picked) ?? items[0]
+  return (
+    <main>
+      <div className="hero">
+        <div className="hero-line">
+          <h1>{headline(data)}</h1>
+          <MonthPicker first={data.first_month} last={data.last_month} />
+        </div>
+        {items.length > 0 && <Flow data={data} items={items} selected={selected.name} all={all} pick={(n) => (n === REST ? setAll(true) : setPicked(n))} />}
+      </div>
+      <div className="page columns">
+        {selected && (
+          <section>
+            <div className="line"><h2>{selected.name}</h2><span className="muted">{compare(selected)}</span></div>
+            {selected.side === 'left'
+              ? <p>Das ist im {monthName(month)} noch nicht ausgegeben oder gespart.</p>
+              : <GroupTable key={selected.name} path={`/overview/group?space=${space}&month=${month}&side=${selected.side}&name=${encodeURIComponent(selected.name)}`} />}
+          </section>
+        )}
+        <div className="stack wide">
+          <Review items={data.review} count={data.review_count} />
+          <AccountList accounts={accounts} />
+        </div>
+      </div>
+    </main>
+  )
+}
+
+const BASE: Record<Item['side'], string> = { expense: '#8fc4c2', income: '#5f8f93', saving: '#3f7f86', left: '#f2fbf9' }
+
+function Flow({ data, items, selected, all, pick }: { data: Data; items: Item[]; selected: string; all: boolean; pick: (n: string) => void }) {
+  let shown = items
+  if (!all && items.length > MANY) {
+    // Small categories would only be hairlines: fold them into one entry.
+    const expenses = items.filter((i) => i.side === 'expense')
+    const others = items.filter((i) => i.side !== 'expense')
+    const keep = MANY - 1 - others.length
+    const rest = expenses.slice(keep)
+    const sum = rest.reduce((n, g) => n + g.amount, 0)
+    shown = [...expenses.slice(0, keep), { name: REST, amount: sum, normal: null, above: false, open: false, side: 'expense' }, ...others]
+  }
+  const sources = [
+    ...data.income.map((g) => ({ name: g.name, amount: g.amount })),
+    ...data.saving.filter((g) => g.amount < 0).map((g) => ({ name: 'Vom Ersparten', amount: -g.amount })),
+    ...(data.left < 0 ? [{ name: 'Aus Rücklagen', amount: -data.left }] : []),
+  ].sort((a, b) => b.amount - a.amount)
+  if (sources.length > 4) {
+    const rest = sources.splice(3)
+    sources.push({ name: 'Weitere Eingänge', amount: rest.reduce((n, g) => n + g.amount, 0) })
+  }
+  const total = sources.reduce((n, s) => n + s.amount, 0)
+  const k = 310 / total
+  const right = shown.map((g) => ({ ...g, h: g.amount * k, slot: Math.max(g.amount * k + 8, 32) }))
+  const left = sources.map((g) => ({ ...g, h: g.amount * k, slot: Math.max(g.amount * k + 8, 56) }))
+  const sum = (list: { slot: number }[]) => list.reduce((n, g) => n + g.slot, 0)
+  const height = Math.max(sum(right), sum(left))
+  const trunkTop = (height - 310) / 2
+  const ribbon = (x0: number, a: number, x1: number, b: number, h: number) => {
+    const m = (x0 + x1) / 2
+    return `M${x0} ${a}C${m} ${a} ${m} ${b} ${x1} ${b}V${b + h}C${m} ${b + h} ${m} ${a + h} ${x0} ${a + h}Z`
+  }
+  let y = (height - sum(left)) / 2
+  let trunk = trunkTop
+  const leftPaths = left.map((g) => {
+    const top = y
+    const d = ribbon(0, y + (g.slot - g.h) / 2, 252, trunk, g.h)
+    y += g.slot
+    trunk += g.h
+    return { ...g, d, top }
+  })
+  const rightTop = (height - sum(right)) / 2
+  y = rightTop
+  trunk = trunkTop
+  const rightPaths = right.map((g) => {
+    const d = ribbon(262, trunk, 800, y + (g.slot - g.h) / 2, g.h)
+    y += g.slot
+    trunk += g.h
+    return { ...g, d }
+  })
+  return (
+    <div className="flow" style={{ height }}>
+      <div className="flow-left">
+        {leftPaths.map((g) => (
+          <div key={g.name} style={{ top: g.top, height: g.slot }}><span>{g.name}</span><strong>{eur(g.amount, true)}</strong></div>
+        ))}
+      </div>
+      <svg role="img" aria-label={`Geldfluss: ${eur(data.earned, true)} Einnahmen verteilen sich auf ${data.expense.length} Kategorien. Die Beträge stehen daneben.`}
+        viewBox={`0 0 800 ${height}`} preserveAspectRatio="none">
+        {leftPaths.map((g) => <path key={g.name} d={g.d} fill={BASE.income} />)}
+        {rightPaths.map((g) => (
+          <path key={g.name} d={g.d} fill={g.name === selected ? '#ffb088' : BASE[g.side]} onClick={() => pick(g.name)}>
+            <title>{`${g.name}: ${eur(g.amount)}`}</title>
+          </path>
+        ))}
+        <rect x="252" y={trunkTop} width="10" height="310" fill="#f2fbf9" />
+      </svg>
+      <div className="flow-right" style={{ paddingTop: rightTop }}>
+        {rightPaths.map((g) => (
+          <button key={g.name} type="button" aria-pressed={g.name === selected} style={{ height: g.slot }} onClick={() => pick(g.name)}>
+            <span className="ellipsis">{g.name}</span><span className="num">{eur(g.amount, true)}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function GroupTable({ path }: { path: string }) {
+  const { data } = useApi<Tx[]>(path)
+  const [more, setMore] = useState(false)
+  const shown = more ? data : data?.slice(0, 8)
+  return (
+    <>
+      <table className="table">
+        <thead><tr><th scope="col">Datum</th><th scope="col">Empfänger</th><th scope="col" className="right">Betrag</th></tr></thead>
+        <tbody>
+          {shown?.map((t) => (
+            <tr key={`${t.id}-${t.shown_amount}`}>
+              <td className="muted">{day(t.date)}</td>
+              <th scope="row"><Link to={`/umsaetze?id=${t.id}`}>{t.payee || t.purpose || 'Ohne Namen'}</Link></th>
+              <td className="right num">{eur(t.shown_amount!)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {data && !more && data.length > 8 && <button type="button" className="text-button" onClick={() => setMore(true)}>Alle {data.length} zeigen</button>}
+    </>
+  )
+}
+
+function accountState(a: Account): string {
+  if (a.connected) return ago(a.last_sync)
+  const known = a.kind === 'depot' ? a.balance_at : a.newest
+  return known ? `Stand ${day(known)}` : ''
+}
+
+function AccountList({ accounts }: { accounts: Account[] }) {
+  const { startSync } = useView()
+  const sum = accounts.reduce((n, a) => n + a.balance, 0)
+  const offered = new Set<number>()
+  return (
+    <section>
+      <div className="line"><h2>Konten und Depots</h2><span className="muted">zusammen {eur(sum, true)}</span></div>
+      <div className="rows">
+        {accounts.map((a) => {
+          // One button per bank, not per account.
+          const old = a.connection_id && !offered.has(a.connection_id) && (!a.last_sync || Date.now() - +new Date(a.last_sync) > 12 * 3600e3)
+          if (a.connection_id) offered.add(a.connection_id)
+          return (
+            <div key={a.id}>
+              <span className="grow"><Link to={`/umsaetze?account=${a.id}`}>{a.name}</Link> <span className="muted">{accountState(a)}</span></span>
+              {old && <Button look="accent" onClick={() => startSync(a.connection_id!)}>Aktualisieren</Button>}
+              <span className="num">{eur(a.balance)}</span>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+// --- phone --------------------------------------------------------------------------------
+
+function Small({ data, accounts }: { data: Data; accounts: Account[] }) {
+  const { me, space, setSpace, month } = useView()
+  const [open, setOpen] = useState('')
+  const scale = Math.max(...data.expense.map((g) => Math.max(g.amount, g.normal ?? 0)), 1)
+  const { spent, saved, left } = data
+  const current = month === today().slice(0, 7)
+  return (
+    <main>
+      <div className="hero small">
+        <div className="line">
+          <select className="quiet-select strong" aria-label="Bereich" value={space} onChange={(e) => setSpace(e.target.value)}>
+            {me.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {me.spaces.length > 1 && <option value="all">Alles</option>}
+          </select>
+          <MonthSelect first={data.first_month} last={data.last_month} />
+        </div>
+        <h1>{left < 0 ? 'Mehr ausgegeben als eingenommen' : current ? 'Noch übrig' : 'Übrig geblieben'}</h1>
+        <div className="big">{eur(Math.abs(left), true)}</div>
+        {spent + saved > 0 && (
+          <div className="share" role="img" aria-label={`${eur(spent, true)} ausgegeben, ${eur(saved, true)} gespart, ${eur(Math.max(left, 0), true)} übrig`}>
+            {spent > 0 && <div style={{ flexGrow: spent, background: '#8fc4c2' }} />}
+            {saved > 0 && <div style={{ flexGrow: saved, background: '#4b8f96' }} />}
+            {left > 0 && <div style={{ flexGrow: left, background: '#ffffff' }} />}
+          </div>
+        )}
+        <div className="line legend">
+          <span><i style={{ background: '#8fc4c2' }} />{eur(spent, true)} ausgegeben</span>
+          {saved !== 0 && <span><i style={{ background: '#4b8f96' }} />{eur(saved, true)} gespart</span>}
+        </div>
+      </div>
+      <Review items={data.review} count={data.review_count} />
+      <section className="page">
+        <h2>Wohin es ging</h2>
+        {data.compared_months >= 2 && <p className="hint">Der Strich zeigt deinen normalen Monat.</p>}
+        {!data.expense.length && <p>Im {monthName(month)} gibt es noch keine Ausgaben.</p>}
+        {data.expense.map((g) => {
+          const on = open === g.name
+          return (
+            <div key={g.name} className="bar">
+              <button type="button" aria-expanded={on} onClick={() => setOpen(on ? '' : g.name)}>
+                <span className="line"><strong>{g.name}</strong><span className="num">{eur(g.amount, true)}</span></span>
+                <span className="track" aria-hidden="true">
+                  <span className={g.above ? 'above' : ''} style={{ width: `${(g.amount / scale) * 100}%` }} />
+                  {!!g.normal && !g.open && <i style={{ left: `calc(${(g.normal / scale) * 100}% - 1px)` }} />}
+                </span>
+              </button>
+              {on && <GroupRows group={{ ...g, side: 'expense' }} />}
+            </div>
+          )
+        })}
+      </section>
+      <section className="page"><AccountList accounts={accounts} /></section>
+    </main>
+  )
+}
+
+function GroupRows({ group }: { group: Item }) {
+  const { space, month } = useView()
+  const { data } = useApi<Tx[]>(`/overview/group?space=${space}&month=${month}&side=${group.side}&name=${encodeURIComponent(group.name)}`)
+  const [more, setMore] = useState(false)
+  const note = compare(group)
+  return (
+    <div className="bar-rows">
+      {note && <p>{note[0].toUpperCase() + note.slice(1)}</p>}
+      {(more ? data : data?.slice(0, 6))?.map((t) => (
+        <Link key={`${t.id}-${t.shown_amount}`} to={`/umsaetze?id=${t.id}`}><span className="ellipsis">{t.payee || t.purpose}</span><span className="num">{eur(-t.shown_amount!)}</span></Link>
+      ))}
+      {data && !more && data.length > 6 && <button type="button" className="text-button" onClick={() => setMore(true)}>Alle {data.length} zeigen</button>}
+    </div>
+  )
+}

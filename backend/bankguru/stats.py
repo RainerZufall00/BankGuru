@@ -138,9 +138,10 @@ def overview(conn, spaces: list[int], month: str) -> dict:
                     "amount": amount,
                     "normal": normal,
                     # Small sums always jump around, so the difference must also be worth a look.
-                    "above": bool(
-                        kind == "expense" and normal and amount > normal * 1.25 and amount > normal + 2000
-                    ),
+                    "above": kind == "expense"
+                    and name != OPEN
+                    and normal is not None
+                    and amount > max(normal * 1.25, normal + 2000),
                     "open": name == OPEN,
                 }
             )

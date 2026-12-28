@@ -561,7 +561,8 @@ def accounts(conn: Conn, user: User):
     rows = conn.execute(
         f"""SELECT a.*, s.name AS space, c.id AS connection_id, c.last_sync, c.user_id AS owner,
               (SELECT coalesce(sum(amount), 0) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0) AS booked,
-              (SELECT max(date) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0) AS newest
+              (SELECT max(date) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0
+                 AND t.flow != 'opening') AS newest
             FROM accounts a JOIN spaces s ON s.id = a.space_id
             LEFT JOIN bank_accounts b ON b.account_id = a.id
             LEFT JOIN connections c ON c.id = b.connection_id

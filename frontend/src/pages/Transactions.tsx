@@ -1,0 +1,285 @@
+import { useEffect, useState } from 'react'
+import { api, change, refresh, type Account, type Category, type Tx, useApi } from '../api'
+import { day, eur, euroInput, fullDay, parseEuro, plural, signed, today } from '../format'
+import { CategoryOptions, DuplicateChoice, useDecide } from '../review'
+import { Button, Confirm, Dialog, Field, Form, go, useAction, usePhone, Problem } from '../ui'
+import { useView } from '../view'
+
+interface Page { items: Tx[]; total: number; sum: number; open: number }
+type Show = 'all' | 'open' | 'income'
+
+export function Transactions({ query }: { query: URLSearchParams }) {
+  const { space } = useView()
+  const phone = usePhone()
+  const [text, setText] = useState('')
+  const [q, setQ] = useState('')
+  const [limit, setLimit] = useState(60)
+  const [picked, setPicked] = useState<number | null>(Number(query.get('id')) || null)
+  const [adding, setAdding] = useState(false)
+  const show = (query.get('show') as Show) || 'all'
+  const account = query.get('account') ?? ''
+  const { data: accounts } = useApi<Account[]>('/accounts')
+  const params = new URLSearchParams({ space, show, q, limit: String(limit) })
+  if (account) params.set('account', account)
+  const { data, error } = useApi<Page>(`/transactions?${params}`)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setQ(text.trim()), 250)
+    return () => clearTimeout(timer)
+  }, [text])
+  const filter = (next: Record<string, string>) => {
+    const p = new URLSearchParams({ show, account, ...next })
+    for (const [k, v] of [...p]) if (!v || v === 'all') p.delete(k)
+    setLimit(60)
+    setPicked(null)
+    go(`/umsaetze${p.size ? `?${p}` : ''}`)
+  }
+  // On the desktop there is always something in the detail pane.
+  const current = picked ?? (phone ? null : (data?.items[0]?.id ?? null))
+  const filters: [Show, string][] = [['all', 'Alle'], ['open', `Zu prüfen: ${data?.open ?? 0}`], ['income', 'Einnahmen']]
+  return (
+    <main className="split-view">
+      <div className="page list">
+        <div className="line">
+          <h1>Umsätze</h1>
+          <Button onClick={() => setAdding(true)}>Eintragen</Button>
+        </div>
+        <div className="toolbar">
+          <input type="search" aria-label="Umsätze durchsuchen" placeholder="Empfänger, Betrag oder Kategorie" value={text} onChange={(e) => setText(e.target.value)} />
+          <select aria-label="Konto" value={account} onChange={(e) => filter({ account: e.target.value })}>
+            <option value="">Alle Konten</option>
+            {accounts?.filter((a) => space === 'all' || String(a.space_id) === space).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+          <div className="filters">
+            {filters.map(([id, label]) => <button key={id} type="button" aria-pressed={show === id} onClick={() => filter({ show: id })}>{label}</button>)}
+          </div>
+        </div>
+        <Problem text={error} />
+        {data && (q || account) && data.total > 0 && <p className="muted">{plural(data.total, 'Umsatz', 'Umsätze')}, zusammen {signed(data.sum)}</p>}
+        <table className="table tx">
+          <thead><tr><th scope="col">Datum</th><th scope="col">Empfänger</th><th scope="col">Kategorie</th><th scope="col" className="right">Betrag</th></tr></thead>
+          <tbody>
+            {data?.items.map((t) => (
+              <tr key={t.id} className={t.id === current ? 'on' : ''} onClick={() => setPicked(t.id)}>
+                <td className="muted">{day(t.date)}</td>
+                <th scope="row"><button type="button" onClick={() => setPicked(t.id)}>{title(t)}<small>{phone && `${day(t.date)} · `}{t.account}</small></button></th>
+                <td><Tag t={t} /></td>
+                <td className={`right num ${t.amount > 0 ? 'plus' : ''}`}>{signed(t.amount)}{phone && <small><Tag t={t} /></small>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {data && !data.items.length && (
+          <p>{show === 'open' && !q ? 'Alles eingeordnet, hier ist nichts zu tun.' : 'Keine Umsätze gefunden. Passe die Suche oder den Filter an.'}</p>
+        )}
+        {data && data.items.length < data.total && <Button onClick={() => setLimit(limit + 100)} disabled={limit >= 200}>{limit >= 200 ? 'Grenze die Suche ein, um ältere zu sehen' : 'Mehr laden'}</Button>}
+      </div>
+      {current && (phone
+        ? <Dialog title="Umsatz" onClose={() => setPicked(null)}><div className="detail-body"><Detail id={current} close={() => setPicked(null)} /></div></Dialog>
+        : <section className="detail" aria-label="Details zum Umsatz"><Detail key={current} id={current} close={() => setPicked(null)} /></section>)}
+      {adding && <AddTx accounts={accounts ?? []} onClose={() => setAdding(false)} />}
+    </main>
+  )
+}
+
+const title = (t: Tx) => (t.flow === 'opening' ? 'Anfangsbestand' : t.payee || t.purpose || 'Ohne Namen')
+
+function categoryText(t: Tx): string {
+  if (t.duplicate) return 'Doppelt?'
+  if (t.flow === 'transfer') return 'Umbuchung'
+  if (t.flow === 'opening') return 'Zählt nicht mit'
+  if (t.splits.length) return 'Aufgeteilt'
+  return t.category ?? 'Bitte prüfen'
+}
+const Tag = ({ t }: { t: Tx }) => <span className={`tag ${t.open ? 'open' : ''}`}>{categoryText(t)}</span>
+
+const SOURCES: Record<string, string> = {
+  manual: 'Von dir gewählt', import: 'Aus Actual übernommen', rule: 'Deine Regel', merchant: 'Bekannter Händler', model: 'Vom Modell gelernt',
+}
+
+function Detail({ id, close }: { id: number; close: () => void }) {
+  const { data: t, error } = useApi<Tx>(`/transactions/${id}`)
+  const { data: all } = useApi<Category[]>('/categories')
+  const { busy, decide, always } = useDecide()
+  const [dialog, setDialog] = useState<'split' | 'edit' | 'transfer' | 'delete' | ''>('')
+  if (!t) return <Problem text={error} />
+  const categories = (all ?? []).filter((c) => c.space_id === t.space_id)
+  const suggestion = t.open && !t.duplicate ? t.suggestions[0] : undefined
+  const decided = t.flow === 'normal' && t.category_id !== null
+  let why = SOURCES[t.cat_source ?? ''] ?? ''
+  let reason = t.cat_reason
+  if (t.flow === 'transfer') {
+    why = 'Umbuchung'
+    reason = `Geld zwischen deinen eigenen Konten zählt nicht als Ausgabe${t.transfer_account ? `. Gegenkonto: ${t.transfer_account}` : ''}.`
+  } else if (t.open) {
+    why = 'Noch nicht eingeordnet'
+    reason = 'Keine Regel passt, und das Modell auf deinem Server ist sich nicht sicher genug.'
+  }
+  return (
+    <>
+      <div>
+        <h2>{title(t)}</h2>
+        <div className="amount">{signed(t.amount)}</div>
+        <div className="muted">{fullDay(t.date)}, {t.account}</div>
+      </div>
+      {t.duplicate && <div className="box warn"><DuplicateChoice tx={t} /></div>}
+      {t.flow !== 'opening' && (
+        <Field label="Kategorie">
+          {(fid) => (
+            <select id={fid} value={t.flow === 'transfer' ? 'transfer' : (t.category_id ?? (t.splits.length ? 'split' : ''))} disabled={busy}
+              onChange={(e) => (e.target.value === 'transfer' ? setDialog('transfer') : decide(t, Number(e.target.value)))}>
+              {t.category_id === null && t.flow === 'normal' && !t.splits.length && <option value="">Bitte wählen</option>}
+              {t.splits.length > 0 && <option value="split">Aufgeteilt</option>}
+              <CategoryOptions categories={categories} amount={t.amount} />
+              <optgroup label="Zählt nicht mit"><option value="transfer">Umbuchung</option></optgroup>
+            </select>
+          )}
+        </Field>
+      )}
+      {t.splits.length > 0 && (
+        <div className="rows">{t.splits.map((s, i) => <div key={i}><span className="grow">{s.category ?? 'Ohne Kategorie'} <span className="muted">{s.note}</span></span><span className="num">{eur(s.amount)}</span></div>)}</div>
+      )}
+      {why && !t.duplicate && <div className="box"><strong>{why}</strong><p>{reason.replace(/^(Regel|Gelernt): /, '')}</p></div>}
+      <div className="stack">
+        {suggestion && <Button look="main" disabled={busy} onClick={() => decide(t, suggestion.id)}>{suggestion.name} übernehmen</Button>}
+        {decided && t.cat_source !== 'rule' && t.payee && <Button look="main" disabled={busy} onClick={() => always(t)}>Immer so einordnen</Button>}
+        {t.flow === 'normal' && <Button onClick={() => setDialog('split')}>Betrag aufteilen</Button>}
+        <Button onClick={() => setDialog('edit')}>Name und Notiz ändern</Button>
+      </div>
+      {t.notes && <div><h3>Notiz</h3><p>{t.notes}</p></div>}
+      <div>
+        <h3>Text der Bank</h3>
+        <p className="wrap">{[t.raw_payee, t.purpose, t.booking_text].filter(Boolean).join(' · ') || 'Kein Text'}</p>
+        {t.counter_iban && <p className="muted wrap">{t.counter_iban}</p>}
+      </div>
+      <button type="button" className="text-button danger" onClick={() => setDialog('delete')}>Umsatz löschen</button>
+      {dialog === 'split' && <SplitDialog t={t} categories={categories} onClose={() => setDialog('')} />}
+      {dialog === 'edit' && <EditDialog t={t} onClose={() => setDialog('')} />}
+      {dialog === 'transfer' && <TransferDialog t={t} onClose={() => setDialog('')} />}
+      {dialog === 'delete' && <Confirm title="Umsatz löschen?" text="Er verschwindet aus allen Auswertungen und kommt auch beim nächsten Abruf nicht wieder." action="Löschen"
+        onYes={async () => { await api('DELETE', `/transactions/${t.id}`); close(); refresh() }} onClose={() => setDialog('')} />}
+    </>
+  )
+}
+
+function SplitDialog({ t, categories, onClose }: { t: Tx; categories: Category[]; onClose: () => void }) {
+  const { busy, run } = useAction()
+  const sign = t.amount < 0 ? -1 : 1
+  const total = Math.abs(t.amount)
+  const start = t.splits.length
+    ? t.splits.map((s) => ({ category: String(s.category_id ?? ''), amount: euroInput(s.amount * sign), note: s.note }))
+    : [{ category: String(t.category_id ?? ''), amount: '', note: '' }, { category: '', amount: '', note: '' }]
+  const [parts, setParts] = useState(start)
+  const known = parts.map((p) => parseEuro(p.amount))
+  const empty = parts.filter((p) => !p.amount.trim()).length
+  const rest = total - known.reduce<number>((n, a) => n + (a ?? 0), 0)
+  // One empty field simply gets the rest.
+  const amounts = known.map((a, i) => (!parts[i].amount.trim() && empty === 1 ? rest : a))
+  const ready = parts.every((p) => p.category) && amounts.every((a) => a) && amounts.reduce<number>((n, a) => n + (a ?? 0), 0) === total
+  const set = (i: number, value: Partial<(typeof parts)[0]>) => setParts(parts.map((p, n) => (n === i ? { ...p, ...value } : p)))
+  const save = () => run(async () => {
+    await change('PATCH', `/transactions/${t.id}`, {
+      splits: parts.map((p, i) => ({ category_id: Number(p.category), amount: amounts[i]! * sign, note: p.note })),
+    })
+    onClose()
+  })
+  return (
+    <Dialog title={`${eur(total)} aufteilen`} onClose={onClose}>
+      <Form onSubmit={save}>
+        {parts.map((p, i) => (
+          <fieldset key={i} className="split-row">
+            <legend>Teil {i + 1}</legend>
+            <select aria-label="Kategorie" value={p.category} onChange={(e) => set(i, { category: e.target.value })}>
+              <option value="">Kategorie wählen</option>
+              <CategoryOptions categories={categories} amount={t.amount} />
+            </select>
+            <input aria-label="Betrag in Euro" inputMode="decimal" placeholder={empty === 1 && rest > 0 ? euroInput(rest) : '0,00'} value={p.amount} onChange={(e) => set(i, { amount: e.target.value })} />
+            {parts.length > 2 && <button type="button" className="text-button" onClick={() => setParts(parts.filter((_, n) => n !== i))}>Entfernen</button>}
+          </fieldset>
+        ))}
+        <button type="button" className="text-button" onClick={() => setParts([...parts, { category: '', amount: '', note: '' }])}>Weiterer Teil</button>
+        <p className="hint" role="status">{rest === 0 || empty === 1 ? 'Ein leeres Feld bekommt den Rest.' : rest > 0 ? `Noch ${eur(rest)} zu verteilen` : `${eur(-rest)} zu viel verteilt`}</p>
+        <Button look="main" type="submit" disabled={!ready || busy}>Aufteilen</Button>
+      </Form>
+    </Dialog>
+  )
+}
+
+function EditDialog({ t, onClose }: { t: Tx; onClose: () => void }) {
+  const { busy, run } = useAction()
+  const [payee, setPayee] = useState(t.payee)
+  const [notes, setNotes] = useState(t.notes)
+  return (
+    <Dialog title="Name und Notiz" onClose={onClose}>
+      <Form onSubmit={() => run(async () => { await change('PATCH', `/transactions/${t.id}`, { payee: payee.trim() || null, notes }); onClose() })}>
+        <Field label="Name">{(id) => <input id={id} value={payee} onChange={(e) => setPayee(e.target.value)} />}</Field>
+        <Field label="Notiz">{(id) => <input id={id} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
+        <Button look="main" type="submit" disabled={busy}>Speichern</Button>
+      </Form>
+    </Dialog>
+  )
+}
+
+function TransferDialog({ t, onClose }: { t: Tx; onClose: () => void }) {
+  const { busy, run } = useAction()
+  const { data: accounts } = useApi<Account[]>('/accounts')
+  const [other, setOther] = useState('')
+  return (
+    <Dialog title="Als Umbuchung markieren" onClose={onClose}>
+      <Form onSubmit={() => run(async () => { await change('PATCH', `/transactions/${t.id}`, { transfer: true, transfer_account_id: other ? Number(other) : null }); onClose() })}>
+        <p>Der Betrag zählt dann weder als Ausgabe noch als Einnahme. Geht er auf ein Tagesgeldkonto oder Depot, erscheint er unter „Sparen & Anlegen“.</p>
+        <Field label={t.amount < 0 ? 'Wohin ging das Geld?' : 'Woher kam das Geld?'}>
+          {(id) => (
+            <select id={id} value={other} onChange={(e) => setOther(e.target.value)}>
+              <option value="">Konto ist nicht in BankGuru</option>
+              {accounts?.filter((a) => a.id !== t.account_id).map((a) => <option key={a.id} value={a.id}>{a.name} ({a.space})</option>)}
+            </select>
+          )}
+        </Field>
+        <Button look="main" type="submit" disabled={busy}>Übernehmen</Button>
+      </Form>
+    </Dialog>
+  )
+}
+
+function AddTx({ accounts, onClose }: { accounts: Account[]; onClose: () => void }) {
+  const { busy, run } = useAction()
+  const { data: all } = useApi<Category[]>('/categories')
+  const usable = accounts.filter((a) => !a.closed && a.kind !== 'depot')
+  const [account, setAccount] = useState(String((usable.find((a) => a.kind === 'cash') ?? usable[0])?.id ?? ''))
+  const [out, setOut] = useState(true)
+  const [amount, setAmount] = useState('')
+  const [payee, setPayee] = useState('')
+  const [date, setDate] = useState(today())
+  const [category, setCategory] = useState('')
+  const cents = parseEuro(amount)
+  const chosen = usable.find((a) => String(a.id) === account)
+  const save = () => run(async () => {
+    await change('POST', '/transactions', {
+      account_id: Number(account), date, payee: payee.trim(), amount: Math.abs(cents!) * (out ? -1 : 1), category_id: category ? Number(category) : null,
+    })
+    onClose()
+  })
+  if (!usable.length) return <Dialog title="Umsatz eintragen" onClose={onClose}><p>Lege zuerst unter „Konten“ ein Konto an, zum Beispiel für Bargeld.</p></Dialog>
+  return (
+    <Dialog title="Umsatz eintragen" onClose={onClose}>
+      <Form onSubmit={save}>
+        <div className="filters">
+          <button type="button" aria-pressed={out} onClick={() => setOut(true)}>Ausgabe</button>
+          <button type="button" aria-pressed={!out} onClick={() => setOut(false)}>Einnahme</button>
+        </div>
+        <Field label="Betrag in Euro">{(id) => <input id={id} autoFocus inputMode="decimal" placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
+        <Field label={out ? 'Bezahlt an' : 'Bekommen von'}>{(id) => <input id={id} value={payee} onChange={(e) => setPayee(e.target.value)} />}</Field>
+        <Field label="Datum">{(id) => <input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+        <Field label="Konto">{(id) => <select id={id} value={account} onChange={(e) => { setAccount(e.target.value); setCategory('') }}>{usable.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>}</Field>
+        <Field label="Kategorie">{(id) => (
+          <select id={id} value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">Automatisch</option>
+            <CategoryOptions categories={(all ?? []).filter((c) => c.space_id === chosen?.space_id)} amount={out ? -1 : 1} />
+          </select>
+        )}</Field>
+        <Button look="main" type="submit" disabled={busy || !cents || !payee.trim() || !date}>Eintragen</Button>
+      </Form>
+    </Dialog>
+  )
+}
