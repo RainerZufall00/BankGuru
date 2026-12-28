@@ -32,19 +32,56 @@ Umsätze und Ergebnisse laufen dann nur zwischen iPhone und eigenem Server.
 
 ## Bankanbindung
 
-Das ist der schwierigste Teil. Kein Weg deckt alles ab, deshalb bekommt jede Quelle einen austauschbaren Connector.
+Kein Weg deckt alles ab, deshalb bekommt jede Quelle einen austauschbaren Connector.
 
-| Weg | Wofür | Daten laufen über | Einschätzung |
+### Deine Konten
+
+| Bank | Was | Weg | Stand der Recherche |
 |---|---|---|---|
-| **FinTS** ([python-fints](https://pypi.org/project/fints/)) | Girokonten, teils Depots | direkt zur Bank | Erste Wahl. Braucht eine kostenlose Produkt-ID, und nicht jede Bank macht mit. |
-| **Enable Banking** (PSD2) | Banken ohne FinTS | Drittanbieter in der EU | Zweite Wahl. Für Privatpersonen mit eigenen Konten kostenlos, aber keine Depots. |
-| **Datei-Import** (CSV, CAMT) | alles andere, Altdaten | niemanden | Funktioniert immer und kommt deshalb zuerst. |
-| **[pytr](https://pypi.org/project/pytr/)** | Trade Republic automatisch | direkt zu Trade Republic | Inoffizielle Schnittstelle, kann jederzeit brechen. Nur optional. |
+| **DKB** | Girokonto, Depot | FinTS | Umsätze und Depotbestand funktionieren laut Nutzerberichten. Depotumsätze liefert die DKB nur für die [letzten 14 Tage](https://github.com/littleyoda/hibiscus.depotviewer/blob/master/banken.md). Visa-Kreditkarte ungetestet. |
+| **comdirect** | Girokonto, Depot | [offizielle API](https://www.comdirect.de/cms/kontakt-zugaenge-api.html) für Kunden | Kostenlos, mit Umsätzen und Depotübersicht. Besser als FinTS, das dort keine Depotumsätze liefert. |
+| **Volksbank** | Girokonto, ggf. Depot | FinTS | Umsätze sollten gehen, Depot ist ungeklärt. Kann je nach Volksbank abweichen. |
+| **Trade Republic** | nur Depot | CSV-Import | [Offizieller Export](https://www.mobiflip.de/trade-republic-bekommt-neue-export-funktion-und-outbank-zieht-sofort-nach/) seit April 2026. Automatisch nur inoffiziell über [pytr](https://pypi.org/project/pytr/). |
+| **finanzen.net zero** | nur Depot | CSV-Import | Keine öffentliche Schnittstelle gefunden. Den CSV-Export beschreiben nur Drittseiten, bitte im Konto nachsehen. |
 
-- **Trade Republic:** Seit April 2026 gibt es einen [offiziellen CSV-Export](https://www.mobiflip.de/trade-republic-bekommt-neue-export-funktion-und-outbank-zieht-sofort-nach/) für Konto und Depot. Damit fangen wir an, automatischer Abruf folgt.
-- **Freigaben laufen ab:** Bei Enable Banking gelten sie bei den meisten Banken maximal 180 Tage. Auch bei FinTS ist regelmäßig eine TAN nötig. Die App muss rechtzeitig daran erinnern.
-- **Jeder Betreiber registriert sich selbst:** Die Gratis-Nutzung von Enable Banking gilt nur für selbst verknüpfte Konten. Ob das Familienmitglieder in derselben Installation einschließt, ist offen. Die FinTS-Produkt-ID kommt nicht ins öffentliche Repo.
+Trade Republic und Zero sind reine Depots. Dort reicht ein gelegentlicher Import, für das Ausgaben-Tracking zählen DKB, comdirect und Volksbank.
+
+### Abruf per Knopfdruck oder vollautomatisch?
+
+- **DKB über FinTS** verlangt [laut einem aktuellen Test](https://github.com/LaurinKerkloh/Tallune/issues/46) bei jedem Abruf eine Freigabe in der DKB-App.
+- **comdirect** verlangt eine TAN pro Sitzung. Ohne Verlängerung endet sie [nach rund 20 Minuten](https://community.comdirect.de/t5/website-apps/rest-api-refresh-token/td-p/166426).
+- **Enable Banking** (PSD2) kann Girokonten im Hintergrund abrufen, mit neuer Freigabe etwa alle 180 Tage. Dafür laufen die Umsätze über einen Drittanbieter, und Depots gibt es dort nicht.
+
+**Vorschlag:** Standard ist der direkte Weg mit einem Knopf „Aktualisieren“ und kurzer Freigabe am Handy. Wem das zu lästig ist, der schaltet Enable Banking pro Konto dazu.
+
+### Allgemein
+
+- **Zugänge gehören nicht ins Repo:** FinTS-Produkt-ID, comdirect-API-Zugang und Enable-Banking-App richtet jeder Betreiber selbst ein. Die Produkt-ID ist kostenlos, dauert aber bis zu einigen Wochen.
+- **Enable Banking** ist für Privatpersonen mit eigenen Konten kostenlos. Ob das Familienmitglieder in derselben Installation einschließt, ist offen.
 - **GoCardless fällt weg:** Der früher übliche Gratis-Anbieter nimmt [Berichten zufolge](https://dev.to/johnfrandsen/gocardless-bank-account-data-alternatives-what-to-use-when-signups-are-disabled-326d) keine Neukunden mehr an.
+
+## Umzug von Actual Budget
+
+**Regeln und Historie lassen sich beide übernehmen.** Der Export aus Actual ist eine ZIP-Datei mit einer normalen SQLite-Datenbank, in der alles steht. Das Format habe ich am offiziellen Paket (Version 26.12) geprüft, noch nicht an einem echten Export.
+
+| Aus Actual | In BankGuru |
+|---|---|
+| Konten, Kategorien, Kategoriegruppen | wird übernommen, Konten ordnest du einem Bereich zu |
+| Umsätze mit Notizen, Aufteilungen und Umbuchungen | komplette Historie |
+| Empfänger, auch zusammengeführte | wird übernommen |
+| Regeln, z. B. „Empfänger enthält … → Kategorie …“ | wird übernommen, inklusive Reihenfolge und Und/Oder |
+| Geplante Buchungen | Vorschläge für Verträge |
+| Regeln mit Formeln oder Bezug auf „On/Off Budget“ | werden aufgelistet, du entscheidest einzeln |
+| Budgets, Zielvorgaben, Berichte | wird nicht übernommen |
+
+**Der größte Vorteil:** Deine bereits kategorisierte Historie trainiert das lernende Modell. Es kennt deine Gewohnheiten damit vom ersten Tag an.
+
+So läuft der Import:
+1. ZIP hochladen und Vorschau ansehen: was wird übernommen, was nicht?
+2. Konten zuordnen und pro Konto einen **Stichtag** festlegen. Davor gilt die Actual-Historie, danach der Bankabruf. So entstehen keine Dubletten.
+3. Importieren. Die Kontostände werden mit Actual verglichen, und der ganze Import lässt sich rückgängig machen.
+
+Alte Umsätze behalten ihre Kategorie, die Regeln gelten nur für neue. Deine Regeln passen eventuell nicht sofort perfekt, weil jeder Abrufweg Empfänger etwas anders schreibt. Die Vorschau zeigt deshalb, welche Regeln bei neuen Umsätzen nicht mehr greifen.
 
 ## Automatische Kategorisierung
 
@@ -52,7 +89,7 @@ Mehrere Stufen, die erste sichere Antwort gewinnt:
 
 1. **Eigene Regeln**, z. B. „Empfänger enthält REWE → Lebensmittel“
 2. **Mitgelieferte Händlerliste** für Deutschland, von der Community erweiterbar
-3. **Lernendes Modell auf dem Server**, klein und ohne GPU, trainiert mit den eigenen Korrekturen
+3. **Lernendes Modell auf dem Server**, klein und ohne GPU, trainiert mit der Actual-Historie und den eigenen Korrekturen
 4. **iPhone-KI** für den Rest, sobald es die App gibt
 5. **„Bitte prüfen“**-Liste für alles Unsichere
 
@@ -87,7 +124,7 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 
 | Teil | Vorschlag | Grund |
 |---|---|---|
-| Server | Python, FastAPI | Die Bibliotheken für FinTS und Trade Republic sind in Python |
+| Server | Python, FastAPI | Für FinTS, comdirect, Trade Republic und Actual gibt es Python-Bibliotheken |
 | Datenbank | SQLite | Kein zweiter Container, Backup ist eine Datei |
 | Oberfläche | React, TypeScript | Großes Ökosystem, leicht für Mitwirkende |
 | iOS (später) | Swift, SwiftUI | Nötig für Apples On-Device-Modell |
@@ -98,29 +135,32 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 ## Phasen
 
 **0. Machbarkeit klären**
-- FinTS-Produkt-ID beantragen (dauert bis zu einigen Wochen)
-- Mit den echten Banken testen, welcher Weg Umsätze und Depots liefert
-- *Fertig, wenn* für jedes Konto feststeht, welcher Connector funktioniert
+- FinTS-Produkt-ID beantragen und comdirect-API freischalten
+- Mit den echten Konten testen: DKB (auch Kreditkarte und Depot), comdirect, Volksbank
+- CSV-Exporte von Trade Republic und Zero sowie einen Actual-Export ansehen
+- *Fertig, wenn* für jedes Konto feststeht, welcher Weg funktioniert
 
 **1. Nutzbarer Kern**
 - Docker-Container, Login, Bereiche im Datenmodell
-- CSV- und CAMT-Import, inklusive Trade-Republic-Konto
+- **Actual-Import** mit Regeln und Historie
+- CSV- und CAMT-Import für DKB, comdirect und Volksbank
 - Kategorien, Regeln, Händlerliste, Umbuchungen
 - Übersicht und Umsatzliste
-- *Fertig, wenn* ein echter Monat stimmt und du Actual Budget nicht mehr brauchst
+- *Fertig, wenn* die Zahlen mit Actual übereinstimmen und du es nicht mehr brauchst
 
-**2. Automatischer Abruf**
-- FinTS, danach Enable Banking
-- Täglicher Abruf, TAN-Eingabe, Erinnerung an ablaufende Freigaben
+**2. Bankabruf**
+- FinTS für DKB und Volksbank, API für comdirect
+- Freigabe am Handy, Erinnerung an ablaufende Zugänge
 - Lernendes Modell
+- Optional Enable Banking für den Abruf im Hintergrund
 
 **3. Family**
 - Einladungen, gemeinsamer Bereich, Monatslimits, Freigabe einzelner Umsätze
 - Vertragserkennung
 
 **4. Depots**
-- Bestände per FinTS und Trade-Republic-Export, Vermögensverlauf
-- Optional pytr
+- DKB und comdirect automatisch, Trade Republic und Zero per CSV
+- Vermögensverlauf, optional pytr
 
 **5. iOS-App**
 - Umsätze ansehen, lokale KI-Kategorisierung, Mitteilungen
@@ -137,7 +177,8 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 
 | Risiko | Umgang damit |
 |---|---|
-| Eine Bank unterstützt FinTS nicht oder nur ohne Depot | In Phase 0 testen, sonst Enable Banking oder Datei-Import |
+| Ein Konto lässt sich nicht wie erwartet abrufen, vor allem DKB-Kreditkarte und Volksbank-Depot | In Phase 0 testen, sonst Enable Banking (nur Zahlungskonten) oder Datei-Import |
+| DKB-Depotumsätze haben Lücken, wenn länger als 14 Tage nicht abgerufen wird | Rechtzeitig erinnern, Bestand trotzdem immer aktuell halten |
 | Trade Republic ändert die inoffizielle Schnittstelle | CSV-Export bleibt der Standardweg |
 | iOS erlaubt KI im Hintergrund nur begrenzt (nicht geklärt) | Kategorisierung beim Öffnen der App, der Server schafft das meiste allein |
 | On-Device-Modell versteht deutsche Buchungstexte schlecht | Vor Phase 5 mit echten Umsätzen testen |
@@ -145,7 +186,7 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 
 ## Offene Fragen
 
-1. Bei welchen Banken und Brokern liegen die Konten? Davon hängt Phase 0 ab.
+1. Reicht Abruf per Knopfdruck mit Freigabe am Handy, oder soll es im Hintergrund über Enable Banking laufen?
 2. Welches iPhone ist vorhanden? Das lokale Modell braucht ein Gerät mit Apple Intelligence (ab iPhone 15 Pro).
 3. Worauf läuft der Container, z. B. NAS, Raspberry Pi oder Mini-PC?
 4. Bleibt der Name? „BankGuru“ liegt nah an „Finanzguru“, und „Bank“ ist als Bezeichnung in Deutschland geschützt (§ 39 KWG). Vor einer Veröffentlichung klären.
