@@ -109,7 +109,7 @@ Unter „Mehr“ → „Urlaube und Tags“ legst du einen Urlaub oder ein Proje
 - **Während des Urlaubs** schlägt BankGuru alle Ausgaben vor, außer deinen Verträgen.
 - **Bis zu ein Jahr davor und 60 Tage danach** schlägt es vor, was passen könnte: Reisekategorie, der Name des Urlaubs im Text oder dieselbe Unterkunft wie im Urlaub.
 - **Alles andere** ordnest du am Umsatz oder über „Umsatz hinzufügen“ zu, das Datum spielt keine Rolle. Erstattungen senken die Kosten.
-- **Urlaub in „Family“:** Auch privat Bezahltes lässt sich zuordnen. Es wird dafür freigegeben, die anderen sehen Name, Tag und Betrag.
+- **Urlaub in „Family“:** Auch privat Bezahltes lässt sich zuordnen. Es wird dafür freigegeben, die anderen sehen Name, Tag und Betrag. Die Freigabe bleibt, wenn du den Umsatz wieder aus dem Urlaub nimmst, und lässt sich am Umsatz beenden.
 
 Ein **Tag** ist nur ein Etikett, zum Beispiel für die Steuer. An der Übersicht ändert er nichts.
 
