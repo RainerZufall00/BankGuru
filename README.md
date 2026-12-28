@@ -13,6 +13,7 @@ Einnahmen und Ausgaben automatisch abrufen, erkennen und einordnen. Kostenlos, O
 - **Depots und Vermögen:** Bestände von der Bank oder aus einer CSV-Datei (Trade Republic, finanzen.net zero), dazu der Verlauf über die Zeit
 - **Umzug aus Actual Budget** mit Konten, Kategorien, Regeln und Historie, dazu Import von CSV, CAMT und MT940
 - **Mehrere Personen und Bereiche:** zum Beispiel „Privat“ für jeden und „Family“ für alle, mit Monatslimits und Freigabe einzelner privater Umsätze
+- **iPhone-App** mit Vorschlägen von Apples KI-Modell, das auf dem iPhone selbst läuft
 - **Anmeldung** mit Passwort oder über deinen eigenen Anmeldedienst (OIDC)
 
 **Stand:** frühe Version. Alle Abrufe sind gegen nachgebaute Banken getestet, noch nicht mit echten Konten. Was als Nächstes kommt, steht im [Plan](PLAN.md).
@@ -100,6 +101,18 @@ BANKGURU_OIDC_NAME=Authentik
 
 Ob jemand den Dienst noch benutzen darf, prüft BankGuru nur bei der Anmeldung. Entziehst du jemandem dort den Zugang, lösche die Person auch in BankGuru.
 
+## iPhone-App
+
+Die App im Ordner `ios` zeigt Übersicht, Umsätze, Verträge und Konten, startet Bankabrufe und erinnert an offene Umsätze und Monatslimits. Regeln, Importe und neue Bankzugänge verwaltest du weiter im Browser. Sie braucht iOS 26.
+
+**KI auf dem iPhone:** Für offene Umsätze schlägt Apples Modell eine Kategorie vor, du bestätigst sie mit einem Tipp. Das Modell läuft auf dem Gerät und braucht ein iPhone mit Apple Intelligence, also mindestens ein iPhone 15 Pro. Alles andere funktioniert auch ohne. Das größere Modell auf Apples Servern benutzt die App nicht. `ios/check-on-device.sh` prüft das bei jedem Bau.
+
+**Installieren mit einem Mac:** Öffne `ios/BankGuru.xcodeproj` in Xcode 26 oder neuer. Wähle unter „Signing & Capabilities“ dein Team und trage eine eigene Bundle-ID ein, zum Beispiel `de.deinname.bankguru`. Schließe das iPhone an und drücke auf „Run“. Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach installierst du sie neu. Mit einer bezahlten Entwickler-Mitgliedschaft hält sie ein Jahr.
+
+**Installieren ohne Mac:** GitHub baut die App bei jeder Änderung in `ios`. Die Datei `BankGuru-unsigniert` findest du auf GitHub unter „Actions“ beim letzten Lauf von „iOS-App“. Werkzeuge wie AltStore oder Sideloadly signieren sie mit deiner Apple-ID und installieren sie, ebenfalls für 7 Tage. In einem privaten Repo zählt der Bau auf dem Mac zehnfach gegen deine freien Actions-Minuten.
+
+**Verbinden:** Gib die Adresse ein, unter der du BankGuru im Browser öffnest. Ohne https geht das nur im Heimnetz oder VPN, über die IP-Adresse oder einen Namen, der auf `.local` endet.
+
 ## Sichern und zurückspielen
 
 ```sh
@@ -138,6 +151,7 @@ python3 -m venv .venv && .venv/bin/pip install -e "./backend[dev]"
 node e2e/run.cjs                                              # klickt die App im Browser durch, braucht Playwright
 .venv/bin/uvicorn bankguru.app:app --app-dir backend --reload # Server auf Port 8000
 (cd frontend && npm run dev)                                  # Oberfläche mit Neuladen
+(cd ios/BankGuruKit && swift test)                            # Teil der iPhone-App ohne Oberfläche, auch unter Linux
 ```
 
 ## Lizenz

@@ -138,7 +138,7 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 | Server | Python, FastAPI | Für FinTS, comdirect, Trade Republic und Actual gibt es Python-Bibliotheken |
 | Datenbank | SQLite | Kein zweiter Container, Backup ist eine Datei |
 | Oberfläche | React, TypeScript | Großes Ökosystem, leicht für Mitwirkende |
-| iOS (später) | Swift, SwiftUI | Nötig für Apples On-Device-Modell |
+| iOS | Swift, SwiftUI | Nötig für Apples On-Device-Modell |
 | Lizenz | AGPL-3.0 | Auch gehostete Abwandlungen müssen offen bleiben |
 
 **Sicherheit:** Bank-Zugangsdaten werden verschlüsselt gespeichert, der Schlüssel liegt getrennt von der Datenbank. Wahlweise wird die PIN bei jedem Abruf eingegeben. Die App ist fürs Heimnetz oder VPN gedacht, nicht fürs offene Internet. Keine Telemetrie.
@@ -181,8 +181,11 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - Trade Republic über `pytr`: Bestand, Kurse und Guthaben, nach Freigabe bis zu 24 Stunden automatisch
 - Noch offen: freiwillige Kursabfrage für finanzen.net zero
 
-**5. iOS-App**
-- Umsätze ansehen, lokale KI-Kategorisierung, Mitteilungen
+**5. iOS-App** (gebaut, Test auf einem echten iPhone offen)
+- Übersicht, Umsätze, Verträge, Konten und Bankabruf
+- Vorschläge vom lokalen KI-Modell für offene Umsätze, bestätigt wird von Hand
+- Mitteilungen über offene Umsätze und Monatslimits, erzeugt auf dem iPhone und ohne Dienst dazwischen
+- Noch offen: wie gut das Modell deutsche Buchungstexte versteht
 
 ## Gibt es das schon?
 
@@ -199,8 +202,8 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 | Ein Konto lässt sich nicht wie erwartet abrufen, vor allem DKB-Kreditkarte und Volksbank-Depot | In Phase 0 testen, sonst Enable Banking (nur Zahlungskonten) oder Datei-Import |
 | DKB-Depotumsätze haben Lücken, wenn länger als 14 Tage nicht abgerufen wird | Rechtzeitig erinnern, Bestand trotzdem immer aktuell halten |
 | Trade Republic ändert die inoffizielle Schnittstelle | CSV-Export bleibt der Standardweg |
-| iOS erlaubt KI im Hintergrund nur begrenzt (nicht geklärt) | Kategorisierung beim Öffnen der App, der Server schafft das meiste allein |
-| On-Device-Modell versteht deutsche Buchungstexte schlecht | Vor Phase 5 mit echten Umsätzen testen |
+| iOS erlaubt KI im Hintergrund nur begrenzt (nicht geklärt) | Vorschläge entstehen beim Öffnen der App, der Server schafft das meiste allein |
+| On-Device-Modell versteht deutsche Buchungstexte schlecht | Mit echten Umsätzen testen. Es macht nur Vorschläge und lässt sich abschalten |
 | Aktuelle Depotkurse brauchen eine externe Quelle | Zuerst die Kurse der Bank nutzen, externe Abfrage nur optional |
 
 ## Offene Fragen
