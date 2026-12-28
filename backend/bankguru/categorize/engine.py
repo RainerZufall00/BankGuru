@@ -263,9 +263,7 @@ def _categories_of(conn, ids: list[int]) -> list:
     rows = []
     for start in range(0, len(ids), 500):
         part = ids[start : start + 500]
-        rows += conn.execute(
-            f"SELECT id, category_id FROM transactions WHERE id IN ({placeholders(part)})", part
-        )
+        rows += conn.execute(f"SELECT id, category_id FROM transactions WHERE id IN ({placeholders(part)})", part)
     return rows
 
 

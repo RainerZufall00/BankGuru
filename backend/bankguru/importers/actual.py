@@ -196,7 +196,9 @@ def preview(data: bytes) -> dict:
             continue
         try:
             rule = _convert_rule(export, row)
-            usable.append({"id": row["id"], "text": rules.describe(rule, names), "result": _effect(rule, names)})
+            usable.append(
+                {"id": row["id"], "text": rules.describe(rule, names), "result": rules.effect(rule, names)}
+            )
         except (rules.RuleError, KeyError, TypeError, AttributeError) as e:
             reason = str(e) if isinstance(e, rules.RuleError) else "Die Regel hat ein unbekanntes Format."
             refused.append({"id": row["id"], "text": _rough_text(export, row, names), "reason": reason})
@@ -235,18 +237,6 @@ def preview(data: bytes) -> dict:
         "refused_rules": refused,
         "schedules": len(export.schedules),
     }
-
-
-def _effect(rule: dict, names: dict) -> str:
-    parts = []
-    for a in rule["actions"]:
-        if a["op"] == "set" and a["field"] == "category":
-            parts.append(names.get(("category", a["value"]), "?"))
-        elif a["op"] == "set" and a["field"] == "payee":
-            parts.append(f"Empfänger „{a['value']}“")
-        elif a["op"] != "set-split-amount":
-            parts.append(f"Notiz „{str(a['value']).strip()}“")
-    return ", ".join(parts)
 
 
 def _rough_text(export: Export, row: dict, names: dict) -> str:
@@ -353,7 +343,11 @@ def _categories(conn, export: Export, space_id: int, import_id: int) -> dict[str
         wanted.append((cid, c["name"].strip(), kind))
     for cid, name, kind in wanted:  # same names first, they must not lose their place to a lookalike
         same = next(
-            (h for h in have if h["name"].lower() == name.lower() and (h["kind"] == "income") == (kind == "income")),
+            (
+                h
+                for h in have
+                if h["name"].lower() == name.lower() and (h["kind"] == "income") == (kind == "income")
+            ),
             None,
         )
         if same:
@@ -408,7 +402,10 @@ def _transaction(conn, export, t: dict, account_id: int, categories: dict, impor
     conn.execute("INSERT INTO tx_keys VALUES (?, 'actual', ?, ?)", (new, t["id"], import_id))
     conn.executemany(
         "INSERT INTO splits (transaction_id, category_id, amount, note) VALUES (?, ?, ?, ?)",
-        [(new, categories.get(export.category(p.get("category"))), p["amount"], p.get("notes") or "") for p in parts],
+        [
+            (new, categories.get(export.category(p.get("category"))), p["amount"], p.get("notes") or "")
+            for p in parts
+        ],
     )
     return new
 

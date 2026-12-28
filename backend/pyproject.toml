@@ -33,4 +33,5 @@ bankguru = ["*.sql", "categorize/*.txt", "static/**/*"]
 testpaths = ["tests"]
 
 [tool.ruff]
-line-length = 110
+line-length = 115
+

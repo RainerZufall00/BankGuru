@@ -278,3 +278,19 @@ def describe(rule: dict, names: dict) -> str:
             text = f"{_OP_TEXT[c['op']]} {' oder '.join(_show(field, v, names) for v in shown)}"
         parts.append(f"{_FIELD_TEXT[field]} {text}")
     return (" oder " if rule["conditions_op"] == "or" else " und ").join(parts)
+
+
+def effect(rule: dict, names: dict) -> str:
+    parts = []
+    for a in rule["actions"]:
+        if a["op"] == "set" and a["field"] == "category":
+            parts.append(names.get(("category", a["value"]), "gelöschte Kategorie"))
+        elif a["op"] == "set" and a["field"] == "payee":
+            parts.append(f"Empfänger „{a['value']}“")
+        elif a["op"] == "set" and a["field"] == "notes":
+            parts.append(f"Notiz „{a['value']}“")
+        elif a["op"] in ("append-notes", "prepend-notes"):
+            parts.append(f"Notiz ergänzen: „{a['value']}“")
+    if any(a["op"] == "set-split-amount" for a in rule["actions"]):
+        return "Aufteilen: " + ", ".join(dict.fromkeys(parts))
+    return ", ".join(parts)

@@ -46,6 +46,7 @@ class Job:
         self.notes: list[str] = []
         self.result: dict = {}
         self.approvals = 0
+        self.pin: str | None = None
         self.finished_at: float | None = None
         self.save_state = lambda: None
         self._answer = None
@@ -142,14 +143,18 @@ def running_job(connection_id: int) -> Job | None:
     return next((j for j in _jobs.values() if j.connection_id == connection_id and j.finished_at is None), None)
 
 
-def start(connection_id: int, user_id: int, interactive: bool = True) -> Job:
-    """Starts a fetch, or returns the one that is already running for this connection."""
+def start(connection_id: int, user_id: int, interactive: bool = True, pin: str | None = None) -> Job:
+    """Starts a fetch, or returns the one that is already running for this connection.
+
+    pin: just typed in by the user, for this fetch only.
+    """
     with _jobs_lock:
         for old in [j for j in _jobs.values() if j.finished_at and time.monotonic() - j.finished_at > 3600]:
             del _jobs[old.id]
         if job := running_job(connection_id):
             return job
         job = Job(connection_id, user_id, interactive)
+        job.pin = pin
         _jobs[job.id] = job
     threading.Thread(target=_run, args=(job,), name=f"sync-{connection_id}", daemon=True).start()
     return job
@@ -221,15 +226,17 @@ def _sync(conn, job: Job) -> None:
         if not secrets or not state.get("accounts"):
             raise BankError("Dieses Konto ist noch nicht mit Enable Banking verbunden.")
     elif not secrets.get("pin"):
-        secrets["pin"] = job.ask({"kind": "pin", "text": f"Bitte gib die PIN für „{row['name']}“ ein."})
+        secrets["pin"] = job.pin or job.ask({"kind": "pin", "text": f"Bitte gib die PIN für „{row['name']}“ ein."})
 
     def save_state():
         conn.execute("UPDATE connections SET state = ? WHERE id = ?", (security.encrypt(state), row["id"]))
 
+    product_id = conn.execute("SELECT value FROM settings WHERE key = 'fints_product_id'").fetchone()
+    config = json.loads(row["config"]) | {"product_id": product_id["value"] if product_id else ""}
     job.save_state = save_state
     summary = {"new": 0, "known": 0, "unsure": 0, "accounts": []}
     try:
-        with PROVIDERS[row["provider"]](json.loads(row["config"]), secrets, state, job) as bank:
+        with PROVIDERS[row["provider"]](config, secrets, state, job) as bank:
             job.status("Lese die Konten")
             accounts = bank.accounts()
             links = _link_accounts(conn, job, row, accounts)
@@ -287,7 +294,13 @@ def _link_accounts(conn, job: Job, row, accounts: list[BankAccount]) -> dict[str
     """Which bank account belongs to which account; asks the user about new ones."""
     known = {
         r["external_id"]: r["account_id"]
-        for r in conn.execute("SELECT * FROM bank_accounts WHERE connection_id = ?", (row["id"],))
+        # An account in a space that the user has left since is no longer fed.
+        for r in conn.execute(
+            """SELECT b.external_id, a.id AS account_id FROM bank_accounts b LEFT JOIN accounts a
+                 ON a.id = b.account_id AND a.space_id IN (SELECT space_id FROM members WHERE user_id = ?)
+               WHERE b.connection_id = ?""",
+            (row["user_id"], row["id"]),
+        )
     }
     unknown = [a for a in accounts if a.external_id not in known]
     if not unknown:
@@ -318,7 +331,9 @@ def _link_accounts(conn, job: Job, row, accounts: list[BankAccount]) -> dict[str
             "existing": [dict(f) for f in free],
         }
     )
-    spaces = {r["space_id"] for r in conn.execute("SELECT space_id FROM members WHERE user_id = ?", (row["user_id"],))}
+    spaces = {
+        r["space_id"] for r in conn.execute("SELECT space_id FROM members WHERE user_id = ?", (row["user_id"],))
+    }
     allowed = {f["id"] for f in free}
     with tx(conn):
         for a in unknown:

@@ -37,7 +37,10 @@ class Comdirect(Provider):
                     "kind": "choose",
                     "text": "Die letzten Freigaben blieben offen. Nach fünf offenen Freigaben sperrt comdirect "
                     "den Zugang. Melde dich zuerst auf comdirect.de an und gib dort eine TAN ein.",
-                    "options": [{"value": "done", "label": "Erledigt, weiter"}, {"value": "", "label": "Abbrechen"}],
+                    "options": [
+                        {"value": "done", "label": "Erledigt, weiter"},
+                        {"value": "", "label": "Abbrechen"},
+                    ],
                 }
             )
             if answer != "done":
@@ -120,8 +123,12 @@ class Comdirect(Provider):
             image = None
             if info.get("typ") == "P_TAN" and info.get("challenge"):
                 image = "data:image/png;base64," + base64.b64encode(base64.b64decode(info["challenge"])).decode()
-            text = "Bitte scanne die Grafik und gib die TAN ein." if image else "Bitte gib die TAN aus der SMS ein."
-            confirm["x-once-authentication"] = str(self.job.ask({"kind": "tan", "text": text, "image": image})).strip()
+            text = (
+                "Bitte scanne die Grafik und gib die TAN ein." if image else "Bitte gib die TAN aus der SMS ein."
+            )
+            confirm["x-once-authentication"] = str(
+                self.job.ask({"kind": "tan", "text": text, "image": image})
+            ).strip()
         self._call("PATCH", path, body, **confirm)
         self.state["open_challenges"] = 0
 
@@ -134,7 +141,9 @@ class Comdirect(Provider):
             name = (account.get("accountType") or {}).get("text") or "Konto"
             result.append(BankAccount(item["accountId"], name, guess_kind(name), account.get("iban")))
         for depot in self._call("GET", "/api/brokerage/clients/user/v3/depots").json()["values"]:
-            result.append(BankAccount(depot["depotId"], f"Depot {depot.get('depotDisplayId') or ''}".strip(), "depot"))
+            result.append(
+                BankAccount(depot["depotId"], f"Depot {depot.get('depotDisplayId') or ''}".strip(), "depot")
+            )
         return result
 
     def fetch(self, account: BankAccount, since: str) -> Fetched:

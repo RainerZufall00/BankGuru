@@ -38,9 +38,7 @@ def lookup(payee: str, purpose: str, amount: int) -> tuple[str, str] | None:
     payee, purpose = normalize(payee), normalize(purpose)
     if amount > 0:
         # Money from a shop is a refund and belongs to the shop's category; "Gehalt" beats both.
-        return (
-            _find(incoming, purpose, longest) or _find(incoming, payee, longest) or _find(out, payee, longest)
-        )
+        return _find(incoming, purpose, longest) or _find(incoming, payee, longest) or _find(out, payee, longest)
     if hit := _find(out, payee, longest):
         return hit
     # In a purpose, short words are mostly coincidence ("Strom" is fine, "tk" or "eni" are not).

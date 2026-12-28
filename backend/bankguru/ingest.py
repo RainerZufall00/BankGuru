@@ -87,9 +87,7 @@ def same_from_other_source(conn, account_id: int, source: str, b: Booking, taken
     return (row, False) if apart <= 1 else (None, False)
 
 
-def ingest(
-    conn, account_id: int, bookings: list[Booking], source: str, import_id: int | None = None
-) -> Result:
+def ingest(conn, account_id: int, bookings: list[Booking], source: str, import_id: int | None = None) -> Result:
     result = Result()
     taken: set[int] = set()
     seen: Counter = Counter()

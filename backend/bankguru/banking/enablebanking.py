@@ -21,7 +21,9 @@ def check_key(app_id: str, private_key: str) -> None:
     try:
         _token(app_id, private_key)
     except (ValueError, TypeError, jwt.PyJWTError):
-        raise BankError("Der private Schlüssel ist nicht lesbar. Erwartet wird der Inhalt der .pem-Datei.") from None
+        raise BankError(
+            "Der private Schlüssel ist nicht lesbar. Erwartet wird der Inhalt der .pem-Datei."
+        ) from None
 
 
 def _token(app_id: str, private_key: str) -> str:
@@ -122,8 +124,7 @@ class EnableBanking(Provider):
                 break
             params["continuation_key"] = page["continuation_key"]
         found = {
-            b.get("balance_type"): b
-            for b in call(self.secrets, "GET", f"/accounts/{uid}/balances")["balances"]
+            b.get("balance_type"): b for b in call(self.secrets, "GET", f"/accounts/{uid}/balances")["balances"]
         }
         best = next((found[k] for k in _BALANCES if k in found), None)
         if best is None:
