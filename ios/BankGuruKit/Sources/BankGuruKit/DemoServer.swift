@@ -57,40 +57,40 @@ private struct DemoData {
     }
 
     private static let names: [(kind: String, names: [String])] = [
-        ("income", ["Gehalt", "Zinsen & Dividenden", "Erstattungen", "Sonstige Einnahmen"]),
+        ("income", [tr("Gehalt"), tr("Zinsen & Dividenden"), tr("Erstattungen"), tr("Sonstige Einnahmen")]),
         ("expense", [
-            "Miete & Wohnen", "Strom, Gas & Wasser", "Lebensmittel", "Restaurant & Lieferdienst", "Drogerie", "Auto & Tanken",
-            "Bahn & ÖPNV", "Internet & Handy", "Versicherungen", "Gesundheit", "Abos & Streaming", "Kleidung",
-            "Haushalt & Möbel", "Freizeit & Sport", "Urlaub & Reisen", "Kinder", "Geschenke & Spenden", "Sonstiges",
+            tr("Miete & Wohnen"), tr("Strom, Gas & Wasser"), tr("Lebensmittel"), tr("Restaurant & Lieferdienst"), tr("Drogerie"), tr("Auto & Tanken"),
+            tr("Bahn & ÖPNV"), tr("Internet & Handy"), tr("Versicherungen"), tr("Gesundheit"), tr("Abos & Streaming"), tr("Kleidung"),
+            tr("Haushalt & Möbel"), tr("Freizeit & Sport"), tr("Urlaub & Reisen"), tr("Kinder"), tr("Geschenke & Spenden"), tr("Sonstiges"),
         ]),
-        ("saving", ["Sparen & Anlegen"]),
+        ("saving", [tr("Sparen & Anlegen")]),
     ]
     private static let regular = [
-        Regular(day: 1, amount: 284_000, payee: "Muster & Söhne GmbH", purpose: "Lohn/Gehalt", category: "Gehalt", account: 1),
-        Regular(day: 1, amount: -6300, payee: "Stadtbahn", purpose: "Monatskarte", category: "Bahn & ÖPNV", account: 1),
-        Regular(day: 2, amount: -89_000, payee: "Hausverwaltung Birkenweg", purpose: "Miete", category: "Miete & Wohnen", account: 1),
-        Regular(day: 4, amount: -9200, payee: "Stadtwerke", purpose: "Abschlag Strom", category: "Strom, Gas & Wasser", account: 4),
-        Regular(day: 8, amount: -3999, payee: "Glasfaser Nord", purpose: "Internet", category: "Internet & Handy", account: 1),
-        Regular(day: 14, amount: -1399, payee: "Filmabend Plus", purpose: "Abo", category: "Abos & Streaming", account: 1, before: -1199),
-        Regular(day: 21, amount: -5890, payee: "Sicher Versicherung", purpose: "Haftpflicht und Hausrat", category: "Versicherungen", account: 1),
-        Regular(day: 27, amount: -2490, payee: "Sportverein", purpose: "Beitrag", category: "Freizeit & Sport", account: 1),
+        Regular(day: 1, amount: 284_000, payee: tr("Muster & Söhne GmbH"), purpose: tr("Lohn/Gehalt"), category: tr("Gehalt"), account: 1),
+        Regular(day: 1, amount: -6300, payee: tr("Stadtbahn"), purpose: tr("Monatskarte"), category: tr("Bahn & ÖPNV"), account: 1),
+        Regular(day: 2, amount: -89_000, payee: tr("Hausverwaltung Birkenweg"), purpose: tr("Miete"), category: tr("Miete & Wohnen"), account: 1),
+        Regular(day: 4, amount: -9200, payee: tr("Stadtwerke"), purpose: tr("Abschlag Strom"), category: tr("Strom, Gas & Wasser"), account: 4),
+        Regular(day: 8, amount: -3999, payee: tr("Glasfaser Nord"), purpose: tr("Internet"), category: tr("Internet & Handy"), account: 1),
+        Regular(day: 14, amount: -1399, payee: tr("Filmabend Plus"), purpose: tr("Abo"), category: tr("Abos & Streaming"), account: 1, before: -1199),
+        Regular(day: 21, amount: -5890, payee: tr("Sicher Versicherung"), purpose: tr("Haftpflicht und Hausrat"), category: tr("Versicherungen"), account: 1),
+        Regular(day: 27, amount: -2490, payee: tr("Sportverein"), purpose: tr("Beitrag"), category: tr("Freizeit & Sport"), account: 1),
     ]
     /// payee, category, from, to (cents), times a month, account
     private static let often: [(String, String, Int, Int, Int, Int)] = [
-        ("Markt am Eck", "Lebensmittel", 1800, 6400, 6, 1), ("Bäckerei Sonnenschein", "Lebensmittel", 320, 1150, 5, 1),
-        ("Trattoria Limone", "Restaurant & Lieferdienst", 2800, 6100, 2, 1), ("Café Morgenrot", "Restaurant & Lieferdienst", 450, 1600, 3, 1),
-        ("Drogerie Klee", "Drogerie", 700, 2600, 2, 1), ("Tankstelle Süd", "Auto & Tanken", 4800, 8200, 1, 1),
-        ("Großmarkt", "Lebensmittel", 7000, 14_000, 2, 4), ("Möbelhaus", "Haushalt & Möbel", 3000, 11_000, 1, 4),
+        (tr("Markt am Eck"), tr("Lebensmittel"), 1800, 6400, 6, 1), (tr("Bäckerei Sonnenschein"), tr("Lebensmittel"), 320, 1150, 5, 1),
+        (tr("Trattoria Limone"), tr("Restaurant & Lieferdienst"), 2800, 6100, 2, 1), (tr("Café Morgenrot"), tr("Restaurant & Lieferdienst"), 450, 1600, 3, 1),
+        (tr("Drogerie Klee"), tr("Drogerie"), 700, 2600, 2, 1), (tr("Tankstelle Süd"), tr("Auto & Tanken"), 4800, 8200, 1, 1),
+        (tr("Großmarkt"), tr("Lebensmittel"), 7000, 14_000, 2, 4), (tr("Möbelhaus"), tr("Haushalt & Möbel"), 3000, 11_000, 1, 4),
     ]
-    private static let toOther = "Übertrag in anderen Bereich", fromOther = "Übertrag aus anderem Bereich"
-    private static let open = "Noch offen", openIncome = "Sonstige Eingänge"
+    private static let toOther = tr("Übertrag in anderen Bereich"), fromOther = tr("Übertrag aus anderem Bereich")
+    private static let open = tr("Noch offen"), openIncome = tr("Sonstige Eingänge")
 
-    private let spaces = [Space(id: 1, name: "Privat"), Space(id: 2, name: "Family")]
+    private let spaces = [Space(id: 1, name: tr("Privat")), Space(id: 2, name: tr("Family"))]
     private let places = [
-        Place(id: 1, name: "Girokonto", kind: "giro", space: 1), Place(id: 2, name: "Tagesgeld", kind: "savings", space: 1),
-        Place(id: 3, name: "Depot", kind: "depot", space: 1), Place(id: 4, name: "Haushaltskonto", kind: "giro", space: 2),
+        Place(id: 1, name: tr("Girokonto"), kind: "giro", space: 1), Place(id: 2, name: tr("Tagesgeld"), kind: "savings", space: 1),
+        Place(id: 3, name: tr("Depot"), kind: "depot", space: 1), Place(id: 4, name: tr("Haushaltskonto"), kind: "giro", space: 2),
     ]
-    private let limits = [(1, "Lebensmittel", 32_000), (1, "Restaurant & Lieferdienst", 11_000), (2, "Lebensmittel", 30_000)]
+    private let limits = [(1, tr("Lebensmittel"), 32_000), (1, tr("Restaurant & Lieferdienst"), 11_000), (2, tr("Lebensmittel"), 30_000)]
     private let categories: [BookingCategory]
     private let today: String
     /// Oldest first; the last one is running.
@@ -114,7 +114,7 @@ private struct DemoData {
             }
         }
         let away = Format.shift(month: month, by: -1)
-        trips = [Holiday(id: 1, space: 1, name: "Urlaub am See", separate: true, start: "\(away)-08", end: "\(away)-15")]
+        trips = [Holiday(id: 1, space: 1, name: tr("Urlaub am See"), separate: true, start: "\(away)-08", end: "\(away)-15")]
         fill(away: away)
     }
 
@@ -122,41 +122,41 @@ private struct DemoData {
 
     private mutating func fill(away: String) {
         for (account, amount) in [(1, 240_000), (2, 620_000), (4, 45_000)] {
-            add("\(months[0])-01", amount, "Anfangsbestand", "", account, flow: "opening")
+            add("\(months[0])-01", amount, tr("Anfangsbestand"), "", account, flow: "opening")
         }
         for (n, month) in months.enumerated() {
             for r in Self.regular {
                 add(Self.day(month, r.day), n < 5 ? r.before ?? r.amount : r.amount, r.payee, r.purpose, r.account, r.category)
             }
-            add("\(month)-03", -30_000, "Tagesgeld", "Sparen", 1, "Sparen & Anlegen")
-            add("\(month)-03", 30_000, "Girokonto", "Sparen", 2, flow: "transfer", other: 1)
-            add("\(month)-05", -65_000, "Haushaltskonto", "Haushaltsgeld", 1, flow: "transfer", other: 4)
-            add("\(month)-05", 65_000, "Girokonto", "Haushaltsgeld", 4, flow: "transfer", other: 1)
+            add("\(month)-03", -30_000, tr("Tagesgeld"), tr("Sparen"), 1, tr("Sparen & Anlegen"))
+            add("\(month)-03", 30_000, tr("Girokonto"), tr("Sparen"), 2, flow: "transfer", other: 1)
+            add("\(month)-05", -65_000, tr("Haushaltskonto"), tr("Haushaltsgeld"), 1, flow: "transfer", other: 4)
+            add("\(month)-05", 65_000, tr("Girokonto"), tr("Haushaltsgeld"), 4, flow: "transfer", other: 1)
             for (payee, category, low, high, times, account) in Self.often {
                 for _ in 0..<times {
                     var day = random(2, 28)
                     // Nobody goes to the supermarket at home while on holiday.
                     if month == away, (8...18).contains(day) { day = 2 + day % 6 }
-                    add(Self.day(month, day), -random(low, high), payee, "Kartenzahlung", account, category)
+                    add(Self.day(month, day), -random(low, high), payee, tr("Kartenzahlung"), account, category)
                 }
             }
         }
         let before = Format.shift(month: away, by: -1)
         let holiday: [(String, Int, Int, String, String, String)] = [
-            (before, 6, -11_800, "Fernbahn", "Fahrkarten", "Bahn & ÖPNV"), (away, 8, -48_000, "Ferienwohnung Seeblick", "Restzahlung", "Urlaub & Reisen"),
-            (away, 9, -4260, "Seeterrasse", "Kartenzahlung", "Restaurant & Lieferdienst"), (away, 11, -7800, "Bootsverleih", "Kartenzahlung", "Urlaub & Reisen"),
-            (away, 13, -3100, "Bergbahn", "Kartenzahlung", "Urlaub & Reisen"),
+            (before, 6, -11_800, tr("Fernbahn"), tr("Fahrkarten"), tr("Bahn & ÖPNV")), (away, 8, -48_000, tr("Ferienwohnung Seeblick"), tr("Restzahlung"), tr("Urlaub & Reisen")),
+            (away, 9, -4260, tr("Seeterrasse"), tr("Kartenzahlung"), tr("Restaurant & Lieferdienst")), (away, 11, -7800, tr("Bootsverleih"), tr("Kartenzahlung"), tr("Urlaub & Reisen")),
+            (away, 13, -3100, tr("Bergbahn"), tr("Kartenzahlung"), tr("Urlaub & Reisen")),
         ]
         for (month, day, amount, payee, purpose, category) in holiday {
             add(Self.day(month, day), amount, payee, purpose, 1, category, trips: [1])
         }
         // These two wait to be assigned.
-        add("\(away)-14", -2350, "Dorfladen am See", "Kartenzahlung", 1, "Lebensmittel")
-        add("\(before)-12", -12_000, "Ferienwohnung Seeblick", "Anzahlung", 1, "Urlaub & Reisen")
-        add("\(months[6])-10", -4900, "Spielwaren Kunterbunt", "Geburtstag", 1, "Geschenke & Spenden")
-        add(Self.shift(today, -1), -1850, "Marktstand", "Kartenzahlung", 1, guesses: ["Lebensmittel", "Restaurant & Lieferdienst", "Geschenke & Spenden"])
-        add(Self.shift(today, -2), -3490, "Bezahldienst", "Ihr Einkauf bei Wollwerk", 1, guesses: ["Kleidung", "Freizeit & Sport", "Geschenke & Spenden"])
-        add(Self.shift(today, -4), 8640, "Krankenkasse", "Erstattung Zahnreinigung", 1, guesses: ["Erstattungen", "Sonstige Einnahmen"])
+        add("\(away)-14", -2350, tr("Dorfladen am See"), tr("Kartenzahlung"), 1, tr("Lebensmittel"))
+        add("\(before)-12", -12_000, tr("Ferienwohnung Seeblick"), tr("Anzahlung"), 1, tr("Urlaub & Reisen"))
+        add("\(months[6])-10", -4900, tr("Spielwaren Kunterbunt"), tr("Geburtstag"), 1, tr("Geschenke & Spenden"))
+        add(Self.shift(today, -1), -1850, tr("Marktstand"), tr("Kartenzahlung"), 1, guesses: [tr("Lebensmittel"), tr("Restaurant & Lieferdienst"), tr("Geschenke & Spenden")])
+        add(Self.shift(today, -2), -3490, tr("Bezahldienst"), tr("Ihr Einkauf bei Wollwerk"), 1, guesses: [tr("Kleidung"), tr("Freizeit & Sport"), tr("Geschenke & Spenden")])
+        add(Self.shift(today, -4), 8640, tr("Krankenkasse"), tr("Erstattung Zahnreinigung"), 1, guesses: [tr("Erstattungen"), tr("Sonstige Einnahmen")])
         entries = entries.filter { $0.date <= today }.sorted { ($0.date, $0.payee, $0.amount) < ($1.date, $1.payee, $1.amount) }
         for n in entries.indices { entries[n].id = n + 1 }
     }
@@ -168,7 +168,7 @@ private struct DemoData {
         let space = place(account).space
         entries.append(Entry(
             date: date, amount: amount, payee: payee, purpose: purpose, account: account,
-            category: category.flatMap { self.category($0, space)?.id }, reason: category == nil ? "" : "Am Empfänger erkannt",
+            category: category.flatMap { self.category($0, space)?.id }, reason: category == nil ? "" : tr("Am Empfänger erkannt"),
             flow: flow, other: other, guesses: guesses, trips: trips))
     }
 
@@ -194,7 +194,7 @@ private struct DemoData {
         let id = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
         let space = query["space"].flatMap { Int($0) }
         switch (method, parts[0], parts.count) {
-        case ("GET", "me", 1): return try json(Me(username: "Demo", spaces: spaces))
+        case ("GET", "me", 1): return try json(Me(username: tr("Demo"), spaces: spaces))
         case ("POST", "logout", 1): return Data("{}".utf8)
         case ("GET", "categories", 1): return try json(categories)
         case ("GET", "overview", 1): return try json(overview(space, query["month"] ?? months[6]))
@@ -210,12 +210,12 @@ private struct DemoData {
             struct Change: Decodable { let categoryId: Int? }
             let n = try index(id)
             entries[n].category = try read(Change.self, body).categoryId
-            entries[n].reason = entries[n].category == nil ? "" : "Von dir eingeordnet"
+            entries[n].reason = entries[n].category == nil ? "" : tr("Von dir eingeordnet")
             return try json(booking(entries[n]))
         case ("GET", "accounts", 1): return try json(places.map(account))
         case ("GET", "contracts", 1): return try json(contracts(space))
         case ("GET", "wealth", 1): return try json(Wealth(points: months.indices.map { wealth(space, $0) }))
-        case ("GET", "connections", 1): return try json([BankConnection(id: 1, name: "Demo-Bank", lastSync: lastFetch, error: nil)])
+        case ("GET", "connections", 1): return try json([BankConnection(id: 1, name: tr("Demo-Bank"), lastSync: lastFetch, error: nil)])
         case ("POST", "connections", 3), ("GET", "jobs", 2), ("POST", "jobs", 3): return try json(fetch(parts.last ?? ""))
         case ("GET", "tags", 1): return try json(trips.reversed().map(summary))
         case ("GET", "tags", 2): return try json(detail(id))
@@ -227,7 +227,7 @@ private struct DemoData {
         }
     }
 
-    private var missing: ServerError { ServerError(message: "Das gibt es in der Demo nicht.", status: 404) }
+    private var missing: ServerError { ServerError(message: tr("Das gibt es in der Demo nicht."), status: 404) }
     private var newest: [Entry] { entries.sorted { ($0.date, $0.id) > ($1.date, $1.id) } }
 
     private func json(_ value: some Encodable) throws -> Data {
@@ -351,7 +351,7 @@ private struct DemoData {
     private func account(_ p: Place) -> Account {
         let own = entries.filter { $0.account == p.id }, shares = 4 * months.count, value = shares * price(6)
         let depot = [Holding(
-            isin: "XX0000000001", name: "Weltweit Aktien ETF", quantity: String(shares), value: value,
+            isin: "XX0000000001", name: tr("Weltweit Aktien ETF"), quantity: String(shares), value: value,
             cost: months.indices.reduce(0) { $0 + 4 * price($1) }, asOf: today)]
         return Account(
             id: p.id, name: p.name, kind: p.kind, space: spaces[p.space - 1].name,
@@ -372,13 +372,13 @@ private struct DemoData {
     private mutating func fetch(_ step: String) -> Job {
         if step == "answer" {
             if !hasFetched {
-                add(today, -480, "Bäckerei Sonnenschein", "Kartenzahlung", 1, "Lebensmittel")
+                add(today, -480, tr("Bäckerei Sonnenschein"), tr("Kartenzahlung"), 1, tr("Lebensmittel"))
                 entries[entries.count - 1].id = entries.count
             }
             job = Job(id: "demo", state: "done", message: "", prompt: nil, notes: [], result: .init(new: hasFetched ? 0 : 1, unsure: nil))
             hasFetched = true
         } else if step == "sync" {
-            let ask = Job.Prompt(id: "tan", kind: "tan", text: "Das ist nur eine Demo. Gib irgendeine Zahl als TAN ein.", image: nil, options: nil)
+            let ask = Job.Prompt(id: "tan", kind: "tan", text: tr("Das ist nur eine Demo. Gib irgendeine Zahl als TAN ein."), image: nil, options: nil)
             job = Job(id: "demo", state: "waiting", message: "", prompt: ask, notes: [], result: .init(new: nil, unsure: nil))
         }
         return job
@@ -453,7 +453,7 @@ private struct DemoData {
         return (
             free.filter { start <= $0.date && $0.date <= late },
             free.filter { e in
-                (from <= e.date && e.date < start || late < e.date && e.date <= to) && category(e.category)?.name == "Urlaub & Reisen"
+                (from <= e.date && e.date < start || late < e.date && e.date <= to) && category(e.category)?.name == tr("Urlaub & Reisen")
             })
     }
 }

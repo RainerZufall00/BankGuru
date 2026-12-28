@@ -36,10 +36,10 @@ struct BookingsScreen: View {
             }
             .overlay {
                 if total == nil, problem == nil { ProgressView() }
-                if total == 0, search.isEmpty { ContentUnavailableView("Noch keine Umsätze", systemImage: "tray") }
+                if total == 0, search.isEmpty { ContentUnavailableView(tr("Noch keine Umsätze"), systemImage: "tray") }
                 if total == 0, !search.isEmpty { ContentUnavailableView.search(text: search) }
             }
-            .searchable(text: $search, prompt: "Name, Zweck, Betrag oder Tag")
+            .searchable(text: $search, prompt: tr("Name, Zweck, Betrag oder Tag"))
             .task(id: "\(search) \(store.space ?? 0) \(store.version)") {
                 // Waits for the end of typing; every further letter cancels this.
                 if !search.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
@@ -47,7 +47,7 @@ struct BookingsScreen: View {
             }
             .refreshable { await load() }
             .toolbar { SpaceMenu() }
-            .navigationTitle("Umsätze")
+            .navigationTitle(tr("Umsätze"))
             .bookingLinks()
         }
     }
@@ -89,30 +89,30 @@ struct BookingScreen: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            Section("Kategorie") {
+            Section(tr("Kategorie")) {
                 if booking.canSort {
-                    Button { choosing = true } label: { LabeledContent(booking.place, value: "Ändern") }
+                    Button { choosing = true } label: { LabeledContent(booking.place, value: tr("Ändern")) }
                 } else {
                     Text(booking.place)
                 }
-                ForEach(booking.splits, id: \.self) { s in Line(amount: Format.euro(s.amount)) { Text(s.category ?? "Noch offen") } }
+                ForEach(booking.splits, id: \.self) { s in Line(amount: Format.euro(s.amount)) { Text(s.category ?? tr("Noch offen")) } }
                 if let why = booking.catReason, !why.isEmpty { Text(why).font(.footnote).foregroundStyle(.secondary) }
                 if let problem { Text(problem).foregroundStyle(.red) }
             }
             if booking.flow == "normal" { TagSection(booking: $booking) }
             if let shared = booking.shared {
-                Section { Text("Freigegeben von \(shared.by ?? "einer Person, die es nicht mehr gibt")") }
+                Section { Text(shared.by.map { tr("Freigegeben von \($0)") } ?? tr("Freigegeben von einer Person, die es nicht mehr gibt")) }
             } else {
-                Section("Von der Bank") {
-                    detail("Empfänger", booking.rawPayee)
-                    detail("Zweck", booking.purpose)
-                    detail("Art", booking.bookingText ?? "")
-                    detail("Konto", booking.account)
-                    detail("Notiz", booking.notes)
+                Section(tr("Von der Bank")) {
+                    detail(tr("Empfänger"), booking.rawPayee)
+                    detail(tr("Zweck"), booking.purpose)
+                    detail(tr("Art"), booking.bookingText ?? "")
+                    detail(tr("Konto"), booking.account)
+                    detail(tr("Notiz"), booking.notes)
                 }
             }
         }
-        .navigationTitle("Umsatz")
+        .navigationTitle(tr("Umsatz"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $choosing) { CategoryPicker(booking: booking) { sort($0) } }
     }

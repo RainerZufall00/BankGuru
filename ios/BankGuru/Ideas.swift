@@ -21,15 +21,15 @@ final class Ideas {
         let model = SystemLanguageModel.default
         switch model.availability {
         case .available:
-            return model.supportsLocale(Locale(identifier: "de_DE")) ? nil : "Das Modell auf diesem iPhone kann noch kein Deutsch."
+            return model.supportsLocale(Texts.locale) ? nil : tr("Das Modell auf diesem iPhone kann die Sprache der App noch nicht.")
         case .unavailable(.deviceNotEligible):
-            return "Dieses Gerät unterstützt Apple Intelligence nicht. Nötig ist mindestens ein iPhone 15 Pro."
+            return tr("Dieses Gerät unterstützt Apple Intelligence nicht. Nötig ist mindestens ein iPhone 15 Pro.")
         case .unavailable(.appleIntelligenceNotEnabled):
-            return "Schalte Apple Intelligence in den Einstellungen des iPhones ein."
+            return tr("Schalte Apple Intelligence in den Einstellungen des iPhones ein.")
         case .unavailable(.modelNotReady):
-            return "Das Modell wird gerade geladen. Versuche es später noch einmal."
+            return tr("Das Modell wird gerade geladen. Versuche es später noch einmal.")
         case .unavailable:
-            return "Das Modell steht gerade nicht zur Verfügung."
+            return tr("Das Modell steht gerade nicht zur Verfügung.")
         }
     }
 
@@ -56,14 +56,14 @@ final class Ideas {
 
     /// For the settings: what the model has done since the app was opened.
     var report: String {
-        if isBusy { return "Das Modell denkt gerade nach." }
-        if let problem { return "Beim letzten Umsatz hat es nicht geklappt: \(problem)" }
-        if asked.isEmpty { return "Noch kein offener Umsatz angesehen." }
-        return "Seit dem Öffnen: \(Format.count(asked.count, "Umsatz", "Umsätze")) angesehen, \(Format.count(found.count, "Vorschlag", "Vorschläge"))."
+        if isBusy { return tr("Das Modell denkt gerade nach.") }
+        if let problem { return tr("Beim letzten Umsatz hat es nicht geklappt: \(problem)") }
+        if asked.isEmpty { return tr("Noch kein offener Umsatz angesehen.") }
+        return tr("Seit dem Öffnen: \(Format.count(asked.count, "Umsatz", "Umsätze")) angesehen, \(Format.count(found.count, "Vorschlag", "Vorschläge")).")
     }
 
     private func answer(_ question: SortingQuestion) async throws -> Named? {
-        let list = DynamicGenerationSchema(name: "Kategorie", anyOf: question.choices)
+        let list = DynamicGenerationSchema(name: tr("Kategorie"), anyOf: question.choices)
         let schema = try GenerationSchema(root: list, dependencies: [])
         // A new session each time, so that one booking does not colour the next.
         let session = LanguageModelSession(model: SystemLanguageModel.default, instructions: SortingQuestion.instructions)

@@ -27,7 +27,8 @@ final class KitTests: XCTestCase {
         // A trip may be named like a category and is still an entry of its own.
         let same = o.expense.filter { $0.name == "Lebensmittel" }
         XCTAssertEqual(same.map(\.id), ["#1", "Lebensmittel"])
-        XCTAssertTrue(Format.compare(same[0]).contains("zählt extra"))
+        XCTAssertTrue(Format.compare(same[0]).contains(tr("zählt extra, nicht zum normalen Monat")))
+        guard Texts.isGerman else { return }
         let trip = try XCTUnwrap(fixture("trips", [Trip].self).first)
         XCTAssertEqual([trip.period, trip.name], ["08.11. bis 15.11.2026", "Urlaub Gardasee"])
         let detail: TripDetail = try fixture("trip")
@@ -36,7 +37,20 @@ final class KitTests: XCTestCase {
         XCTAssertEqual(Format.iso(Date(timeIntervalSince1970: 0), calendar: Calendar(identifier: .gregorian)).count, 10)
     }
 
-    func testAmounts() {
+    func testEnglish() throws {
+        try XCTSkipIf(Texts.isGerman, "BANKGURU_LANGUAGE=en")
+        XCTAssertEqual([-5423, 123_456_789, -49, 0].map { Format.euro($0) }, ["−€54.23", "€1,234,567.89", "−€0.49", "€0.00"])
+        XCTAssertEqual([-49, 99_999].map { Format.euro($0, whole: true) }, ["€0", "€1,000"])
+        XCTAssertEqual(Format.fullDay("2026-12-04"), "4 Dec 2026")
+        XCTAssertEqual(Format.month("2026-03"), "March 2026")
+        XCTAssertEqual([1, 3].map { Format.count($0, "neuer Umsatz", "neue Umsätze") }, ["1 new transaction", "3 new transactions"])
+        XCTAssertEqual(tr("\("{1}") von \("}{0}")"), "{1} of }{0}")
+        let trip = try XCTUnwrap(fixture("trips", [Trip].self).first)
+        XCTAssertEqual(trip.period, "8 Nov to 15 Nov 2026")
+    }
+
+    func testAmounts() throws {
+        try XCTSkipUnless(Texts.isGerman)
         let cases: [(Int, String, String)] = [
             (0, "0,00", "0"), (-5423, "−54,23", "−54"), (100_000, "1.000,00", "1.000"), (-49, "−0,49", "0"),
             (123_456_789, "1.234.567,89", "1.234.568"), (99_999, "999,99", "1.000"),
@@ -75,7 +89,7 @@ final class KitTests: XCTestCase {
         let t = try XCTUnwrap(fixture("overview", Overview.self).review.first)
         let categories: [BookingCategory] = try fixture("categories")
         let q = try XCTUnwrap(SortingQuestion(t, categories: categories))
-        XCTAssertTrue(q.prompt.contains("SUMUP *MARKTSTAND") && q.prompt.contains("31,40"))
+        XCTAssertTrue(q.prompt.contains("SUMUP *MARKTSTAND") && q.prompt.contains(Texts.isGerman ? "31,40" : "31.40"))
         XCTAssertEqual(q.choices.last, SortingQuestion.unsure)
         XCTAssertNil(q.category(for: SortingQuestion.unsure))
         let idea = try XCTUnwrap(q.category(for: q.choices[0]))
@@ -113,7 +127,7 @@ final class ServerTests: XCTestCase {
                 let page = try await demo.transactions(space: space)
                 XCTAssertTrue(page.items.allSatisfy { $0.date <= today })
                 let wealth = try await demo.wealth(space: space).points
-                let accounts = try await demo.accounts().filter { space == nil || $0.space == ["Privat", "Family"][space! - 1] }
+                let accounts = try await demo.accounts().filter { space == nil || $0.space == [tr("Privat"), "Family"][space! - 1] }
                 XCTAssertEqual(wealth.last?.total, accounts.reduce(0) { $0 + $1.balance }, today)
             }
         }
@@ -145,7 +159,7 @@ final class ServerTests: XCTestCase {
         let trips = try await demo.trips()
         XCTAssertEqual(trips.map(\.count), [1, trip.count])
 
-        let found = try await demo.transactions(space: nil, search: "seeblick 480")
+        let found = try await demo.transactions(space: nil, search: Texts.isGerman ? "seeblick 480" : "lakeview 480")
         XCTAssertEqual(found.total, 1)
         let all = try await demo.transactions(space: nil), next = try await demo.transactions(space: nil, offset: 60)
         XCTAssertEqual(all.items.count, 60)
@@ -177,7 +191,7 @@ final class ServerTests: XCTestCase {
         do {
             _ = try await nobody.login(username: "demo", password: "falsch")
             XCTFail("wrong password")
-        } catch let e as ServerError { XCTAssertEqual(e.message, "Name oder Passwort stimmt nicht.") }
+        } catch let e as ServerError { XCTAssertEqual(e.message, Texts.isGerman ? "Name oder Passwort stimmt nicht." : "The name or password is wrong.") }
 
         let server = Server(address: address, token: try await nobody.login(username: "demo", password: "demo-passwort"))
         let me = try await server.me()
@@ -195,8 +209,8 @@ final class ServerTests: XCTestCase {
         XCTAssertEqual(sorted.categoryId, old)
         // The trip of the demo data, and one of our own
         let trips = try await server.trips()
-        XCTAssertEqual(trips.map(\.name), ["Urlaub Gardasee"])
-        let made = try await server.addTrip(name: "Test", separate: true, start: "2020-01-01", end: "2020-01-05", space: t.spaceId)
+        XCTAssertTrue(trips.contains { $0.name == "Urlaub Gardasee" })
+        let made = try await server.addTrip(name: "Test \(Date().timeIntervalSince1970)", separate: true, start: "2020-01-01", end: "2020-01-05", space: t.spaceId)
         try await server.change(trip: made, add: [t.id])
         let (trip, detail) = try await server.trip(made)
         XCTAssertEqual(trip.total, -t.amount)

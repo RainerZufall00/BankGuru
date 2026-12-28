@@ -22,14 +22,14 @@ struct OverviewScreen: View {
                                 NavigationLink(value: TripLink(id: t.id, name: t.name)) {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(t.name)
-                                        Text("\(Format.count(t.count, "Ausgabe", "Ausgaben")) zuordnen").font(.footnote).foregroundStyle(.secondary)
+                                        Text(tr("\(Format.count(t.count, "Ausgabe", "Ausgaben")) zuordnen")).font(.footnote).foregroundStyle(.secondary)
                                     }
                                 }
                             }
                         }
                     }
                     Spending(o: o)
-                    if !o.limits.isEmpty { Section("Monatslimits") { ForEach(o.limits, id: \.self) { LimitRow(limit: $0) } } }
+                    if !o.limits.isEmpty { Section(tr("Monatslimits")) { ForEach(o.limits, id: \.self) { LimitRow(limit: $0) } } }
                     if !o.coming.isEmpty { Coming(due: o.coming) }
                 }
                 .ideas(for: o.review)
@@ -50,9 +50,9 @@ struct DemoNote: View {
     var body: some View {
         Section {
             HStack {
-                Text("Demo mit erfundenen Daten")
+                Text(tr("Demo mit erfundenen Daten"))
                 Spacer()
-                Button("Beenden") { Task { await store.leave() } }.buttonStyle(.bordered)
+                Button(tr("Beenden")) { Task { await store.leave() } }.buttonStyle(.bordered)
             }
         }
     }
@@ -81,7 +81,7 @@ private struct MonthMenu: ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             @Bindable var store = store
             Menu {
-                Picker("Monat", selection: $store.month) {
+                Picker(tr("Monat"), selection: $store.month) {
                     ForEach(months, id: \.self) { Text(Format.month($0)).tag($0) }
                 }
             } label: {
@@ -96,7 +96,7 @@ private struct Hero: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(o.left < 0 ? "Mehr ausgegeben, als hereinkam" : "Noch übrig").foregroundStyle(.white.opacity(0.85))
+            Text(o.left < 0 ? tr("Mehr ausgegeben, als hereinkam") : tr("Noch übrig")).foregroundStyle(.white.opacity(0.85))
             Text(Format.euro(abs(o.left), whole: true)).font(.system(.largeTitle, weight: .semibold)).monospacedDigit()
             GeometryReader { room in
                 let whole = Double(max(1, max(o.earned, o.spent + max(0, o.saved))))
@@ -120,10 +120,10 @@ private struct Hero: View {
     }
 
     @ViewBuilder private var legend: some View {
-        Label("\(Format.euro(o.spent, whole: true)) ausgegeben", systemImage: "circle.fill").labelStyle(Dot(color: .mint))
+        Label(tr("\(Format.euro(o.spent, whole: true)) ausgegeben"), systemImage: "circle.fill").labelStyle(Dot(color: .mint))
         Spacer(minLength: 0)
         if o.saved > 0 {
-            Label("\(Format.euro(o.saved, whole: true)) gespart", systemImage: "circle.fill").labelStyle(Dot(color: .teal))
+            Label(tr("\(Format.euro(o.saved, whole: true)) gespart"), systemImage: "circle.fill").labelStyle(Dot(color: .teal))
         }
     }
 
@@ -144,7 +144,7 @@ private struct Spending: View {
     var body: some View {
         let top = Double(max(1, o.expense.map { max($0.amount, $0.normal ?? 0) }.max() ?? 1))
         Section {
-            if o.expense.isEmpty { Text("In diesem Monat gibt es noch keine Ausgaben.") }
+            if o.expense.isEmpty { Text(tr("In diesem Monat gibt es noch keine Ausgaben.")) }
             ForEach(o.expense) { g in
                 NavigationLink(value: Side(month: o.month, space: store.space, side: "expense", slice: g)) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -158,12 +158,12 @@ private struct Spending: View {
                 }
             }
         } header: {
-            Text("Wohin es ging")
+            Text(tr("Wohin es ging"))
         } footer: {
-            if o.expense.contains(where: { $0.normal != nil }) { Text("Der Strich zeigt deinen normalen Monat.") }
+            if o.expense.contains(where: { $0.normal != nil }) { Text(tr("Der Strich zeigt deinen normalen Monat.")) }
         }
         if !o.income.isEmpty {
-            Section("Woher es kam") {
+            Section(tr("Woher es kam")) {
                 ForEach(o.income) { g in
                     NavigationLink(value: Side(month: o.month, space: store.space, side: "income", slice: g)) {
                         Line(amount: Format.euro(g.amount, whole: true)) { Text(g.name) }
@@ -182,13 +182,13 @@ private struct LimitRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Line(amount: "\(Format.euro(limit.spent, whole: true)) von \(Format.euro(limit.limit, whole: true))") {
+            Line(amount: tr("\(Format.euro(limit.spent, whole: true)) von \(Format.euro(limit.limit, whole: true))")) {
                 Text(store.space == nil ? "\(limit.title), \(store.spaceName(limit.spaceId) ?? "")" : limit.title)
             }
             Bar(part: Double(limit.spent) / Double(max(1, limit.limit)), color: limit.isOver ? .above : .teal)
             Text(limit.isOver
-                ? "\(Format.euro(limit.spent - limit.limit, whole: true)) über dem Limit"
-                : "noch \(Format.euro(limit.limit - limit.spent, whole: true))")
+                ? tr("\(Format.euro(limit.spent - limit.limit, whole: true)) über dem Limit")
+                : tr("noch \(Format.euro(limit.limit - limit.spent, whole: true))"))
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
@@ -199,9 +199,9 @@ private struct Coming: View {
     let due: [Due]
 
     var body: some View {
-        Section("Kommt noch diesen Monat") {
+        Section(tr("Kommt noch diesen Monat")) {
             ForEach(due) { d in
-                Line(amount: (d.steady ? "" : "etwa ") + Format.euro(-d.amount)) {
+                Line(amount: d.steady ? Format.euro(-d.amount) : tr("etwa \(Format.euro(-d.amount))")) {
                     Text(Format.day(d.next)).foregroundStyle(.secondary)
                     Text(d.name).lineLimit(1)
                 }
@@ -225,7 +225,7 @@ private struct SliceScreen: View {
                         .textCase(nil)
                 }
                 if let trip = side.slice.tag {
-                    NavigationLink("Gesamtkosten ansehen", value: TripLink(id: trip, name: side.slice.name))
+                    NavigationLink(tr("Gesamtkosten ansehen"), value: TripLink(id: trip, name: side.slice.name))
                 }
             }
         }

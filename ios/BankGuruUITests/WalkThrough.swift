@@ -41,6 +41,38 @@ final class WalkThrough: XCTestCase {
         find(app.staticTexts["Adresse deines Servers"])
     }
 
+    /// The same in English, more quickly
+    @MainActor
+    func testEnglish() {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_GB"]
+        app.launch()
+        find(app.staticTexts["Address of your server"])
+        app.buttons["Try it without a server"].tap()
+        find(app.staticTexts["Demo with invented data"])
+        find(app.staticTexts["What was this?"])
+        shot("30-english-overview")
+        app.swipeUp()
+        shot("31-english-below")
+        app.tabBars.buttons["Transactions"].tap()
+        find(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Market Stall'")).firstMatch).tap()
+        find(app.navigationBars["Transaction"])
+        shot("32-english-transaction")
+        app.tabBars.buttons["Contracts"].tap()
+        find(app.staticTexts["Running costs"])
+        shot("33-english-contracts")
+        app.tabBars.buttons["Accounts"].tap()
+        find(app.staticTexts["Bank accounts"])
+        shot("34-english-accounts")
+        app.tabBars.buttons["More"].tap()
+        find(app.buttons["Trips and tags"])
+        shot("35-english-more")
+        app.buttons["Trips and tags"].tap()
+        find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lake Holiday'")).firstMatch).tap()
+        find(app.staticTexts["Booked before or after"])
+        shot("36-english-trip")
+    }
+
     @MainActor
     func testWholeApp() {
         continueAfterFailure = false

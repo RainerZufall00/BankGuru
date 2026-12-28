@@ -10,9 +10,9 @@ struct ReviewCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Was war das?").font(.headline)
+                Text(tr("Was war das?")).font(.headline)
                 Spacer()
-                if count > 1 { Button("Alle \(count)") { showsAll = true }.buttonStyle(.borderless) }
+                if count > 1 { Button(tr("Alle \(count)")) { showsAll = true }.buttonStyle(.borderless) }
             }
             ReviewButtons(booking: booking)
         }
@@ -42,13 +42,13 @@ private struct ReviewButtons: View {
                 ForEach(buttons(idea: idea, server: booking.suggestions)) { c in
                     Button { sort(c.id) } label: {
                         if c.id == idea?.id {
-                            Label(c.name, systemImage: "apple.intelligence").accessibilityHint("Vorschlag deines iPhones")
+                            Label(c.name, systemImage: "apple.intelligence").accessibilityHint(tr("Vorschlag deines iPhones"))
                         } else {
                             Text(c.name)
                         }
                     }
                 }
-                Button("Andere …") { choosing = true }
+                Button(tr("Andere …")) { choosing = true }
             }
             .buttonStyle(ChoiceStyle())
             .disabled(busy)
@@ -81,12 +81,12 @@ private struct ReviewList: View {
             let space = store.space
             Loaded(key: "open \(space ?? 0)") { try await $0.transactions(space: space, onlyOpen: true) } content: { page in
                 List(page.items) { b in Section { ReviewButtons(booking: b) }.listRowBackground(Color.peach) }
-                    .overlay { if page.items.isEmpty { ContentUnavailableView("Alles eingeordnet", systemImage: "checkmark.circle") } }
+                    .overlay { if page.items.isEmpty { ContentUnavailableView(tr("Alles eingeordnet"), systemImage: "checkmark.circle") } }
                     .ideas(for: page.items)
             }
-            .navigationTitle("Was war das?")
+            .navigationTitle(tr("Was war das?"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Fertig")) { dismiss() } } }
         }
     }
 }
@@ -99,7 +99,7 @@ struct CategoryPicker: View {
     @State private var search = ""
 
     var body: some View {
-        let income = [("income", "Einnahmen")], rest = [("expense", "Ausgaben"), ("saving", "Sparen & Anlegen")]
+        let income = [("income", tr("Einnahmen"))], rest = [("expense", tr("Ausgaben")), ("saving", tr("Sparen & Anlegen"))]
         let kinds = booking.amount > 0 ? income + rest : rest + income
         NavigationStack {
             List {
@@ -126,10 +126,10 @@ struct CategoryPicker: View {
                     }
                 }
             }
-            .searchable(text: $search, prompt: "Kategorie suchen")
-            .navigationTitle("Kategorie")
+            .searchable(text: $search, prompt: tr("Kategorie suchen"))
+            .navigationTitle(tr("Kategorie"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Abbrechen")) { dismiss() } } }
         }
     }
 }

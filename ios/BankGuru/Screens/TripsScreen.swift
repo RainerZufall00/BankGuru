@@ -26,14 +26,14 @@ struct TripsScreen: View {
         Loaded(key: "trips") { try await $0.trips() } content: { all in
             List {
                 if all.isEmpty {
-                    Text("Was zu einem Urlaub oder Projekt gehört, steht in der Übersicht als eigener Posten. Dein normaler Monat und deine Limits bleiben davon unberührt.")
+                    Text(tr("Was zu einem Urlaub oder Projekt gehört, steht in der Übersicht als eigener Posten. Dein normaler Monat und deine Limits bleiben davon unberührt."))
                 }
-                list("Urlaube und Projekte", all.filter(\.separate))
-                list("Tags", all.filter { !$0.separate })
+                list(tr("Urlaube und Projekte"), all.filter(\.separate))
+                list(tr("Tags"), all.filter { !$0.separate })
             }
         }
-        .toolbar { Button("Anlegen", systemImage: "plus") { adding = true } }
-        .navigationTitle("Urlaube und Tags")
+        .toolbar { Button(tr("Anlegen"), systemImage: "plus") { adding = true } }
+        .navigationTitle(tr("Urlaube und Tags"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $adding) { NewTrip() }
     }
@@ -89,7 +89,7 @@ struct TripScreen: View {
                     Suggestions(trip: trip, items: detail.around, during: false, change: change).id(detail.around)
                 }
                 if !detail.categories.isEmpty {
-                    Section("Wofür") {
+                    Section(tr("Wofür")) {
                         ForEach(detail.categories, id: \.self) { c in
                             VStack(alignment: .leading, spacing: 8) {
                                 Line(amount: Format.euro(c.amount)) { Text(c.name) }
@@ -102,13 +102,13 @@ struct TripScreen: View {
                 Section {
                     ForEach(detail.items) { b in
                         NavigationLink(value: b) { BookingRow(booking: b) }
-                            .swipeActions { Button("Entfernen", role: .destructive) { change([], [], [b.id]) } }
+                            .swipeActions { Button(tr("Entfernen"), role: .destructive) { change([], [], [b.id]) } }
                     }
-                    Button("Umsatz hinzufügen", systemImage: "plus") { searching = true }
+                    Button(tr("Umsatz hinzufügen"), systemImage: "plus") { searching = true }
                 } header: {
-                    Text("Umsätze")
+                    Text(tr("Umsätze"))
                 } footer: {
-                    Text("Auch Zahlungen von davor und danach gehören dazu, zum Beispiel der Flug oder eine Anzahlung.")
+                    Text(tr("Auch Zahlungen von davor und danach gehören dazu, zum Beispiel der Flug oder eine Anzahlung."))
                 }
             }
             .sheet(isPresented: $searching) { BookingSearch(trip: trip) { change([$0], [], []) } }
@@ -157,17 +157,17 @@ private struct Suggestions: View {
                 }
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
-            Button(chosen.isEmpty ? "Nichts davon gehört dazu" : "\(Format.count(chosen.count, "Umsatz", "Umsätze")) zuordnen") {
+            Button(chosen.isEmpty ? tr("Nichts davon gehört dazu") : tr("\(Format.count(chosen.count, "Umsatz", "Umsätze")) zuordnen")) {
                 sent = true
                 change(items.map(\.id).filter(chosen.contains), items.map(\.id).filter { !chosen.contains($0) }, [])
             }
             .disabled(sent)
         } header: {
-            Text(during ? "Gehört das dazu?" : "Davor oder danach gebucht")
+            Text(during ? tr("Gehört das dazu?") : tr("Davor oder danach gebucht"))
         } footer: {
             Text(items.contains { $0.spaceId != trip.spaceId }
-                ? "Was du nicht auswählst, wird nicht mehr vorgeschlagen. Was ein anderer Bereich bezahlt hat, wird für diesen freigegeben: Dort sind dann Name, Tag und Betrag zu sehen."
-                : "Was du nicht auswählst, wird nicht mehr vorgeschlagen.")
+                ? tr("Was du nicht auswählst, wird nicht mehr vorgeschlagen. Was ein anderer Bereich bezahlt hat, wird für diesen freigegeben: Dort sind dann Name, Tag und Betrag zu sehen.")
+                : tr("Was du nicht auswählst, wird nicht mehr vorgeschlagen."))
         }
     }
 }
@@ -185,8 +185,8 @@ private struct BookingSearch: View {
             List(found) { b in
                 Button { add(b.id); dismiss() } label: { BookingRow(booking: b).foregroundStyle(.primary) }
             }
-            .overlay { if found.isEmpty { ContentUnavailableView("Suche den Umsatz", systemImage: "magnifyingglass", description: Text("Das Datum spielt keine Rolle.")) } }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, Zweck oder Betrag")
+            .overlay { if found.isEmpty { ContentUnavailableView(tr("Suche den Umsatz"), systemImage: "magnifyingglass", description: Text(tr("Das Datum spielt keine Rolle."))) } }
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Name, Zweck oder Betrag"))
             .task(id: search) {
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled, let server = store.server else { return }
@@ -197,9 +197,9 @@ private struct BookingSearch: View {
                     }
                 }
             }
-            .navigationTitle("Umsatz hinzufügen")
+            .navigationTitle(tr("Umsatz hinzufügen"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Abbrechen")) { dismiss() } } }
         }
     }
 }
@@ -220,41 +220,41 @@ struct NewTrip: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Art", selection: $separate) {
-                        Text("Urlaub oder Projekt").tag(true)
-                        Text("Tag").tag(false)
+                    Picker(tr("Art"), selection: $separate) {
+                        Text(tr("Urlaub oder Projekt")).tag(true)
+                        Text(tr("Tag")).tag(false)
                     }
                     .pickerStyle(.segmented)
-                    TextField("Name", text: $name)
+                    TextField(tr("Name"), text: $name)
                 } footer: {
                     Text(separate
-                        ? "Zählt extra und lässt deinen normalen Monat unverändert."
-                        : "Fasst Umsätze zusammen. In der Übersicht ändert sich nichts.")
+                        ? tr("Zählt extra und lässt deinen normalen Monat unverändert.")
+                        : tr("Fasst Umsätze zusammen. In der Übersicht ändert sich nichts."))
                 }
                 if separate {
                     Section {
-                        Toggle("Zeitraum", isOn: $dated)
+                        Toggle(tr("Zeitraum"), isOn: $dated)
                         if dated {
-                            DatePicker("Erster Tag", selection: $start, displayedComponents: .date)
-                            DatePicker("Letzter Tag", selection: $end, in: start..., displayedComponents: .date)
+                            DatePicker(tr("Erster Tag"), selection: $start, displayedComponents: .date)
+                            DatePicker(tr("Letzter Tag"), selection: $end, in: start..., displayedComponents: .date)
                         }
                     } footer: {
-                        Text("BankGuru schlägt dann passende Ausgaben vor, auch von davor und danach.")
+                        Text(tr("BankGuru schlägt dann passende Ausgaben vor, auch von davor und danach."))
                     }
                 }
                 if let spaces = store.me?.spaces, spaces.count > 1 {
-                    Picker("Bereich", selection: $space) { ForEach(spaces) { Text($0.name).tag($0.id) } }
+                    Picker(tr("Bereich"), selection: $space) { ForEach(spaces) { Text($0.name).tag($0.id) } }
                 }
                 if let problem { Text(problem).foregroundStyle(.red) }
             }
             .onAppear { if space == 0 { space = store.space ?? store.me?.spaces.first?.id ?? 0 } }
             .onChange(of: start) { if end < start { end = start } }
-            .navigationTitle("Urlaub oder Tag")
+            .navigationTitle(tr("Urlaub oder Tag"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Abbrechen")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Anlegen", action: save).disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button(tr("Anlegen"), action: save).disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
@@ -289,12 +289,12 @@ struct TagSection: View {
         Section {
             ForEach(booking.tags) { t in
                 NavigationLink(t.name, value: TripLink(id: t.id, name: t.name))
-                    .swipeActions { Button("Entfernen", role: .destructive) { run { try await $0.change(trip: t.id, remove: [booking.id]) } } }
+                    .swipeActions { Button(tr("Entfernen"), role: .destructive) { run { try await $0.change(trip: t.id, remove: [booking.id]) } } }
             }
-            Button("Zuordnen") { choosing = true }
+            Button(tr("Zuordnen")) { choosing = true }
             if let problem { Text(problem).foregroundStyle(.red) }
         } header: {
-            Text("Urlaub oder Tag")
+            Text(tr("Urlaub oder Tag"))
         }
         .sheet(isPresented: $choosing) {
             TagPicker(booking: booking) { id in run { try await $0.change(trip: id, add: [booking.id]) } }
@@ -333,17 +333,17 @@ private struct TagPicker: View {
                         ForEach(free) { t in
                             Button { pick(t.id); dismiss() } label: { TripName(trip: t).foregroundStyle(.primary) }
                         }
-                        if free.isEmpty { Text("Lege unter „Mehr“ zuerst einen Urlaub oder Tag an.") }
+                        if free.isEmpty { Text(tr("Lege unter „Mehr“ zuerst einen Urlaub oder Tag an.")) }
                     } footer: {
                         if free.contains(where: { $0.spaceId != booking.spaceId }) {
-                            Text("Wählst du etwas aus einem anderen Bereich, wird der Umsatz dafür freigegeben. Zu sehen sind dort Name, Tag und Betrag.")
+                            Text(tr("Wählst du etwas aus einem anderen Bereich, wird der Umsatz dafür freigegeben. Zu sehen sind dort Name, Tag und Betrag."))
                         }
                     }
                 }
             }
-            .navigationTitle("Urlaub oder Tag")
+            .navigationTitle(tr("Urlaub oder Tag"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Abbrechen")) { dismiss() } } }
         }
     }
 }

@@ -3,7 +3,7 @@ import BankGuruKit
 import CryptoKit
 import SwiftUI
 
-let privacyPolicy = URL(string: "https://github.com/RainerZufall00/BankGuru/blob/HEAD/docs/datenschutz.md")!
+let privacyPolicy = URL(string: "https://github.com/RainerZufall00/BankGuru/blob/HEAD/docs/\(Texts.isGerman ? "datenschutz" : "privacy").md")!
 
 struct LoginView: View {
     @Environment(Store.self) private var store
@@ -20,18 +20,18 @@ struct LoginView: View {
             Form {
                 if !store.notice.isEmpty { Text(store.notice) }
                 if let found {
-                    Section("Server") {
+                    Section(tr("Server")) {
                         LabeledContent(found.address.host() ?? "") {
-                            Button("Ändern") { self.found = nil }
+                            Button(tr("Ändern")) { self.found = nil }
                         }
                     }
                     if !found.status.ready {
-                        Text("BankGuru ist dort noch nicht eingerichtet. Lege das erste Konto im Browser an.")
+                        Text(tr("BankGuru ist dort noch nicht eingerichtet. Lege das erste Konto im Browser an."))
                     } else {
                         if found.status.passwordLogin { passwordForm(found.address) }
                         if let provider = found.status.oidc {
                             Section {
-                                Button("Mit \(provider) anmelden") { run { try await logIn(found.address) } }
+                                Button(tr("Mit \(provider) anmelden")) { run { try await logIn(found.address) } }
                             }
                         }
                     }
@@ -41,18 +41,18 @@ struct LoginView: View {
                             .keyboardType(.URL)
                             .textContentType(.URL)
                             .onSubmit(connect)
-                        Button("Weiter", action: connect).disabled(typed.isEmpty)
+                        Button(tr("Weiter"), action: connect).disabled(typed.isEmpty)
                     } header: {
-                        Text("Adresse deines Servers")
+                        Text(tr("Adresse deines Servers"))
                     } footer: {
-                        Text("Die Adresse, unter der du BankGuru im Browser öffnest. Die App spricht nur mit diesem Server.")
+                        Text(tr("Die Adresse, unter der du BankGuru im Browser öffnest. Die App spricht nur mit diesem Server."))
                     }
                     Section {
-                        Button("Ohne Server ausprobieren") { run { await store.enterDemo() } }
+                        Button(tr("Ohne Server ausprobieren")) { run { await store.enterDemo() } }
                     } footer: {
-                        Text("Zeigt die App mit erfundenen Daten.")
+                        Text(tr("Zeigt die App mit erfundenen Daten."))
                     }
-                    Section { Link("Datenschutz", destination: privacyPolicy) }
+                    Section { Link(tr("Datenschutz"), destination: privacyPolicy) }
                 }
                 if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
             }
@@ -65,10 +65,10 @@ struct LoginView: View {
     }
 
     private func passwordForm(_ address: URL) -> some View {
-        Section("Anmelden") {
-            TextField("Name", text: $name).textContentType(.username)
-            SecureField("Passwort", text: $password).textContentType(.password)
-            Button("Anmelden") {
+        Section(tr("Anmelden")) {
+            TextField(tr("Name"), text: $name).textContentType(.username)
+            SecureField(tr("Passwort"), text: $password).textContentType(.password)
+            Button(tr("Anmelden")) {
                 run {
                     let token = try await Server(address: address).login(username: name, password: password)
                     password = ""

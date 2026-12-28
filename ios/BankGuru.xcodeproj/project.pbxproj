@@ -126,9 +126,10 @@
 				LastUpgradeCheck = 2600;
 			};
 			buildConfigurationList = B60000000000000000000071 /* Build configuration list for PBXProject "BankGuru" */;
-			developmentRegion = de;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				en,
 				de,
 				Base,
 			);

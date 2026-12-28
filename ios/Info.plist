@@ -14,7 +14,7 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>BankGuru verbindet sich mit deinem eigenen Server im Heimnetz.</string>
+	<string>BankGuru connects to your own server in your home network.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

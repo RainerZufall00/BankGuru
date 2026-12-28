@@ -12,17 +12,17 @@ struct MoreScreen: View {
         NavigationStack {
             Form {
                 Section {
-                    NavigationLink("Urlaube und Tags", value: TripsLink())
+                    NavigationLink(tr("Urlaube und Tags"), value: TripsLink())
                 }
                 Section {
-                    Toggle("Kategorien vorschlagen", isOn: $ideas.isOn).disabled(ideas.obstacle != nil)
+                    Toggle(tr("Kategorien vorschlagen"), isOn: $ideas.isOn).disabled(ideas.obstacle != nil)
                     if ideas.isOn, ideas.obstacle == nil {
                         Text(ideas.report).accessibilityIdentifier("ideas").font(.footnote).foregroundStyle(.secondary)
                     }
                 } header: {
-                    Text("KI auf dem iPhone")
+                    Text(tr("KI auf dem iPhone"))
                 } footer: {
-                    Text(ideas.obstacle ?? "Das Modell läuft auf diesem iPhone, deine Umsätze gehen dafür an keinen Dienst. Du entscheidest bei jedem Vorschlag selbst.")
+                    Text(ideas.obstacle ?? tr("Das Modell läuft auf diesem iPhone, deine Umsätze gehen dafür an keinen Dienst. Du entscheidest bei jedem Vorschlag selbst."))
                 }
                 if store.server?.isDemo == true {
                     DemoNote()
@@ -30,10 +30,10 @@ struct MoreScreen: View {
                     reminding
                     account
                 }
-                Section { Link("Datenschutz", destination: privacyPolicy) }
+                Section { Link(tr("Datenschutz"), destination: privacyPolicy) }
             }
             .bookingLinks()
-            .navigationTitle("Mehr")
+            .navigationTitle(tr("Mehr"))
             .onChange(of: reminders) { _, on in
                 if !on {
                     Reminders.isOn = false
@@ -45,30 +45,30 @@ struct MoreScreen: View {
                     }
                 }
             }
-            .confirmationDialog("Abmelden?", isPresented: $leaving) {
-                Button("Abmelden", role: .destructive) { Task { await store.leave() } }
+            .confirmationDialog(tr("Abmelden?"), isPresented: $leaving) {
+                Button(tr("Abmelden"), role: .destructive) { Task { await store.leave() } }
             }
         }
     }
 
     private var reminding: some View {
         Section {
-            Toggle("An offene Umsätze und Limits erinnern", isOn: $reminders)
+            Toggle(tr("An offene Umsätze und Limits erinnern"), isOn: $reminders)
         } footer: {
             Text(refused
-                ? "Erlaube BankGuru zuerst Mitteilungen in den Einstellungen des iPhones."
-                : "Wann die App im Hintergrund nachsieht, entscheidet iOS. Dein Server muss dafür erreichbar sein.")
+                ? tr("Erlaube BankGuru zuerst Mitteilungen in den Einstellungen des iPhones.")
+                : tr("Wann die App im Hintergrund nachsieht, entscheidet iOS. Dein Server muss dafür erreichbar sein."))
         }
     }
 
     private var account: some View {
         Section {
-            LabeledContent("Angemeldet als", value: store.me?.username ?? "")
-            LabeledContent("Server", value: store.server?.address.host() ?? "")
-            if let address = store.server?.address { Link("Im Browser öffnen", destination: address) }
-            Button("Abmelden", role: .destructive) { leaving = true }
+            LabeledContent(tr("Angemeldet als"), value: store.me?.username ?? "")
+            LabeledContent(tr("Server"), value: store.server?.address.host() ?? "")
+            if let address = store.server?.address { Link(tr("Im Browser öffnen"), destination: address) }
+            Button(tr("Abmelden"), role: .destructive) { leaving = true }
         } footer: {
-            Text("Regeln, Importe und neue Bankzugänge verwaltest du im Browser.")
+            Text(tr("Regeln, Importe und neue Bankzugänge verwaltest du im Browser."))
         }
     }
 }

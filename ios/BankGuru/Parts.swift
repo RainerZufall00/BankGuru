@@ -29,11 +29,11 @@ struct Loaded<Value: Sendable, Content: View>: View {
                     .safeAreaInset(edge: .top) { if let problem { Banner(text: problem) } }
             } else if let problem {
                 ContentUnavailableView {
-                    Label("Das hat nicht geklappt", systemImage: "wifi.exclamationmark")
+                    Label(tr("Das hat nicht geklappt"), systemImage: "wifi.exclamationmark")
                 } description: {
                     Text(problem)
                 } actions: {
-                    Button("Noch einmal versuchen") { Task { await run() } }
+                    Button(tr("Noch einmal versuchen")) { Task { await run() } }
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -146,12 +146,12 @@ struct SpaceMenu: ToolbarContent {
             @Bindable var store = store
             if let spaces = store.me?.spaces, spaces.count > 1 {
                 Menu {
-                    Picker("Bereich", selection: $store.space) {
+                    Picker(tr("Bereich"), selection: $store.space) {
                         ForEach(spaces) { Text($0.name).tag(Int?.some($0.id)) }
-                        Text("Alles").tag(Int?.none)
+                        Text(tr("Alles")).tag(Int?.none)
                     }
                 } label: {
-                    MenuTitle(text: store.space.flatMap(store.spaceName) ?? "Alles")
+                    MenuTitle(text: store.space.flatMap(store.spaceName) ?? tr("Alles"))
                 }
             }
         }

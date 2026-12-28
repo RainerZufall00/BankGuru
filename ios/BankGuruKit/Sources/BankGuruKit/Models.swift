@@ -36,7 +36,7 @@ public struct Limit: Codable, Sendable, Hashable {
     public let limit: Int
     public let spent: Int
     public var isOver: Bool { spent > limit }
-    public var title: String { name ?? "Alle Ausgaben" }
+    public var title: String { name ?? tr("Alle Ausgaben") }
 }
 
 public struct Due: Codable, Sendable, Identifiable {
@@ -65,9 +65,9 @@ public struct Trip: Codable, Sendable, Identifiable, Hashable {
 
     public var period: String {
         guard let from = start ?? first else { return "" }
-        guard let to = end ?? (start == nil ? last : nil) else { return "seit \(Format.fullDay(from))" }
+        guard let to = end ?? (start == nil ? last : nil) else { return tr("seit \(Format.fullDay(from))") }
         if from == to { return Format.fullDay(from) }
-        return "\(from.prefix(4) == to.prefix(4) ? Format.day(from) : Format.fullDay(from)) bis \(Format.fullDay(to))"
+        return tr("\(from.prefix(4) == to.prefix(4) ? Format.day(from) : Format.fullDay(from)) bis \(Format.fullDay(to))")
     }
 }
 
@@ -129,14 +129,14 @@ public struct Booking: Codable, Sendable, Identifiable, Hashable {
     public let suggestions: [Named]
     public let shownAmount: Int?
 
-    public var title: String { [payee, purpose].first { !$0.isEmpty } ?? "Ohne Namen" }
+    public var title: String { [payee, purpose].first { !$0.isEmpty } ?? tr("Ohne Namen") }
     /// Bookings that others have shared can be seen, not changed; the same goes for divided ones and transfers.
     public var canSort: Bool { shared == nil && splits.isEmpty && flow == "normal" }
     public var place: String {
-        if !splits.isEmpty { return "Aufgeteilt" }
-        if flow == "transfer" { return transferAccount.map { "Umbuchung, \($0)" } ?? "Umbuchung" }
-        if flow == "opening" { return "Anfangsbestand" }
-        return category ?? "Noch offen"
+        if !splits.isEmpty { return tr("Aufgeteilt") }
+        if flow == "transfer" { return transferAccount.map { tr("Umbuchung, \($0)") } ?? tr("Umbuchung") }
+        if flow == "opening" { return tr("Anfangsbestand") }
+        return category ?? tr("Noch offen")
     }
 }
 

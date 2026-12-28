@@ -22,16 +22,16 @@ struct FetchScreen: View {
                     Text(job.message)
                 } else if let job, job.state == "done" {
                     let new = job.result.new ?? 0
-                    Text(new > 0 ? "\(Format.count(new, "neuer Umsatz", "neue Umsätze"))." : "Alles auf dem neuesten Stand.")
+                    Text(new > 0 ? Format.count(new, "neuer Umsatz", "neue Umsätze") + "." : tr("Alles auf dem neuesten Stand."))
                     if let unsure = job.result.unsure, unsure > 0 {
-                        Text("\(Format.count(unsure, "Umsatz ist", "Umsätze sind")) möglicherweise doppelt. Prüfe das bitte im Browser.")
+                        Text(tr("\(Format.count(unsure, "Umsatz ist", "Umsätze sind")) möglicherweise doppelt. Prüfe das bitte im Browser."))
                     }
                 } else if let job, let prompt = job.prompt, prompt.id != answered {
                     question(prompt, job.id)
                 } else {
                     HStack(spacing: 12) {
                         ProgressView()
-                        Text(job?.message ?? "Abruf startet")
+                        Text(job?.message ?? tr("Abruf startet"))
                     }
                 }
                 ForEach(job?.notes ?? [], id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
@@ -40,7 +40,7 @@ struct FetchScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isOver ? "Fertig" : "Abbrechen") {
+                    Button(isOver ? tr("Fertig") : tr("Abbrechen")) {
                         if let job, !isOver, let server = store.server { Task { try? await server.cancel(job.id) } }
                         store.refresh()
                         dismiss()
@@ -58,24 +58,24 @@ struct FetchScreen: View {
             Section {
                 Label(prompt.text, systemImage: "iphone.gen3.badge.checkmark")
             } footer: {
-                Text("Wechsle dafür in die App deiner Bank und komm danach hierher zurück.")
+                Text(tr("Wechsle dafür in die App deiner Bank und komm danach hierher zurück."))
             }
         case "choose":
             Section(prompt.text) {
                 ForEach(prompt.options ?? [], id: \.value) { o in Button(o.label) { send(o.value, prompt, job) } }
             }
         case "accounts":
-            Text("Die Bank meldet ein neues Konto. Ordne es im Browser zu und rufe dort einmal ab.")
+            Text(tr("Die Bank meldet ein neues Konto. Ordne es im Browser zu und rufe dort einmal ab."))
         default:
             Section(prompt.text) {
                 if let image = prompt.image.flatMap(Self.picture) { image.resizable().scaledToFit().frame(maxWidth: 280) }
                 if prompt.kind == "pin" {
                     SecureField("PIN", text: $text)
                 } else {
-                    TextField(prompt.kind == "tan" ? "TAN oder Code" : "Nummer", text: $text)
+                    TextField(prompt.kind == "tan" ? tr("TAN oder Code") : tr("Nummer"), text: $text)
                         .keyboardType(.numberPad).textContentType(.oneTimeCode)
                 }
-                Button("Weiter") { send(text, prompt, job) }.disabled(text.isEmpty)
+                Button(tr("Weiter")) { send(text, prompt, job) }.disabled(text.isEmpty)
             }
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)

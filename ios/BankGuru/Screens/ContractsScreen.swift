@@ -14,23 +14,23 @@ struct ContractsScreen: View {
                 let monthly = -costs.reduce(0) { $0 + $1.monthly }
                 List {
                     if costs.isEmpty {
-                        Text("Noch keine Verträge erkannt. BankGuru findet sie, sobald eine Zahlung einige Male regelmäßig vorkommt.")
+                        Text(tr("Noch keine Verträge erkannt. BankGuru findet sie, sobald eine Zahlung einige Male regelmäßig vorkommt."))
                     } else {
                         Section {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(Format.euro(monthly)).font(.largeTitle.weight(.semibold)).monospacedDigit()
-                                Text("im Monat für \(Format.count(costs.count, "Vertrag", "Verträge")), \(Format.euro(monthly * 12, whole: true)) im Jahr")
+                                Text(tr("im Monat für \(Format.count(costs.count, "Vertrag", "Verträge")), \(Format.euro(monthly * 12, whole: true)) im Jahr"))
                                     .foregroundStyle(.secondary)
                             }
                             .accessibilityElement(children: .combine)
                         }
-                        Section("Laufende Kosten") { ForEach(costs) { ContractRow(c: $0) } }
+                        Section(tr("Laufende Kosten")) { ForEach(costs) { ContractRow(c: $0) } }
                     }
-                    if !income.isEmpty { Section("Regelmäßige Eingänge") { ForEach(income) { ContractRow(c: $0) } } }
+                    if !income.isEmpty { Section(tr("Regelmäßige Eingänge")) { ForEach(income) { ContractRow(c: $0) } } }
                 }
             }
             .toolbar { SpaceMenu() }
-            .navigationTitle("Verträge")
+            .navigationTitle(tr("Verträge"))
         }
     }
 }
@@ -39,15 +39,16 @@ private struct ContractRow: View {
     let c: Contract
 
     var body: some View {
-        let when = c.next.map { "nächste \(Format.day($0))" } ?? "zuletzt \(Format.fullDay(c.last))"
-        Line(amount: (c.steady ? "" : "etwa ") + Format.euro(abs(c.amount))) {
+        let when = c.next.map { tr("nächste \(Format.day($0))") } ?? tr("zuletzt \(Format.fullDay(c.last))")
+        Line(amount: c.steady ? Format.euro(abs(c.amount)) : tr("etwa \(Format.euro(abs(c.amount)))")) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(c.name)
                 Text([Format.rhythm(c.months), when, c.category].compactMap { $0 }.joined(separator: ", "))
                     .font(.footnote).foregroundStyle(.secondary)
                 if let change = c.change {
                     let more = c.amount < change.before
-                    Text("seit \(Format.fullDay(change.since)) \(Format.euro(abs(c.amount - change.before))) \(more ? "teurer" : "günstiger")")
+                    let since = Format.fullDay(change.since), by = Format.euro(abs(c.amount - change.before))
+                    Text(more ? tr("seit \(since) \(by) teurer") : tr("seit \(since) \(by) günstiger"))
                         .font(.footnote).foregroundStyle(more ? Color.above : Color.secondary)
                 }
             }

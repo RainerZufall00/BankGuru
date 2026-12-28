@@ -73,7 +73,7 @@ final class Store {
     func check(_ error: any Error) -> String? {
         if error is CancellationError { return nil }
         if let e = error as? ServerError, e.needsLogin {
-            Task { await leave("Deine Anmeldung ist abgelaufen. Bitte melde dich noch einmal an.") }
+            Task { await leave(tr("Deine Anmeldung ist abgelaufen. Bitte melde dich noch einmal an.")) }
             return nil
         }
         return error.localizedDescription

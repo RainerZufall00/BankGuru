@@ -66,7 +66,7 @@ public final class Server: @unchecked Sendable {
         let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
         if let code = items.first(where: { $0.name == "code" })?.value, !code.isEmpty { return code }
         let problem = items.first { $0.name == "fehler" }?.value
-        throw ServerError(message: problem ?? "Die Anmeldung hat nicht geklappt.", status: 400)
+        throw ServerError(message: problem ?? tr("Die Anmeldung hat nicht geklappt."), status: 400)
     }
 
     private func openSession(_ path: String, _ body: [String: String]) async throws -> String {
@@ -74,7 +74,7 @@ public final class Server: @unchecked Sendable {
         let headers = ["Set-Cookie": answer.value(forHTTPHeaderField: "Set-Cookie") ?? ""]
         let cookies = HTTPCookie.cookies(withResponseHeaderFields: headers, for: address)
         guard let token = cookies.first(where: { $0.name == Self.cookie })?.value, !token.isEmpty else {
-            throw ServerError(message: "Unter dieser Adresse antwortet kein BankGuru.", status: 0)
+            throw ServerError(message: tr("Unter dieser Adresse antwortet kein BankGuru."), status: 0)
         }
         return token
     }
@@ -170,7 +170,7 @@ public final class Server: @unchecked Sendable {
         do {
             return try Self.decoder.decode(T.self, from: data)
         } catch {
-            throw ServerError(message: "Die Antwort des Servers passt nicht zu dieser App. Aktualisiere beide auf den neuesten Stand.", status: 0)
+            throw ServerError(message: tr("Die Antwort des Servers passt nicht zu dieser App. Aktualisiere beide auf den neuesten Stand."), status: 0)
         }
     }
 
@@ -191,6 +191,7 @@ public final class Server: @unchecked Sendable {
         request.httpMethod = method
         request.httpShouldHandleCookies = false
         request.setValue("bankguru", forHTTPHeaderField: "X-Requested-With")
+        request.setValue(Texts.language, forHTTPHeaderField: "Accept-Language")
         if let token { request.setValue("\(Self.cookie)=\(token)", forHTTPHeaderField: "Cookie") }
         if let body {
             request.httpBody = try JSONEncoder().encode(body)
@@ -205,28 +206,29 @@ public final class Server: @unchecked Sendable {
             throw ServerError(message: Self.explain(error), status: 0)
         }
         guard let answer = answer as? HTTPURLResponse else {
-            throw ServerError(message: "Der Server ist nicht erreichbar.", status: 0)
+            throw ServerError(message: tr("Der Server ist nicht erreichbar."), status: 0)
         }
         if (300..<400).contains(answer.statusCode) {
-            let target = answer.value(forHTTPHeaderField: "Location").map { " Er verweist auf \($0)." } ?? ""
-            throw ServerError(message: "Der Server ist unter einer anderen Adresse zu erreichen.\(target)", status: answer.statusCode)
+            let target = answer.value(forHTTPHeaderField: "Location")
+            let text = target.map { tr("Der Server ist unter einer anderen Adresse zu erreichen. Er verweist auf \($0).") }
+            throw ServerError(message: text ?? tr("Der Server ist unter einer anderen Adresse zu erreichen."), status: answer.statusCode)
         }
         guard (200..<300).contains(answer.statusCode) else {
             struct Detail: Decodable { let detail: String }
             let detail = try? JSONDecoder().decode(Detail.self, from: data).detail
-            throw ServerError(message: detail ?? "Der Server meldet Fehler \(answer.statusCode).", status: answer.statusCode)
+            throw ServerError(message: detail ?? tr("Der Server meldet Fehler \(answer.statusCode)."), status: answer.statusCode)
         }
         return (data, answer)
     }
 
     private static func explain(_ error: URLError) -> String {
         switch error.code {
-        case .notConnectedToInternet: "Keine Verbindung. Bist du im WLAN zu Hause oder im VPN?"
+        case .notConnectedToInternet: tr("Keine Verbindung. Bist du im WLAN zu Hause oder im VPN?")
         case .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot,
              .serverCertificateNotYetValid, .secureConnectionFailed:
-            "Das Zertifikat des Servers wird nicht anerkannt."
-        case .appTransportSecurityRequiresSecureConnection: "Diese Adresse braucht https."
-        default: "Der Server ist nicht erreichbar. Bist du im WLAN zu Hause oder im VPN?"
+            tr("Das Zertifikat des Servers wird nicht anerkannt.")
+        case .appTransportSecurityRequiresSecureConnection: tr("Diese Adresse braucht https.")
+        default: tr("Der Server ist nicht erreichbar. Bist du im WLAN zu Hause oder im VPN?")
         }
     }
 }

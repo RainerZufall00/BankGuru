@@ -16,8 +16,8 @@ public struct Notices: Codable, Equatable, Sendable {
         var result: [Notice] = []
         if o.reviewCount > openCount {
             result.append(Notice(
-                id: "offen", title: "Was war das?",
-                text: Format.count(o.reviewCount, "Umsatz wartet", "Umsätze warten") + " auf eine Kategorie."))
+                id: "offen", title: tr("Was war das?"),
+                text: tr("\(Format.count(o.reviewCount, "Umsatz wartet", "Umsätze warten")) auf eine Kategorie.")))
         }
         openCount = o.reviewCount
         let over = o.limits.filter(\.isOver)
@@ -25,8 +25,8 @@ public struct Notices: Codable, Equatable, Sendable {
         let new = over.filter { !overLimits.contains("\(o.month)-\($0.spaceId)-\($0.categoryId ?? 0)") }
         if !new.isEmpty {
             result.append(Notice(
-                id: "limit", title: "Monatslimit erreicht",
-                text: "Über dem Limit: " + new.map(\.title).joined(separator: ", ")))
+                id: "limit", title: tr("Monatslimit erreicht"),
+                text: tr("Über dem Limit: \(new.map(\.title).joined(separator: ", "))")))
         }
         overLimits = keys
         return result

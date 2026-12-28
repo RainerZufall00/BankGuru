@@ -28,11 +28,11 @@ struct RootView: View {
             LoginView()
         } else {
             TabView {
-                Tab("Übersicht", systemImage: "chart.bar.xaxis") { OverviewScreen() }
-                Tab("Umsätze", systemImage: "list.bullet") { BookingsScreen() }
-                Tab("Verträge", systemImage: "repeat") { ContractsScreen() }
-                Tab("Konten", systemImage: "building.columns") { AccountsScreen() }
-                Tab("Mehr", systemImage: "ellipsis") { MoreScreen() }
+                Tab(tr("Übersicht"), systemImage: "chart.bar.xaxis") { OverviewScreen() }
+                Tab(tr("Umsätze"), systemImage: "list.bullet") { BookingsScreen() }
+                Tab(tr("Verträge"), systemImage: "repeat") { ContractsScreen() }
+                Tab(tr("Konten"), systemImage: "building.columns") { AccountsScreen() }
+                Tab(tr("Mehr"), systemImage: "ellipsis") { MoreScreen() }
             }
         }
     }

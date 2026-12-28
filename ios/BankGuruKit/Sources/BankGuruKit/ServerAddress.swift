@@ -14,16 +14,16 @@ public enum ServerAddress {
         }
         guard let parts = URLComponents(string: text), let scheme = parts.scheme?.lowercased(),
               ["http", "https"].contains(scheme), let host = parts.host, !host.isEmpty, parts.user == nil
-        else { throw Problem(errorDescription: "Diese Adresse ist nicht vollständig.") }
+        else { throw Problem(errorDescription: tr("Diese Adresse ist nicht vollständig.")) }
         // iOS itself only lets plain http through to addresses in the home network.
         if scheme == "http", !isHome(host: host) {
-            throw Problem(errorDescription: "Ohne https geht es nur im Heimnetz, über die IP-Adresse oder einen Namen, der auf .local endet.")
+            throw Problem(errorDescription: tr("Ohne https geht es nur im Heimnetz, über die IP-Adresse oder einen Namen, der auf .local endet."))
         }
         var clean = URLComponents()
         clean.scheme = scheme
         clean.host = host
         clean.port = parts.port
-        guard let url = clean.url else { throw Problem(errorDescription: "Diese Adresse ist nicht vollständig.") }
+        guard let url = clean.url else { throw Problem(errorDescription: tr("Diese Adresse ist nicht vollständig.")) }
         return url
     }
 
