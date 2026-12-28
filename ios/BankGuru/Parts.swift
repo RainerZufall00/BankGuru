@@ -33,7 +33,7 @@ struct Loaded<Value: Sendable, Content: View>: View {
                 } description: {
                     Text(problem)
                 } actions: {
-                    Button(tr("Noch einmal versuchen")) { Task { await run() } }
+                    Button(tr("Noch einmal versuchen")) { store.refresh() }
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -47,12 +47,13 @@ struct Loaded<Value: Sendable, Content: View>: View {
         let wanted = key
         do {
             let new = try await load(server)
-            guard wanted == key else { return }
+            // Another space or month was chosen meanwhile, and its answer may already be here.
+            guard !Task.isCancelled else { return }
             value = new
             shown = wanted
             problem = nil
         } catch {
-            if let text = store.check(error) { problem = text }
+            if !Task.isCancelled, let text = store.check(error) { problem = text }
         }
     }
 }

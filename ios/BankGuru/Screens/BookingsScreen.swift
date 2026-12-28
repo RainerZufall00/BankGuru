@@ -56,9 +56,11 @@ struct BookingsScreen: View {
         guard let server = store.server else { return }
         do {
             let page = try await server.transactions(space: store.space, search: search)
+            // The answer to an earlier search or space must not replace a newer one.
+            guard !Task.isCancelled else { return }
             (items, total, problem) = (page.items, page.total, nil)
         } catch {
-            if let text = store.check(error) { problem = text }
+            if !Task.isCancelled, let text = store.check(error) { problem = text }
         }
     }
 
