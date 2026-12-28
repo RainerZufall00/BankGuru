@@ -52,7 +52,11 @@ Trade Republic und Zero sind reine Depots. Dort reicht ein gelegentlicher Import
 - **comdirect** verlangt eine TAN pro Sitzung. Ohne Verlängerung endet sie [nach rund 20 Minuten](https://community.comdirect.de/t5/website-apps/rest-api-refresh-token/td-p/166426).
 - **Enable Banking** (PSD2) kann Girokonten im Hintergrund abrufen, mit neuer Freigabe etwa alle 180 Tage. Dafür laufen die Umsätze über einen Drittanbieter, und Depots gibt es dort nicht.
 
-**Vorschlag:** Standard ist der direkte Weg mit einem Knopf „Aktualisieren“ und kurzer Freigabe am Handy. Wem das zu lästig ist, der schaltet Enable Banking pro Konto dazu.
+**Entschieden:**
+- Braucht ein Zugang bei jedem Abruf eine Bestätigung, wird er **nur auf Knopfdruck** aktualisiert. BankGuru löst dort nie von selbst eine Freigabe aus.
+- Alle anderen Zugänge laufen automatisch im Hintergrund.
+- **Enable Banking ist fester Bestandteil**, nicht nur eine Notlösung. Pro Konto wählt man den Weg selbst.
+- Jedes Konto hat genau eine aktive Quelle, damit keine Dubletten entstehen. Bei der DKB geht z. B. das Girokonto automatisch über Enable Banking und das Depot auf Knopfdruck über FinTS.
 
 ### Allgemein
 
@@ -136,7 +140,8 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 
 **0. Machbarkeit klären**
 - FinTS-Produkt-ID beantragen und comdirect-API freischalten
-- Mit den echten Konten testen: DKB (auch Kreditkarte und Depot), comdirect, Volksbank
+- Enable Banking einrichten und mit DKB, comdirect und Volksbank testen, auch die Rückleitung zu einem Server im Heimnetz
+- Direkte Wege mit den echten Konten testen: DKB (auch Kreditkarte und Depot), comdirect, Volksbank
 - CSV-Exporte von Trade Republic und Zero sowie einen Actual-Export ansehen
 - *Fertig, wenn* für jedes Konto feststeht, welcher Weg funktioniert
 
@@ -150,9 +155,10 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 
 **2. Bankabruf**
 - FinTS für DKB und Volksbank, API für comdirect
+- Enable Banking für den Abruf im Hintergrund
+- Auswahl der Quelle pro Konto, Abruf auf Knopfdruck oder automatisch
 - Freigabe am Handy, Erinnerung an ablaufende Zugänge
 - Lernendes Modell
-- Optional Enable Banking für den Abruf im Hintergrund
 
 **3. Family**
 - Einladungen, gemeinsamer Bereich, Monatslimits, Freigabe einzelner Umsätze
@@ -186,7 +192,6 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 
 ## Offene Fragen
 
-1. Reicht Abruf per Knopfdruck mit Freigabe am Handy, oder soll es im Hintergrund über Enable Banking laufen?
-2. Welches iPhone ist vorhanden? Das lokale Modell braucht ein Gerät mit Apple Intelligence (ab iPhone 15 Pro).
-3. Worauf läuft der Container, z. B. NAS, Raspberry Pi oder Mini-PC?
-4. Bleibt der Name? „BankGuru“ liegt nah an „Finanzguru“, und „Bank“ ist als Bezeichnung in Deutschland geschützt (§ 39 KWG). Vor einer Veröffentlichung klären.
+1. Welches iPhone ist vorhanden? Das lokale Modell braucht ein Gerät mit Apple Intelligence (ab iPhone 15 Pro).
+2. Worauf läuft der Container, z. B. NAS, Raspberry Pi oder Mini-PC?
+3. Bleibt der Name? „BankGuru“ liegt nah an „Finanzguru“, und „Bank“ ist als Bezeichnung in Deutschland geschützt (§ 39 KWG). Vor einer Veröffentlichung klären.
