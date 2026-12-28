@@ -116,6 +116,13 @@ Bereiche stecken von Anfang an im Datenmodell, weil sie sich nachträglich nur s
 
 ## Oberfläche
 
+**Entschieden** (Stil „Geldfluss“, siehe Mockups):
+- **Startseite am Desktop:** Flussdiagramm von den Einnahmen zu den Kategorien
+- **Startseite am Handy:** kein Flussdiagramm, sondern Restbetrag, offene Umsätze und Kategorien als Balken (Entwurf, noch zu bestätigen)
+- **Umsätze:** Liste mit Suche, Filter und Detailbereich, der jede Kategorie begründet
+- **„Was war das?“:** ungeklärte Umsätze mit einem Tipp einordnen
+
+Seiten im Überblick:
 - **Übersicht:** Einnahmen, Ausgaben und Saldo des Monats, Vergleich zum Vormonat, größte Kategorien
 - **Umsätze:** Suche, Filter, Kategorie mit einem Klick ändern und daraus eine Regel machen
 - **Auswertung:** Verlauf je Kategorie und Händler
