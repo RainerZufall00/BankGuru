@@ -2,6 +2,7 @@
 const { spawn } = require('node:child_process')
 const { once } = require('node:events')
 const assert = require('node:assert')
+const fs = require('node:fs')
 const path = require('node:path')
 const { chromium } = require('playwright')
 
@@ -18,7 +19,7 @@ async function main() {
     browser = await chromium.launch()
     const problems = []
     const open = async (options) => {
-      const context = await browser.newContext(options)
+      const context = await browser.newContext({ locale: 'de-DE', ...options })
       const page = await context.newPage()
       page.setDefaultTimeout(8000)
       page.on('pageerror', (e) => problems.push(e.message))
@@ -37,12 +38,21 @@ async function main() {
     const step = (text) => console.log('✓', text)
 
     await p.goto(base)
+    await p.getByText('Aus einer Sicherung wiederherstellen').click()
+    await p.route('**/api/backup/restore', (route) => route.fulfill({ json: { ok: true } })) // the real one comes at the end
+    await p.getByLabel('Datei der Sicherung').setInputFiles({ name: 'x.backup', mimeType: 'application/octet-stream', buffer: Buffer.from('x') })
+    await p.getByLabel('Passwort der Sicherung').fill('geheim')
+    await shot('setup')
+    await button('Wiederherstellen').click()
+    await p.getByText('Alles ist wiederhergestellt.').waitFor()
+    await p.unroute('**/api/backup/restore')
+    await p.reload()
     await p.getByLabel('Name').fill('anna')
-    await p.getByLabel('Passwort').fill('kurz')
+    await p.getByLabel('Passwort', { exact: true }).fill('kurz')
     await button('Loslegen').click()
     assert.match(await p.getByRole('alert').innerText(), /10 Zeichen/)
     problems.length = 0 // the browser logs the refused request
-    await p.getByLabel('Passwort').fill('ein langes Passwort')
+    await p.getByLabel('Passwort', { exact: true }).fill('ein langes Passwort')
     await button('Loslegen').click()
     await p.getByText('Womit möchtest du anfangen?').waitFor()
     await shot('welcome')
@@ -369,6 +379,59 @@ async function main() {
     await shot('phone-accounts', m)
     step('Handy, zweite Person sieht nichts Privates')
 
+    await english(await open({ viewport: { width: 1360, height: 900 }, locale: 'en-GB' }), shot)
+    assert.equal(problems.length, 1, 'only the refused login')
+    problems.length = 0
+    step('Alles auf Englisch')
+
+    await p.goto(base + '/mehr/daten')
+    const saved = async (click) => {
+      const [file] = await Promise.all([p.waitForEvent('download'), click()])
+      return { name: file.suggestedFilename(), data: fs.readFileSync(await file.path()) }
+    }
+    const csvFile = await saved(() => p.getByRole('link', { name: 'Umsätze als CSV' }).click())
+    assert.match(csvFile.name, /\.csv$/)
+    assert.match(csvFile.data.toString(), /^\ufeffdate,account,payee/)
+    const all = JSON.parse((await saved(() => p.getByRole('link', { name: 'Alles als JSON' }).click())).data)
+    assert.equal(all.format, 'bankguru-export')
+    await p.getByLabel('Passwort für die Sicherung').fill('sicher und lang')
+    await p.getByLabel('Passwort wiederholen').fill('sicher und kurz')
+    await p.getByText('Die beiden Passwörter sind verschieden.').waitFor()
+    assert(await button('Sicherung herunterladen').isDisabled())
+    await p.getByLabel('Passwort wiederholen').fill('sicher und lang')
+    await shot('backup')
+    const backup = await saved(() => button('Sicherung herunterladen').click())
+    assert.match(backup.name, /^bankguru-.*\.backup$/)
+    step('Export und Sicherung')
+
+    await p.goto(base + '/mehr/import')
+    await p.locator('input[type=file]').nth(3).setInputFiles({ name: csvFile.name, mimeType: 'text/csv', buffer: csvFile.data })
+    assert(await p.getByLabel(/Kategorien aus der Datei übernehmen/).isChecked())
+    assert.match(await p.getByLabel('Ziel für DKB Giro').inputValue(), /^link:/)
+    await shot('own-file')
+    await button('Importieren').click()
+    await p.getByText('Import fertig').waitFor()
+    assert.match(await p.locator('.box').innerText(), /kannte BankGuru schon/)
+    await p.goto(base + '/konten')
+    await button('Konto anlegen').click()
+    await dialog.getByLabel('Name').fill('Nach der Sicherung')
+    await button('Speichern', dialog).click()
+    await p.getByText('Nach der Sicherung').waitFor()
+    await p.goto(base + '/mehr/daten')
+    await p.getByLabel('Datei der Sicherung').setInputFiles({ name: backup.name, mimeType: 'application/octet-stream', buffer: backup.data })
+    await p.getByLabel('Passwort der Sicherung').fill('sicher und lang')
+    await button('Wiederherstellen').click()
+    await button('Ersetzen', dialog).click()
+    await p.getByLabel('Name').fill('anna')
+    await p.getByLabel('Passwort', { exact: true }).fill('ein langes Passwort')
+    await button('Anmelden').click()
+    await p.locator('.more-body').waitFor()
+    await p.goto(base + '/konten')
+    await p.getByText('Bankzugänge').waitFor()
+    assert.equal(await p.getByText('Nach der Sicherung').count(), 0)
+    await p.getByText('Trade Republic').first().waitFor()
+    step('Eigene Datei wieder einlesen, Sicherung zurückspielen')
+
     assert.deepEqual(problems, [])
   } catch (e) {
     for (const context of browser?.contexts() ?? []) for (const page of context.pages()) {
@@ -380,6 +443,56 @@ async function main() {
     server.kill()
   }
 }
+/** Opens every page in English and looks for German texts that are left. */
+async function english(p, shot) {
+  const { english } = await import(path.join(root, 'frontend/src/english.ts'))
+  const german = new Set(Object.keys(english).filter((k) => english[k] !== k && !k.includes('{')))
+  const look = async (name) => {
+    await shot('en-' + name, p)
+    const texts = await p.evaluate(() => {
+      const found = []
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) found.push(walk.currentNode.data.trim())
+      for (const e of document.querySelectorAll('[aria-label],[placeholder]')) found.push(e.getAttribute('aria-label'), e.getAttribute('placeholder'))
+      return found
+    })
+    // Accounts keep the names that they were given.
+    const left = texts.filter((x) => (german.has(x) && !['Girokonto', 'Depot'].includes(x)) || /\d,\d\d\s*€|„/.test(x))
+    assert.deepEqual(left, [], `German on ${name}: ${left}`)
+  }
+  await p.goto(base)
+  await look('login')
+  await p.getByLabel('Name').fill('anna')
+  await p.getByLabel('Password').fill('wrong password')
+  await p.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await p.getByText('The name or password is wrong.').waitFor()
+  await p.getByLabel('Password').fill('ein langes Passwort')
+  await p.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await p.getByText('Accounts and portfolios').waitFor()
+  await look('overview')
+  await p.goto(base + '/umsaetze')
+  await p.locator('.tx tbody tr').first().click()
+  await p.locator('.detail h2').waitFor()
+  await look('transactions')
+  await p.goto(base + '/vertraege')
+  await p.locator('.contracts button').first().click()
+  await look('contracts')
+  await p.goto(base + '/konten')
+  await p.getByText('Bank connections').waitFor()
+  await look('accounts')
+  await p.getByRole('button', { name: 'Connect a bank' }).click()
+  await look('connect')
+  for (const page of ['urlaube', 'regeln', 'kategorien', 'import', 'daten', 'bereiche', 'zugang']) {
+    await p.goto(`${base}/mehr/${page}`)
+    await p.locator('.more-body').waitFor()
+    await look(page)
+  }
+  await p.getByLabel('Sprache / Language').selectOption('de')
+  await p.getByRole('heading', { name: 'Mein Zugang' }).or(p.getByText('Angemeldet als')).first().waitFor()
+  await p.goto(base)
+  await p.getByText('Konten und Depots').waitFor()
+}
+
 main().catch((e) => {
   console.error(e.message)
   process.exit(1)

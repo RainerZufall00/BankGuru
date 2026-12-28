@@ -18,7 +18,8 @@ from ..categorize import defaults, rules
 from ..categorize.text import strip_masked_iban
 from ..db import tx
 from ..ingest import Booking, same_from_other_source
-from . import broken_files_as
+from ..texts import tr
+from . import broken_files_as, extras
 
 MAX_DB_BYTES = 500 * 1024 * 1024
 # The database stores rule fields under internal names.
@@ -203,7 +204,7 @@ def preview(data: bytes) -> dict:
             )
         except (rules.RuleError, KeyError, TypeError, AttributeError) as e:
             reason = str(e) if isinstance(e, rules.RuleError) else "Die Regel hat ein unbekanntes Format."
-            refused.append({"id": row["id"], "text": _rough_text(export, row, names), "reason": reason})
+            refused.append({"id": row["id"], "text": _rough_text(export, row, names), "reason": tr(reason)})
     days = [_day(t["date"]) for t in export.transactions if not export.is_opening(t)]
     accounts = []
     for a in export.accounts:
@@ -252,9 +253,9 @@ def _rough_text(export: Export, row: dict, names: dict) -> str:
                 for v in (value if isinstance(value, list) else [value])
             ]
             parts.append(f"{field} {c['op']} {', '.join(map(str, shown))}".strip())
-        return "; ".join(parts) or "ohne Bedingung"
+        return "; ".join(parts) or tr("ohne Bedingung")
     except (ValueError, KeyError, TypeError, AttributeError):
-        return "nicht lesbar"
+        return tr("nicht lesbar")
 
 
 def run(conn, data: bytes, import_id: int, accounts: list[dict], cutoff: str | None, rule_ids: set[str]) -> dict:
@@ -327,13 +328,6 @@ def run(conn, data: bytes, import_id: int, accounts: list[dict], cutoff: str | N
 
 
 def _categories(conn, export: Export, space_id: int, import_id: int) -> dict[str, int]:
-    """Maps Actual's categories to those of the space, creating what is missing.
-
-    A default category that means the same takes over the user's own name.
-    """
-    have = [dict(r) for r in conn.execute("SELECT * FROM categories WHERE space_id = ?", (space_id,))]
-    result: dict[str, int] = {}
-    used: set[int] = set()
     wanted = []
     for cid, c in export.categories.items():
         group = export.groups.get(c["cat_group"], "")
@@ -343,38 +337,7 @@ def _categories(conn, export: Export, space_id: int, import_id: int) -> dict[str
         if kind == "expense" and defaults.guess_key(group, "expense") == "saving":
             kind = "saving"
         wanted.append((cid, c["name"].strip(), kind))
-    for cid, name, kind in wanted:  # same names first, they must not lose their place to a lookalike
-        same = next(
-            (
-                h
-                for h in have
-                if h["name"].lower() == name.lower() and (h["kind"] == "income") == (kind == "income")
-            ),
-            None,
-        )
-        if same:
-            result[cid] = same["id"]
-            used.add(same["id"])
-    for cid, name, kind in wanted:
-        if cid in result:
-            continue
-        key = defaults.guess_key(name, kind)
-        like = next((h for h in have if key and h["key"] == key and h["id"] not in used), None)
-        if like and like["import_id"] is None and not _in_use(conn, like["id"]):
-            conn.execute("UPDATE categories SET name = ? WHERE id = ?", (name, like["id"]))
-            result[cid] = like["id"]
-        else:
-            result[cid] = conn.execute(
-                """INSERT INTO categories (space_id, name, kind, sort, import_id)
-                   VALUES (?, ?, ?, 100, ?)""",
-                (space_id, name, kind, import_id),
-            ).lastrowid
-        used.add(result[cid])
-    return result
-
-
-def _in_use(conn, category_id: int) -> bool:
-    return bool(conn.execute("SELECT 1 FROM transactions WHERE category_id = ?", (category_id,)).fetchone())
+    return extras.categories(conn, wanted, space_id, import_id, rename=True)
 
 
 def _transaction(conn, export, t: dict, account_id: int, categories: dict, import_id: int, linked: bool) -> int:

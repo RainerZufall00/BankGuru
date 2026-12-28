@@ -10,6 +10,8 @@ from datetime import date, timedelta
 
 import regex
 
+from ..texts import pick
+
 FIELDS = {
     "payee": "text",
     "imported_payee": "text",
@@ -263,50 +265,60 @@ def apply(ranked: list[dict], tx: dict) -> dict:
 
 
 _FIELD_TEXT = {
-    "payee": "Empfänger", "imported_payee": "Empfänger laut Bank", "notes": "Verwendungszweck", "amount": "Betrag",
-    "date": "Datum", "account": "Konto", "category": "Kategorie",
+    "payee": ("Empfänger", "Payee"), "imported_payee": ("Empfänger laut Bank", "Payee according to the bank"),
+    "notes": ("Verwendungszweck", "Purpose"), "amount": ("Betrag", "Amount"), "date": ("Datum", "Date"),
+    "account": ("Konto", "Account"), "category": ("Kategorie", "Category"),
 }  # fmt: skip
 _OP_TEXT = {
-    "is": "ist", "isNot": "ist nicht", "oneOf": "ist", "notOneOf": "ist nicht", "contains": "enthält",
-    "doesNotContain": "enthält nicht", "matches": "passt auf", "hasTags": "hat", "hasAnyTag": "hat",
-    "isapprox": "ist etwa", "gt": "über", "gte": "ab", "lt": "unter", "lte": "bis",
+    "is": ("ist", "is"), "isNot": ("ist nicht", "is not"), "oneOf": ("ist", "is"), "notOneOf": ("ist nicht", "is not"),
+    "contains": ("enthält", "contains"), "doesNotContain": ("enthält nicht", "does not contain"),
+    "matches": ("passt auf", "matches"), "hasTags": ("hat", "has"), "hasAnyTag": ("hat", "has"),
+    "isapprox": ("ist etwa", "is about"), "gt": ("über", "over"), "gte": ("ab", "from"),
+    "lt": ("unter", "under"), "lte": ("bis", "up to"),
 }  # fmt: skip
+
+
+def _quote(text) -> str:
+    return pick(f"„{text}“", f"“{text}”")
 
 
 def _show(field: str, value, names: dict) -> str:
     if field == "amount":
-        return f"{value / 100:,.2f} €".translate(str.maketrans(",.", ".,"))
+        number = f"{abs(value) / 100:,.2f}"
+        german = number.translate(str.maketrans(",.", ".,"))
+        return ("-" if value < 0 else "") + pick(f"{german} €", f"€{number}")
     if FIELDS[field] == "id":
-        return f"„{names.get((field, value), '?')}“"
-    return f"„{value}“"
+        return _quote(names.get((field, value), "?"))
+    return _quote(value)
 
 
 def describe(rule: dict, names: dict) -> str:
     """'Empfänger enthält „rewe“ und Betrag unter -10,00 €'. names maps (field, id) to a name."""
+    either, both = pick(" oder ", " or "), pick(" und ", " and ")
     parts = []
     for c in rule["conditions"]:
         field, value = c["field"], c["value"]
         if c["op"] == "isbetween":
             low, high = sorted((value["num1"], value["num2"]))
-            text = f"zwischen {_show(field, low, names)} und {_show(field, high, names)}"
+            text = pick("zwischen ", "between ") + _show(field, low, names) + both + _show(field, high, names)
         else:
             shown = value if isinstance(value, list) else [value]
-            text = f"{_OP_TEXT[c['op']]} {' oder '.join(_show(field, v, names) for v in shown)}"
-        parts.append(f"{_FIELD_TEXT[field]} {text}")
-    return (" oder " if rule["conditions_op"] == "or" else " und ").join(parts)
+            text = f"{pick(*_OP_TEXT[c['op']])} {either.join(_show(field, v, names) for v in shown)}"
+        parts.append(f"{pick(*_FIELD_TEXT[field])} {text}")
+    return (either if rule["conditions_op"] == "or" else both).join(parts)
 
 
 def effect(rule: dict, names: dict) -> str:
     parts = []
     for a in rule["actions"]:
         if a["op"] == "set" and a["field"] == "category":
-            parts.append(names.get(("category", a["value"]), "gelöschte Kategorie"))
+            parts.append(names.get(("category", a["value"]), pick("gelöschte Kategorie", "deleted category")))
         elif a["op"] == "set" and a["field"] == "payee":
-            parts.append(f"Empfänger „{a['value']}“")
+            parts.append(f"{pick('Empfänger', 'payee')} {_quote(a['value'])}")
         elif a["op"] == "set" and a["field"] == "notes":
-            parts.append(f"Notiz „{a['value']}“")
+            parts.append(f"{pick('Notiz', 'note')} {_quote(a['value'])}")
         elif a["op"] in ("append-notes", "prepend-notes"):
-            parts.append(f"Notiz ergänzen: „{a['value']}“")
+            parts.append(f"{pick('Notiz ergänzen:', 'add to the note:')} {_quote(a['value'])}")
     if any(a["op"] == "set-split-amount" for a in rule["actions"]):
-        return "Aufteilen: " + ", ".join(dict.fromkeys(parts))
+        return pick("Aufteilen: ", "Split: ") + ", ".join(dict.fromkeys(parts))
     return ", ".join(parts)

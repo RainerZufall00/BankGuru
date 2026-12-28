@@ -25,6 +25,12 @@ def _scrypt(password: str, salt: bytes) -> bytes:
         return hashlib.scrypt(password.encode(), salt=salt, **_SCRYPT)
 
 
+def file_key(password: str, salt: bytes) -> bytes:
+    """Four times the work of a login, because a copied file can be attacked without any limit."""
+    with _few_at_once:
+        return hashlib.scrypt(password.encode(), salt=salt, n=2**17, r=8, p=1, maxmem=256 * 1024 * 1024, dklen=32)
+
+
 def hash_password(password: str) -> str:
     salt = os.urandom(16)
     return base64.b64encode(salt + _scrypt(password, salt)).decode()
@@ -67,14 +73,33 @@ def end_session(conn, token: str | None) -> None:
     conn.execute("DELETE FROM sessions WHERE token_hash = ?", (_digest(token or ""),))
 
 
+def key_path():
+    return settings.config_dir / "bankguru.key"
+
+
 @cache
 def _fernet() -> Fernet:
-    path = settings.config_dir / "bankguru.key"
+    path = key_path()
     if not path.exists():
         settings.config_dir.mkdir(parents=True, exist_ok=True)
         with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
             f.write(Fernet.generate_key())
     return Fernet(path.read_bytes().strip())
+
+
+def read_key() -> bytes:
+    _fernet()  # creates it, if nothing was encrypted yet
+    return key_path().read_bytes().strip()
+
+
+def replace_key(key: bytes) -> None:
+    settings.config_dir.mkdir(parents=True, exist_ok=True)
+    new = key_path().with_suffix(".new")
+    new.unlink(missing_ok=True)
+    with os.fdopen(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+        f.write(key)
+    new.replace(key_path())
+    _fernet.cache_clear()
 
 
 def encrypt(value) -> str:

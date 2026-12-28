@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { change, type Contract, useApi } from '../api'
 import { day, eur, fullDay, plural, rhythms } from '../format'
+import { tr } from '../i18n'
 import { Button, Dialog, Field, Form, Link, Problem, useAction } from '../ui'
 import { useView } from '../view'
 
@@ -22,23 +23,23 @@ export function Contracts() {
         <button key={c.id} type="button" onClick={() => setPicked(c)}>
           <span className="grow">
             <strong>{c.name}</strong>
-            <small>{[rhythms[c.months], c.next ? `nächste ${day(c.next)}` : `zuletzt ${fullDay(c.last)}`, c.category, home(c)].filter(Boolean).join(' · ')}</small>
-            {c.change && !c.ended && <span className="tag open">seit {fullDay(c.change.since)} {eur(Math.abs(c.amount - c.change.before))} {c.amount < c.change.before ? 'teurer' : 'günstiger'}</span>}
+            <small>{[rhythms[c.months], c.next ? tr('nächste {0}', day(c.next)) : tr('zuletzt {0}', fullDay(c.last)), c.category, home(c)].filter(Boolean).join(' · ')}</small>
+            {c.change && !c.ended && <span className="tag open">{tr('seit {0} {1} {2}', fullDay(c.change.since), eur(Math.abs(c.amount - c.change.before)), c.amount < c.change.before ? tr('teurer') : tr('günstiger'))}</span>}
           </span>
-          <span className="right num">{!c.steady && 'etwa '}{eur(Math.abs(c.amount))}{c.months > 1 && <small>{eur(Math.abs(c.monthly))} im Monat</small>}</span>
+          <span className="right num">{!c.steady && tr('etwa') + ' '}{eur(Math.abs(c.amount))}{c.months > 1 && <small>{tr('{0} im Monat', eur(Math.abs(c.monthly)))}</small>}</span>
         </button>
       ))}
     </div>
   )
   return (
     <main className="page narrow">
-      <h1>Verträge</h1>
-      {costs.length > 0 && <p><span className="amount">{eur(monthly)}</span> <span className="muted">im Monat für {plural(costs.length, 'Vertrag', 'Verträge')}, {eur(monthly * 12, true)} im Jahr</span></p>}
-      {costs.length ? list(costs) : <p>Noch keine Verträge erkannt. BankGuru findet sie, sobald eine Zahlung einige Male regelmäßig vorkommt.</p>}
-      {income.length > 0 && <section><h2>Regelmäßige Eingänge</h2>{list(income)}</section>}
-      {ended.length > 0 && <details><summary>{plural(ended.length, 'beendeter Vertrag', 'beendete Verträge')}</summary>{list(ended)}</details>}
-      {hidden.length > 0 && <details><summary>{plural(hidden.length, 'ausgeblendeter Eintrag', 'ausgeblendete Einträge')}</summary>{list(hidden)}</details>}
-      <p className="hint">Fehlt einer? Öffne den Umsatz und wähle „Ist ein Vertrag“.</p>
+      <h1>{tr('Verträge')}</h1>
+      {costs.length > 0 && <p><span className="amount">{eur(monthly)}</span> <span className="muted">{tr('im Monat für {0}, {1} im Jahr', plural(costs.length, tr('Vertrag'), tr('Verträge')), eur(monthly * 12, true))}</span></p>}
+      {costs.length ? list(costs) : <p>{tr('Noch keine Verträge erkannt. BankGuru findet sie, sobald eine Zahlung einige Male regelmäßig vorkommt.')}</p>}
+      {income.length > 0 && <section><h2>{tr('Regelmäßige Eingänge')}</h2>{list(income)}</section>}
+      {ended.length > 0 && <details><summary>{plural(ended.length, tr('beendeter Vertrag'), tr('beendete Verträge'))}</summary>{list(ended)}</details>}
+      {hidden.length > 0 && <details><summary>{plural(hidden.length, tr('ausgeblendeter Eintrag'), tr('ausgeblendete Einträge'))}</summary>{list(hidden)}</details>}
+      <p className="hint">{tr('Fehlt einer? Öffne den Umsatz und wähle „Ist ein Vertrag“.')}</p>
       {picked && <ContractDialog c={picked} onClose={() => setPicked(null)} />}
     </main>
   )
@@ -58,12 +59,12 @@ function ContractDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
         <div className="rows small">
           {[...c.payments].reverse().slice(0, 6).map((p, i) => <div key={i}><span className="grow">{fullDay(p.date)}</span><span className="num">{eur(p.amount)}</span></div>)}
         </div>
-        <p className="muted">{plural(c.count, 'Zahlung', 'Zahlungen')} über {c.account}. <Link to={`/umsaetze?id=${c.id}`}>Letzten Umsatz öffnen</Link></p>
-        <Field label="Name">{(id) => <input id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-        <Field label="Wird gezahlt">{(id) => <select id={id} value={months} onChange={(e) => setMonths(Number(e.target.value))}>{Object.entries(rhythms).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
+        <p className="muted">{tr('{0} über {1}.', plural(c.count, tr('Zahlung'), tr('Zahlungen')), c.account)}{' '}<Link to={`/umsaetze?id=${c.id}`}>{tr('Letzten Umsatz öffnen')}</Link></p>
+        <Field label={tr('Name')}>{(id) => <input id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+        <Field label={tr('Wird gezahlt')}>{(id) => <select id={id} value={months} onChange={(e) => setMonths(Number(e.target.value))}>{Object.entries(rhythms).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
         <div className="actions">
-          <Button look="main" type="submit" disabled={busy}>{c.hidden ? 'Wieder anzeigen' : 'Speichern'}</Button>
-          {!c.hidden && <button type="button" className="text-button" disabled={busy} onClick={() => save(true)}>Ist kein Vertrag</button>}
+          <Button look="main" type="submit" disabled={busy}>{c.hidden ? tr('Wieder anzeigen') : tr('Speichern')}</Button>
+          {!c.hidden && <button type="button" className="text-button" disabled={busy} onClick={() => save(true)}>{tr('Ist kein Vertrag')}</button>}
         </div>
       </Form>
     </Dialog>

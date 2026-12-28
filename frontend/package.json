@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "check": "tsc --noEmit"
+    "build": "tsc --noEmit && node check-texts.mjs && vite build",
+    "check": "tsc --noEmit && node check-texts.mjs"
   },
   "dependencies": {
     "@fontsource/outfit": "^6.0.0",

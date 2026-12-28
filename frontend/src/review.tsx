@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { change, type Category, type Tx, useApi } from './api'
-import { day, eur, fullDay, plural, signed } from './format'
+import { count as number, day, eur, fullDay, plural, signed } from './format'
+import { tr } from './i18n'
 import { Button, Link, useAction, useToast } from './ui'
 
 export function CategoryOptions({ categories, amount }: { categories: Category[]; amount: number }) {
   // The likelier side first.
   const sides = amount > 0 ? (['income', 'expense', 'saving'] as const) : (['expense', 'saving', 'income'] as const)
-  const label = { expense: 'Ausgaben', income: 'Einnahmen', saving: 'Sparen' }
+  const label = { expense: tr('Ausgaben'), income: tr('Einnahmen'), saving: tr('Sparen') }
   return sides.map((s) => (
     <optgroup key={s} label={label[s]}>
       {categories.filter((c) => c.kind === s && !c.hidden).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -20,16 +21,16 @@ export function useDecide() {
   const { busy, run } = useAction()
   const always = (t: Tx) => run(async () => {
     const { changed } = await change<{ changed: number }>('POST', `/transactions/${t.id}/always`)
-    toast({ text: changed ? `Regel gespeichert, ${plural(changed, 'weiterer Umsatz', 'weitere Umsätze')} eingeordnet.` : 'Regel gespeichert.' })
+    toast({ text: changed ? tr('Regel gespeichert, {0} eingeordnet.', plural(changed, tr('weiterer Umsatz'), tr('weitere Umsätze'))) : tr('Regel gespeichert.') })
   })
   const undo = (t: Tx) => run(() => change('PATCH', `/transactions/${t.id}`, { category_id: null }))
   const decide = (t: Tx, categoryId: number) => run(async () => {
     const after = await change<Tx>('PATCH', `/transactions/${t.id}`, { category_id: categoryId })
     toast({
-      text: `${t.payee || 'Umsatz'}: ${after.category}`,
+      text: `${t.payee || tr('Umsatz')}: ${after.category}`,
       actions: [
-        ...(t.payee ? [{ label: 'Immer so', run: () => always(after) }] : []),
-        { label: 'Rückgängig', run: () => undo(t) },
+        ...(t.payee ? [{ label: tr('Immer so'), run: () => always(after) }] : []),
+        { label: tr('Rückgängig'), run: () => undo(t) },
       ],
     })
   })
@@ -41,10 +42,10 @@ export function DuplicateChoice({ tx }: { tx: Tx }) {
   const other = tx.duplicate!
   return (
     <div>
-      <p>Das könnte derselbe Umsatz sein wie „{other.payee || other.purpose}“ vom {fullDay(other.date)}.</p>
+      <p>{tr('Das könnte derselbe Umsatz sein wie „{0}“ vom {1}.', other.payee || other.purpose, fullDay(other.date))}</p>
       <div className="chips">
-        <Button look="main" disabled={busy} onClick={() => run(() => change('PATCH', `/transactions/${tx.id}`, { duplicate: true }))}>Ist doppelt</Button>
-        <Button disabled={busy} onClick={() => run(() => change('PATCH', `/transactions/${tx.id}`, { duplicate: false }))}>Sind zwei</Button>
+        <Button look="main" disabled={busy} onClick={() => run(() => change('PATCH', `/transactions/${tx.id}`, { duplicate: true }))}>{tr('Ist doppelt')}</Button>
+        <Button disabled={busy} onClick={() => run(() => change('PATCH', `/transactions/${tx.id}`, { duplicate: false }))}>{tr('Sind zwei')}</Button>
       </div>
     </div>
   )
@@ -61,11 +62,11 @@ export function Review({ items, count }: { items: Tx[]; count: number }) {
   return (
     <section className="review">
       <div className="line">
-        <h2>Was war das?</h2>
-        <Link to="/umsaetze?show=open">noch {count.toLocaleString('de-DE')}</Link>
+        <h2>{tr('Was war das?')}</h2>
+        <Link to="/umsaetze?show=open">{tr('noch {0}', number(count))}</Link>
       </div>
       <div className="line">
-        <span className="ellipsis">{t.payee || t.purpose || 'Ohne Namen'} <span className="muted">{day(t.date)}</span></span>
+        <span className="ellipsis">{t.payee || t.purpose || tr('Ohne Namen')} <span className="muted">{day(t.date)}</span></span>
         <span className="num">{t.amount > 0 ? signed(t.amount) : eur(-t.amount)}</span>
       </div>
       {t.duplicate ? (
@@ -75,12 +76,12 @@ export function Review({ items, count }: { items: Tx[]; count: number }) {
           {t.suggestions.map((s, i) => (
             <Button key={s.id} look={i ? 'plain' : 'main'} disabled={busy} onClick={() => decide(t, s.id)}>{s.name}</Button>
           ))}
-          <select aria-label="Andere Kategorie" className="chip-select" value="" disabled={busy}
+          <select aria-label={tr('Andere Kategorie')} className="chip-select" value="" disabled={busy}
             onChange={(e) => e.target.value && decide(t, Number(e.target.value))}>
-            <option value="">Andere …</option>
+            <option value="">{tr('Andere …')}</option>
             <CategoryOptions categories={(categories ?? []).filter((c) => c.space_id === t.space_id)} amount={t.amount} />
           </select>
-          {items.length > 1 && <button type="button" className="text-button" onClick={() => setSkipped(skipped.length >= items.length - 1 ? [] : [...skipped, t.id])}>Später</button>}
+          {items.length > 1 && <button type="button" className="text-button" onClick={() => setSkipped(skipped.length >= items.length - 1 ? [] : [...skipped, t.id])}>{tr('Später')}</button>}
         </div>
       )}
     </section>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lang, tr } from './i18n'
 
 export type Kind = 'giro' | 'savings' | 'card' | 'depot' | 'cash'
 export type Side = 'income' | 'expense' | 'saving'
@@ -80,18 +81,33 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   try {
     answer = await fetch('/api' + path, {
       method,
-      headers: { 'X-Requested-With': 'bankguru', ...(body && !form ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { 'X-Requested-With': 'bankguru', 'Accept-Language': lang, ...(body && !form ? { 'Content-Type': 'application/json' } : {}) },
       body: form ? body : body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    throw new ApiError('BankGuru ist gerade nicht erreichbar.', 0)
+    throw new ApiError(tr('BankGuru ist gerade nicht erreichbar.'), 0)
   }
   const data = await answer.json().catch(() => ({}))
   if (!answer.ok) {
     if (answer.status === 401) signedOut()
-    throw new ApiError(data.detail ?? `Fehler ${answer.status}`, answer.status)
+    throw new ApiError(data.detail ?? tr('Fehler {0}', answer.status), answer.status)
   }
   return data as T
+}
+
+/** Lets the browser save what the server answers, under the name that it gives. */
+export async function download(path: string, body: unknown): Promise<void> {
+  const answer = await fetch('/api' + path, {
+    method: 'POST',
+    headers: { 'X-Requested-With': 'bankguru', 'Accept-Language': lang, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => { throw new ApiError(tr('BankGuru ist gerade nicht erreichbar.'), 0) })
+  if (!answer.ok) throw new ApiError((await answer.json().catch(() => ({}))).detail ?? tr('Fehler {0}', answer.status), answer.status)
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(await answer.blob())
+  link.download = /filename="(.+?)"/.exec(answer.headers.get('Content-Disposition') ?? '')?.[1] ?? 'bankguru'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
 }
 
 let signedOut = () => {}

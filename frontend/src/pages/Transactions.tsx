@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, change, refresh, type Account, type Category, type Tx, useApi } from '../api'
 import { day, eur, euroInput, fullDay, parseEuro, plural, rhythms, signed, today } from '../format'
+import { tr } from '../i18n'
 import { CategoryOptions, DuplicateChoice, useDecide } from '../review'
 import { Button, Confirm, Dialog, Field, Form, go, useAction, usePhone, Problem } from '../ui'
 import { useView } from '../view'
@@ -37,18 +38,18 @@ export function Transactions({ query }: { query: URLSearchParams }) {
   }
   // On the desktop there is always something in the detail pane.
   const current = picked ?? (phone ? null : (data?.items[0]?.id ?? null))
-  const filters: [Show, string][] = [['all', 'Alle'], ['open', `Zu prüfen: ${data?.open ?? 0}`], ['income', 'Einnahmen']]
+  const filters: [Show, string][] = [['all', tr('Alle')], ['open', tr('Zu prüfen: {0}', data?.open ?? 0)], ['income', tr('Einnahmen')]]
   return (
     <main className="split-view">
       <div className="page list">
         <div className="line">
-          <h1>Umsätze</h1>
-          <Button onClick={() => setAdding(true)}>Eintragen</Button>
+          <h1>{tr('Umsätze')}</h1>
+          <Button onClick={() => setAdding(true)}>{tr('Eintragen')}</Button>
         </div>
         <div className="toolbar">
-          <input type="search" aria-label="Umsätze durchsuchen" placeholder="Empfänger, Betrag, Kategorie oder Tag" value={text} onChange={(e) => setText(e.target.value)} />
-          <select aria-label="Konto" value={account} onChange={(e) => filter({ account: e.target.value })}>
-            <option value="">Alle Konten</option>
+          <input type="search" aria-label={tr('Umsätze durchsuchen')} placeholder={tr('Empfänger, Betrag, Kategorie oder Tag')} value={text} onChange={(e) => setText(e.target.value)} />
+          <select aria-label={tr('Konto')} value={account} onChange={(e) => filter({ account: e.target.value })}>
+            <option value="">{tr('Alle Konten')}</option>
             {accounts?.filter((a) => space === 'all' || String(a.space_id) === space).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
           <div className="filters">
@@ -56,14 +57,14 @@ export function Transactions({ query }: { query: URLSearchParams }) {
           </div>
         </div>
         <Problem text={error} />
-        {data && (q || account) && data.total > 0 && <p className="muted">{plural(data.total, 'Umsatz', 'Umsätze')}, zusammen {signed(data.sum)}</p>}
+        {data && (q || account) && data.total > 0 && <p className="muted">{tr('{0}, zusammen {1}', plural(data.total, tr('Umsatz'), tr('Umsätze')), signed(data.sum))}</p>}
         <table className="table tx">
-          <thead><tr><th scope="col">Datum</th><th scope="col">Empfänger</th><th scope="col">Kategorie</th><th scope="col" className="right">Betrag</th></tr></thead>
+          <thead><tr><th scope="col">{tr('Datum')}</th><th scope="col">{tr('Empfänger')}</th><th scope="col">{tr('Kategorie')}</th><th scope="col" className="right">{tr('Betrag')}</th></tr></thead>
           <tbody>
             {data?.items.map((t) => (
               <tr key={t.id} className={t.id === current ? 'on' : ''} onClick={() => setPicked(t.id)}>
                 <td className="muted">{day(t.date)}</td>
-                <th scope="row"><button type="button" onClick={() => setPicked(t.id)}>{title(t)}<small>{phone && `${day(t.date)} · `}{t.shared ? `von ${t.shared.by ?? 'jemandem'} freigegeben` : t.account}{t.share && ` · für ${t.share.space}`}{t.tags.map((g) => ` · ${g.name}`)}</small></button></th>
+                <th scope="row"><button type="button" onClick={() => setPicked(t.id)}>{title(t)}<small>{phone && `${day(t.date)} · `}{t.shared ? tr('von {0} freigegeben', t.shared.by ?? tr('jemandem')) : t.account}{t.share && ' ' + tr('· für {0}', t.share.space)}{t.tags.map((g) => ` · ${g.name}`)}</small></button></th>
                 <td><Tag t={t} /></td>
                 <td className={`right num ${t.amount > 0 ? 'plus' : ''}`}>{signed(t.amount)}{phone && <small><Tag t={t} /></small>}</td>
               </tr>
@@ -71,31 +72,31 @@ export function Transactions({ query }: { query: URLSearchParams }) {
           </tbody>
         </table>
         {data && !data.items.length && (
-          <p>{show === 'open' && !q ? 'Alles eingeordnet, hier ist nichts zu tun.' : 'Keine Umsätze gefunden. Passe die Suche oder den Filter an.'}</p>
+          <p>{show === 'open' && !q ? tr('Alles eingeordnet, hier ist nichts zu tun.') : tr('Keine Umsätze gefunden. Passe die Suche oder den Filter an.')}</p>
         )}
-        {data && data.items.length < data.total && <Button onClick={() => setLimit(limit + 100)} disabled={limit >= 200}>{limit >= 200 ? 'Grenze die Suche ein, um ältere zu sehen' : 'Mehr laden'}</Button>}
+        {data && data.items.length < data.total && <Button onClick={() => setLimit(limit + 100)} disabled={limit >= 200}>{limit >= 200 ? tr('Grenze die Suche ein, um ältere zu sehen') : tr('Mehr laden')}</Button>}
       </div>
       {current && (phone
-        ? <Dialog title="Umsatz" onClose={() => setPicked(null)}><div className="detail-body"><Detail id={current} close={() => setPicked(null)} /></div></Dialog>
-        : <section className="detail" aria-label="Details zum Umsatz"><Detail key={current} id={current} close={() => setPicked(null)} /></section>)}
+        ? <Dialog title={tr('Umsatz')} onClose={() => setPicked(null)}><div className="detail-body"><Detail id={current} close={() => setPicked(null)} /></div></Dialog>
+        : <section className="detail" aria-label={tr('Details zum Umsatz')}><Detail key={current} id={current} close={() => setPicked(null)} /></section>)}
       {adding && <AddTx accounts={accounts ?? []} onClose={() => setAdding(false)} />}
     </main>
   )
 }
 
-const title = (t: Tx) => (t.flow === 'opening' ? 'Anfangsbestand' : t.payee || t.purpose || 'Ohne Namen')
+const title = (t: Tx) => (t.flow === 'opening' ? tr('Anfangsbestand') : t.payee || t.purpose || tr('Ohne Namen'))
 
 function categoryText(t: Tx): string {
-  if (t.duplicate) return 'Doppelt?'
-  if (t.flow === 'transfer') return 'Umbuchung'
-  if (t.flow === 'opening') return 'Zählt nicht mit'
-  if (t.splits.length) return 'Aufgeteilt'
-  return t.category ?? (t.shared || !t.open ? 'Ohne Kategorie' : 'Bitte prüfen')
+  if (t.duplicate) return tr('Doppelt?')
+  if (t.flow === 'transfer') return tr('Umbuchung')
+  if (t.flow === 'opening') return tr('Zählt nicht mit')
+  if (t.splits.length) return tr('Aufgeteilt')
+  return t.category ?? (t.shared || !t.open ? tr('Ohne Kategorie') : tr('Bitte prüfen'))
 }
 const Tag = ({ t }: { t: Tx }) => <span className={`tag ${t.open ? 'open' : ''}`}>{categoryText(t)}</span>
 
 const SOURCES: Record<string, string> = {
-  manual: 'Von dir gewählt', import: 'Aus Actual übernommen', rule: 'Deine Regel', merchant: 'Bekannter Händler', model: 'Vom Modell gelernt',
+  manual: tr('Von dir gewählt'), import: tr('Aus Actual übernommen'), rule: tr('Deine Regel'), merchant: tr('Bekannter Händler'), model: tr('Vom Modell gelernt'),
 }
 
 function Detail({ id, close }: { id: number; close: () => void }) {
@@ -113,11 +114,11 @@ function Detail({ id, close }: { id: number; close: () => void }) {
   let why = SOURCES[t.cat_source ?? ''] ?? ''
   let reason = t.cat_reason
   if (t.flow === 'transfer') {
-    why = 'Umbuchung'
-    reason = `Geld zwischen deinen eigenen Konten zählt nicht als Ausgabe${t.transfer_account ? `. Gegenkonto: ${t.transfer_account}` : ''}.`
+    why = tr('Umbuchung')
+    reason = tr('Geld zwischen deinen eigenen Konten zählt nicht als Ausgabe.') + (t.transfer_account ? ' ' + tr('Gegenkonto: {0}.', t.transfer_account) : '')
   } else if (t.open) {
-    why = 'Noch nicht eingeordnet'
-    reason = 'Keine Regel passt, und das Modell auf deinem Server ist sich nicht sicher genug.'
+    why = tr('Noch nicht eingeordnet')
+    reason = tr('Keine Regel passt, und das Modell auf deinem Server ist sich nicht sicher genug.')
   }
   return (
     <>
@@ -128,54 +129,54 @@ function Detail({ id, close }: { id: number; close: () => void }) {
       </div>
       {t.duplicate && <div className="box warn"><DuplicateChoice tx={t} /></div>}
       {t.flow !== 'opening' && (
-        <Field label="Kategorie">
+        <Field label={tr('Kategorie')}>
           {(fid) => (
             <select id={fid} value={t.flow === 'transfer' ? 'transfer' : (t.category_id ?? (t.splits.length ? 'split' : ''))} disabled={busy}
               onChange={(e) => (e.target.value === 'transfer' ? setDialog('transfer') : decide(t, Number(e.target.value)))}>
-              {t.category_id === null && t.flow === 'normal' && !t.splits.length && <option value="">Bitte wählen</option>}
-              {t.splits.length > 0 && <option value="split">Aufgeteilt</option>}
+              {t.category_id === null && t.flow === 'normal' && !t.splits.length && <option value="">{tr('Bitte wählen')}</option>}
+              {t.splits.length > 0 && <option value="split">{tr('Aufgeteilt')}</option>}
               <CategoryOptions categories={categories} amount={t.amount} />
-              <optgroup label="Zählt nicht mit"><option value="transfer">Umbuchung</option></optgroup>
+              <optgroup label={tr('Zählt nicht mit')}><option value="transfer">{tr('Umbuchung')}</option></optgroup>
             </select>
           )}
         </Field>
       )}
       {t.flow === 'normal' && <TagLine t={t} />}
       {t.splits.length > 0 && (
-        <div className="rows">{t.splits.map((s, i) => <div key={i}><span className="grow">{s.category ?? 'Ohne Kategorie'} <span className="muted">{s.note}</span></span><span className="num">{eur(s.amount)}</span></div>)}</div>
+        <div className="rows">{t.splits.map((s, i) => <div key={i}><span className="grow">{s.category ?? tr('Ohne Kategorie')} <span className="muted">{s.note}</span></span><span className="num">{eur(s.amount)}</span></div>)}</div>
       )}
       {why && !t.duplicate && <div className="box"><strong>{why}</strong><p>{reason.replace(/^(Regel|Gelernt): /, '')}</p></div>}
       <div className="stack">
-        {suggestion && <Button look="main" disabled={busy} onClick={() => decide(t, suggestion.id)}>{suggestion.name} übernehmen</Button>}
-        {decided && t.cat_source !== 'rule' && t.payee && <Button look="main" disabled={busy} onClick={() => always(t)}>Immer so einordnen</Button>}
-        {t.flow === 'normal' && <Button onClick={() => setDialog('split')}>Betrag aufteilen</Button>}
-        {t.flow === 'normal' && !t.share && me.spaces.length > 1 && <Button onClick={() => setDialog('share')}>Für anderen Bereich freigeben</Button>}
-        {t.flow === 'normal' && <Button onClick={() => setDialog('contract')}>Ist ein Vertrag</Button>}
-        <Button onClick={() => setDialog('edit')}>Name und Notiz ändern</Button>
+        {suggestion && <Button look="main" disabled={busy} onClick={() => decide(t, suggestion.id)}>{tr('{0} übernehmen', suggestion.name)}</Button>}
+        {decided && t.cat_source !== 'rule' && t.payee && <Button look="main" disabled={busy} onClick={() => always(t)}>{tr('Immer so einordnen')}</Button>}
+        {t.flow === 'normal' && <Button onClick={() => setDialog('split')}>{tr('Betrag aufteilen')}</Button>}
+        {t.flow === 'normal' && !t.share && me.spaces.length > 1 && <Button onClick={() => setDialog('share')}>{tr('Für anderen Bereich freigeben')}</Button>}
+        {t.flow === 'normal' && <Button onClick={() => setDialog('contract')}>{tr('Ist ein Vertrag')}</Button>}
+        <Button onClick={() => setDialog('edit')}>{tr('Name und Notiz ändern')}</Button>
       </div>
       {t.share && (
         <div className="box">
-          <strong>Zählt in „{t.share.space}“</strong>
-          <p>Dort als {t.share.category ?? 'Ausgabe ohne Kategorie'}. Hier steht der Betrag als Übertrag in einen anderen Bereich.</p>
+          <strong>{tr('Zählt in „{0}“', t.share.space)}</strong>
+          <p>{tr('Dort als {0}. Hier steht der Betrag als Übertrag in einen anderen Bereich.', t.share.category ?? tr('Ausgabe ohne Kategorie'))}</p>
           <div className="actions">
-            <button type="button" className="text-button" onClick={() => setDialog('share')}>Ändern</button>
-            <button type="button" className="text-button" onClick={() => run(() => change('DELETE', `/transactions/${t.id}/share`))}>Nicht mehr freigeben</button>
+            <button type="button" className="text-button" onClick={() => setDialog('share')}>{tr('Ändern')}</button>
+            <button type="button" className="text-button" onClick={() => run(() => change('DELETE', `/transactions/${t.id}/share`))}>{tr('Nicht mehr freigeben')}</button>
           </div>
         </div>
       )}
-      {t.notes && <div><h3>Notiz</h3><p>{t.notes}</p></div>}
+      {t.notes && <div><h3>{tr('Notiz')}</h3><p>{t.notes}</p></div>}
       <div>
-        <h3>Text der Bank</h3>
-        <p className="wrap">{[t.raw_payee, t.purpose, t.booking_text].filter(Boolean).join(' · ') || 'Kein Text'}</p>
+        <h3>{tr('Text der Bank')}</h3>
+        <p className="wrap">{[t.raw_payee, t.purpose, t.booking_text].filter(Boolean).join(' · ') || tr('Kein Text')}</p>
         {t.counter_iban && <p className="muted wrap">{t.counter_iban}</p>}
       </div>
-      <button type="button" className="text-button danger" onClick={() => setDialog('delete')}>Umsatz löschen</button>
+      <button type="button" className="text-button danger" onClick={() => setDialog('delete')}>{tr('Umsatz löschen')}</button>
       {dialog === 'split' && <SplitDialog t={t} categories={categories} onClose={() => setDialog('')} />}
       {dialog === 'share' && <ShareDialog t={t} all={all ?? []} onClose={() => setDialog('')} />}
       {dialog === 'contract' && <ContractDialog t={t} onClose={() => setDialog('')} />}
       {dialog === 'edit' && <EditDialog t={t} onClose={() => setDialog('')} />}
       {dialog === 'transfer' && <TransferDialog t={t} onClose={() => setDialog('')} />}
-      {dialog === 'delete' && <Confirm title="Umsatz löschen?" text="Er verschwindet aus allen Auswertungen und kommt auch beim nächsten Abruf nicht wieder." action="Löschen"
+      {dialog === 'delete' && <Confirm title={tr('Umsatz löschen?')} text={tr('Er verschwindet aus allen Auswertungen und kommt auch beim nächsten Abruf nicht wieder.')} action={tr('Löschen')}
         onYes={async () => { await api('DELETE', `/transactions/${t.id}`); close(); refresh() }} onClose={() => setDialog('')} />}
     </>
   )
@@ -203,22 +204,22 @@ function SplitDialog({ t, categories, onClose }: { t: Tx; categories: Category[]
     onClose()
   })
   return (
-    <Dialog title={`${eur(total)} aufteilen`} onClose={onClose}>
+    <Dialog title={tr('{0} aufteilen', eur(total))} onClose={onClose}>
       <Form onSubmit={save}>
         {parts.map((p, i) => (
           <fieldset key={i} className="split-row">
-            <legend>Teil {i + 1}</legend>
-            <select aria-label="Kategorie" value={p.category} onChange={(e) => set(i, { category: e.target.value })}>
-              <option value="">Kategorie wählen</option>
+            <legend>{tr('Teil {0}', i + 1)}</legend>
+            <select aria-label={tr('Kategorie')} value={p.category} onChange={(e) => set(i, { category: e.target.value })}>
+              <option value="">{tr('Kategorie wählen')}</option>
               <CategoryOptions categories={categories} amount={t.amount} />
             </select>
-            <input aria-label="Betrag in Euro" inputMode="decimal" placeholder={empty === 1 && rest > 0 ? euroInput(rest) : '0,00'} value={p.amount} onChange={(e) => set(i, { amount: e.target.value })} />
-            {parts.length > 2 && <button type="button" className="text-button" onClick={() => setParts(parts.filter((_, n) => n !== i))}>Entfernen</button>}
+            <input aria-label={tr('Betrag in Euro')} inputMode="decimal" placeholder={empty === 1 && rest > 0 ? euroInput(rest) : euroInput(0)} value={p.amount} onChange={(e) => set(i, { amount: e.target.value })} />
+            {parts.length > 2 && <button type="button" className="text-button" onClick={() => setParts(parts.filter((_, n) => n !== i))}>{tr('Entfernen')}</button>}
           </fieldset>
         ))}
-        <button type="button" className="text-button" onClick={() => setParts([...parts, { category: '', amount: '', note: '' }])}>Weiterer Teil</button>
-        <p className="hint" role="status">{rest === 0 || empty === 1 ? 'Ein leeres Feld bekommt den Rest.' : rest > 0 ? `Noch ${eur(rest)} zu verteilen` : `${eur(-rest)} zu viel verteilt`}</p>
-        <Button look="main" type="submit" disabled={!ready || busy}>Aufteilen</Button>
+        <button type="button" className="text-button" onClick={() => setParts([...parts, { category: '', amount: '', note: '' }])}>{tr('Weiterer Teil')}</button>
+        <p className="hint" role="status">{rest === 0 || empty === 1 ? tr('Ein leeres Feld bekommt den Rest.') : rest > 0 ? tr('Noch {0} zu verteilen', eur(rest)) : tr('{0} zu viel verteilt', eur(-rest))}</p>
+        <Button look="main" type="submit" disabled={!ready || busy}>{tr('Aufteilen')}</Button>
       </Form>
     </Dialog>
   )
@@ -230,16 +231,16 @@ function SharedDetail({ t, categories }: { t: Tx; categories: Category[] }) {
   return (
     <>
       <div><h2>{title(t)}</h2><div className="amount">{signed(t.amount)}</div><div className="muted">{fullDay(t.date)}</div></div>
-      <Field label="Kategorie">
+      <Field label={tr('Kategorie')}>
         {(id) => (
           <select id={id} value={t.category_id ?? ''} disabled={busy} onChange={(e) => run(() => change('PATCH', `/shares/${t.id}`, { category_id: Number(e.target.value) }))}>
-            {t.category_id === null && <option value="">Bitte wählen</option>}
+            {t.category_id === null && <option value="">{tr('Bitte wählen')}</option>}
             <CategoryOptions categories={categories} amount={t.amount} />
           </select>
         )}
       </Field>
       <TagLine t={t} />
-      <div className="box"><strong>Freigegeben von {t.shared!.by ?? 'jemandem'}</strong><p>Bezahlt mit einem privaten Konto. Mehr als Name, Tag und Betrag ist hier nicht zu sehen.</p></div>
+      <div className="box"><strong>{tr('Freigegeben von {0}', t.shared!.by ?? tr('jemandem'))}</strong><p>{tr('Bezahlt mit einem privaten Konto. Mehr als Name, Tag und Betrag ist hier nicht zu sehen.')}</p></div>
     </>
   )
 }
@@ -253,12 +254,12 @@ function ShareDialog({ t, all, onClose }: { t: Tx; all: Category[]; onClose: () 
   const categories = all.filter((c) => c.space_id === target)
   const category = categories.find((c) => c.id === chosen) ?? categories.find((c) => c.name === t.category && !c.hidden)
   return (
-    <Dialog title="Umsatz freigeben" onClose={onClose}>
+    <Dialog title={tr('Umsatz freigeben')} onClose={onClose}>
       <Form onSubmit={() => run(async () => { await change('PUT', `/transactions/${t.id}/share`, { space_id: target, category_id: category!.id }); onClose() })}>
-        <p>Der Umsatz zählt dann in dem anderen Bereich mit. Wer dazugehört, sieht Name, Tag und Betrag, aber weder dein Konto noch Verwendungszweck oder Notiz.</p>
-        <Field label="Bereich">{(id) => <select id={id} value={target} onChange={(e) => setTarget(Number(e.target.value))}>{others.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}</Field>
-        <Field label="Kategorie dort">{(id) => <select id={id} value={category?.id ?? ''} onChange={(e) => setChosen(Number(e.target.value))}><option value="" disabled>Bitte wählen</option><CategoryOptions categories={categories} amount={t.amount} /></select>}</Field>
-        <Button look="main" type="submit" disabled={busy || !category}>Freigeben</Button>
+        <p>{tr('Der Umsatz zählt dann in dem anderen Bereich mit. Wer dazugehört, sieht Name, Tag und Betrag, aber weder dein Konto noch Verwendungszweck oder Notiz.')}</p>
+        <Field label={tr('Bereich')}>{(id) => <select id={id} value={target} onChange={(e) => setTarget(Number(e.target.value))}>{others.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}</Field>
+        <Field label={tr('Kategorie dort')}>{(id) => <select id={id} value={category?.id ?? ''} onChange={(e) => setChosen(Number(e.target.value))}><option value="" disabled>{tr('Bitte wählen')}</option><CategoryOptions categories={categories} amount={t.amount} /></select>}</Field>
+        <Button look="main" type="submit" disabled={busy || !category}>{tr('Freigeben')}</Button>
       </Form>
     </Dialog>
   )
@@ -268,11 +269,11 @@ function ContractDialog({ t, onClose }: { t: Tx; onClose: () => void }) {
   const { busy, run } = useAction()
   const [months, setMonths] = useState('1')
   return (
-    <Dialog title="Als Vertrag merken" onClose={onClose}>
+    <Dialog title={tr('Als Vertrag merken')} onClose={onClose}>
       <Form onSubmit={() => run(async () => { await change('PUT', `/contracts/${t.id}`, { months: Number(months) }); onClose(); go('/vertraege') })}>
-        <p>„{title(t)}“ erscheint dann unter „Verträge“, zusammen mit früheren Zahlungen in ähnlicher Höhe.</p>
-        <Field label="Wird gezahlt">{(id) => <select id={id} value={months} onChange={(e) => setMonths(e.target.value)}>{Object.entries(rhythms).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
-        <Button look="main" type="submit" disabled={busy}>Übernehmen</Button>
+        <p>{tr('„{0}“ erscheint dann unter „Verträge“, zusammen mit früheren Zahlungen in ähnlicher Höhe.', title(t))}</p>
+        <Field label={tr('Wird gezahlt')}>{(id) => <select id={id} value={months} onChange={(e) => setMonths(e.target.value)}>{Object.entries(rhythms).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
+        <Button look="main" type="submit" disabled={busy}>{tr('Übernehmen')}</Button>
       </Form>
     </Dialog>
   )
@@ -283,11 +284,11 @@ function EditDialog({ t, onClose }: { t: Tx; onClose: () => void }) {
   const [payee, setPayee] = useState(t.payee)
   const [notes, setNotes] = useState(t.notes)
   return (
-    <Dialog title="Name und Notiz" onClose={onClose}>
+    <Dialog title={tr('Name und Notiz')} onClose={onClose}>
       <Form onSubmit={() => run(async () => { await change('PATCH', `/transactions/${t.id}`, { payee: payee.trim() || null, notes }); onClose() })}>
-        <Field label="Name">{(id) => <input id={id} value={payee} onChange={(e) => setPayee(e.target.value)} />}</Field>
-        <Field label="Notiz">{(id) => <input id={id} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
-        <Button look="main" type="submit" disabled={busy}>Speichern</Button>
+        <Field label={tr('Name')}>{(id) => <input id={id} value={payee} onChange={(e) => setPayee(e.target.value)} />}</Field>
+        <Field label={tr('Notiz')}>{(id) => <input id={id} value={notes} onChange={(e) => setNotes(e.target.value)} />}</Field>
+        <Button look="main" type="submit" disabled={busy}>{tr('Speichern')}</Button>
       </Form>
     </Dialog>
   )
@@ -298,18 +299,18 @@ function TransferDialog({ t, onClose }: { t: Tx; onClose: () => void }) {
   const { data: accounts } = useApi<Account[]>('/accounts')
   const [other, setOther] = useState('')
   return (
-    <Dialog title="Als Umbuchung markieren" onClose={onClose}>
+    <Dialog title={tr('Als Umbuchung markieren')} onClose={onClose}>
       <Form onSubmit={() => run(async () => { await change('PATCH', `/transactions/${t.id}`, { transfer: true, transfer_account_id: other ? Number(other) : null }); onClose() })}>
-        <p>Der Betrag zählt dann weder als Ausgabe noch als Einnahme. Geht er auf ein Tagesgeldkonto oder Depot, erscheint er unter „Sparen & Anlegen“.</p>
-        <Field label={t.amount < 0 ? 'Wohin ging das Geld?' : 'Woher kam das Geld?'}>
+        <p>{tr('Der Betrag zählt dann weder als Ausgabe noch als Einnahme. Geht er auf ein Tagesgeldkonto oder Depot, erscheint er unter „Sparen & Anlegen“.')}</p>
+        <Field label={t.amount < 0 ? tr('Wohin ging das Geld?') : tr('Woher kam das Geld?')}>
           {(id) => (
             <select id={id} value={other} onChange={(e) => setOther(e.target.value)}>
-              <option value="">Konto ist nicht in BankGuru</option>
+              <option value="">{tr('Konto ist nicht in BankGuru')}</option>
               {accounts?.filter((a) => a.id !== t.account_id).map((a) => <option key={a.id} value={a.id}>{a.name} ({a.space})</option>)}
             </select>
           )}
         </Field>
-        <Button look="main" type="submit" disabled={busy}>Übernehmen</Button>
+        <Button look="main" type="submit" disabled={busy}>{tr('Übernehmen')}</Button>
       </Form>
     </Dialog>
   )
@@ -333,25 +334,25 @@ function AddTx({ accounts, onClose }: { accounts: Account[]; onClose: () => void
     })
     onClose()
   })
-  if (!usable.length) return <Dialog title="Umsatz eintragen" onClose={onClose}><p>Lege zuerst unter „Konten“ ein Konto an, zum Beispiel für Bargeld.</p></Dialog>
+  if (!usable.length) return <Dialog title={tr('Umsatz eintragen')} onClose={onClose}><p>{tr('Lege zuerst unter „Konten“ ein Konto an, zum Beispiel für Bargeld.')}</p></Dialog>
   return (
-    <Dialog title="Umsatz eintragen" onClose={onClose}>
+    <Dialog title={tr('Umsatz eintragen')} onClose={onClose}>
       <Form onSubmit={save}>
         <div className="filters">
-          <button type="button" aria-pressed={out} onClick={() => setOut(true)}>Ausgabe</button>
-          <button type="button" aria-pressed={!out} onClick={() => setOut(false)}>Einnahme</button>
+          <button type="button" aria-pressed={out} onClick={() => setOut(true)}>{tr('Ausgabe')}</button>
+          <button type="button" aria-pressed={!out} onClick={() => setOut(false)}>{tr('Einnahme')}</button>
         </div>
-        <Field label="Betrag in Euro">{(id) => <input id={id} autoFocus inputMode="decimal" placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
-        <Field label={out ? 'Bezahlt an' : 'Bekommen von'}>{(id) => <input id={id} value={payee} onChange={(e) => setPayee(e.target.value)} />}</Field>
-        <Field label="Datum">{(id) => <input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
-        <Field label="Konto">{(id) => <select id={id} value={account} onChange={(e) => { setAccount(e.target.value); setCategory('') }}>{usable.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>}</Field>
-        <Field label="Kategorie">{(id) => (
+        <Field label={tr('Betrag in Euro')}>{(id) => <input id={id} autoFocus inputMode="decimal" placeholder={euroInput(0)} value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
+        <Field label={out ? tr('Bezahlt an') : tr('Bekommen von')}>{(id) => <input id={id} value={payee} onChange={(e) => setPayee(e.target.value)} />}</Field>
+        <Field label={tr('Datum')}>{(id) => <input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+        <Field label={tr('Konto')}>{(id) => <select id={id} value={account} onChange={(e) => { setAccount(e.target.value); setCategory('') }}>{usable.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>}</Field>
+        <Field label={tr('Kategorie')}>{(id) => (
           <select id={id} value={category} onChange={(e) => setCategory(e.target.value)}>
-            <option value="">Automatisch</option>
+            <option value="">{tr('Automatisch')}</option>
             <CategoryOptions categories={(all ?? []).filter((c) => c.space_id === chosen?.space_id)} amount={out ? -1 : 1} />
           </select>
         )}</Field>
-        <Button look="main" type="submit" disabled={busy || !cents || !payee.trim() || !date}>Eintragen</Button>
+        <Button look="main" type="submit" disabled={busy || !cents || !payee.trim() || !date}>{tr('Eintragen')}</Button>
       </Form>
     </Dialog>
   )

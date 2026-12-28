@@ -1,28 +1,41 @@
-/** Cents as euros: eur(-5423) = "−54,23 €"; whole = without cents. */
+import { lang, tr } from './i18n'
+
+const locale = lang === 'de' ? 'de-DE' : 'en-GB'
+export const count = (n: number, digits = 0) => n.toLocaleString(locale, { maximumFractionDigits: digits })
+
+/** Cents as euros: eur(-5423) = "−54,23 €" or "−€54.23"; whole = without cents. */
 export function eur(cents: number, whole = false): string {
   const digits = whole ? 0 : 2
-  const text = (Math.abs(cents) / 100).toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  const text = (Math.abs(cents) / 100).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
   const zero = whole ? Math.abs(cents) < 50 : cents === 0
-  return `${cents < 0 && !zero ? '−' : ''}${text}\u00a0€`
+  return (cents < 0 && !zero ? '−' : '') + (lang === 'de' ? `${text}\u00a0€` : `€${text}`)
 }
 export const signed = (cents: number) => (cents > 0 ? '+' : '') + eur(cents)
 
-/** "1.234,56" -> 123456; undefined when it is not an amount. */
+/** "1.234,56" in German, "1,234.56" in English; "12.5" and "12,5" mean the same in both. */
+function parse(text: string, decimals: string): number | undefined {
+  let t = text.trim().replace(/\s|€/g, '').replace('−', '-')
+  const [group, point] = lang === 'de' ? ['.', ','] : [',', '.']
+  if (new RegExp(`^[+-]?\\d+\\${group}\\d{1,2}$`).test(t)) t = t.replace(group, point)
+  if (!new RegExp(`^[+-]?(\\d{1,3}(\\${group}\\d{3})+|\\d+)(\\${point}\\d${decimals})?$`).test(t)) return undefined
+  return Number(t.replaceAll(group, '').replace(point, '.'))
+}
+/** In cents; undefined when it is not an amount. */
 export function parseEuro(text: string): number | undefined {
-  const t = text.trim().replace(/\s|€/g, '').replace('−', '-')
-  if (!/^[+-]?(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(t)) return undefined
-  return Math.round(Number(t.replace(/\./g, '').replace(',', '.')) * 100)
+  const value = parse(text, '{1,2}')
+  return value === undefined ? undefined : Math.round(value * 100)
 }
-/** "1.234,5678" -> 1234.5678, for prices with many decimals */
+/** For prices with many decimals */
 export function parseNumber(text: string): number | undefined {
-  const t = text.trim().replace(/\s|€/g, '')
-  return /^(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(t) ? Number(t.replace(/\./g, '').replace(',', '.')) : undefined
+  const value = parse(text, '+')
+  return value === undefined || value < 0 ? undefined : value
 }
-export const euroInput = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
+export const euroInput = (cents: number) => (cents / 100).toFixed(2).replace('.', lang === 'de' ? ',' : '.')
 
-export const day = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`
-export const fullDay = (iso: string) => `${day(iso)}${iso.slice(0, 4)}`
-const months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
+const months = [tr('Januar'), tr('Februar'), tr('März'), tr('April'), tr('Mai'), tr('Juni'), tr('Juli'), tr('August'), tr('September'), tr('Oktober'), tr('November'), tr('Dezember')]
+export const day = (iso: string) =>
+  lang === 'de' ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : `${Number(iso.slice(8, 10))} ${months[Number(iso.slice(5, 7)) - 1].slice(0, 3)}`
+export const fullDay = (iso: string) => `${day(iso)}${lang === 'de' ? '' : ' '}${iso.slice(0, 4)}`
 export const monthName = (m: string) => `${months[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`
 export function shiftMonth(m: string, by: number): string {
   const n = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + by
@@ -34,18 +47,22 @@ export const today = () => {
 }
 
 export function ago(iso: string | null): string {
-  if (!iso) return 'noch nie'
+  if (!iso) return tr('noch nie')
   const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
-  if (minutes < 2) return 'gerade eben'
-  if (minutes < 60) return `vor ${minutes} Min.`
-  if (minutes < 24 * 60) return `vor ${Math.round(minutes / 60)} Std.`
-  return `zuletzt ${day(new Date(iso).toISOString())}`
+  if (minutes < 2) return tr('gerade eben')
+  if (minutes < 60) return tr('vor {0} Min.', minutes)
+  if (minutes < 24 * 60) return tr('vor {0} Std.', Math.round(minutes / 60))
+  return tr('zuletzt {0}', day(new Date(iso).toISOString()))
 }
 
-export const plural = (n: number, one: string, many: string) => `${n.toLocaleString('de-DE')} ${n === 1 ? one : many}`
+/** English nouns lose the capital that they have on their own: "3 transactions". */
+export const plural = (n: number, one: string, many: string) => {
+  const noun = n === 1 ? one : many
+  return `${count(n)} ${lang === 'de' ? noun : noun[0].toLowerCase() + noun.slice(1)}`
+}
 
 export const kinds: Record<string, string> = {
-  giro: 'Girokonto', savings: 'Tagesgeld, Sparkonto', card: 'Kreditkarte', depot: 'Depot', cash: 'Bargeld',
+  giro: tr('Girokonto'), savings: tr('Tagesgeld, Sparkonto'), card: tr('Kreditkarte'), depot: tr('Depot'), cash: tr('Bargeld'),
 }
-export const rhythms: Record<number, string> = { 1: 'monatlich', 2: 'alle 2 Monate', 3: 'vierteljährlich', 6: 'halbjährlich', 12: 'jährlich' }
-export const sides: Record<string, string> = { expense: 'Ausgaben', income: 'Einnahmen', saving: 'Sparen & Anlegen' }
+export const rhythms: Record<number, string> = { 1: tr('monatlich'), 2: tr('alle 2 Monate'), 3: tr('vierteljährlich'), 6: tr('halbjährlich'), 12: tr('jährlich') }
+export const sides: Record<string, string> = { expense: tr('Ausgaben'), income: tr('Einnahmen'), saving: tr('Sparen & Anlegen') }

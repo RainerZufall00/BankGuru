@@ -239,7 +239,7 @@ dialog > * + *, dialog p + p { margin-top: 14px; }
 .login-card { width: min(380px, 100%); }
 .login-card > * + * { margin-top: 18px; }
 .login .hint { color: #b9d8d6; }
-.login input { border-color: transparent; color: var(--ink); }
+.login input:not([type=file]), .login select { border-color: transparent; color: var(--ink); }
 .login .button { width: 100%; }
 
 @media (max-width: 760px) {

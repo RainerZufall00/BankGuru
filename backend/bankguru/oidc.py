@@ -50,6 +50,12 @@ _app_codes: dict[str, tuple[int, str, float]] = {}  # code -> user, challenge, u
 _metadata: tuple[float, dict] | None = None
 
 
+def forget_logins() -> None:
+    with _lock:
+        _logins.clear()
+        _app_codes.clear()
+
+
 def enabled() -> bool:
     return bool(settings.oidc_issuer and settings.oidc_client_id and settings.public_url)
 

@@ -51,7 +51,7 @@ def fill(today: date | None = None) -> None:
     conn = db.connect()
     with db.tx(conn):
         if conn.execute("SELECT 1 FROM users").fetchone():
-            raise SystemExit("Es gibt schon Daten. Beispieldaten nur in eine leere Installation laden.")
+            raise SystemExit("There is data already. The examples only go into an empty installation.")
         user = conn.execute(
             "INSERT INTO users (username, display_name, pw_hash, is_admin) VALUES (?, ?, ?, 1)",
             (USER, USER, security.hash_password(PASSWORD)),
@@ -215,4 +215,4 @@ def _trip(conn, user: int, private: int, family: int, month: date) -> None:
 if __name__ == "__main__":
     db.init()
     fill()
-    print(f"Fertig. Melde dich mit „{USER}“ und „{PASSWORD}“ an.")
+    print(f"Done. Sign in as {USER} with the password {PASSWORD}.")

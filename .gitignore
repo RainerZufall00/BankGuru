@@ -16,6 +16,7 @@ backend/bankguru/static/
 *.pem
 *.csv
 *.zip
+*.backup
 !backend/tests/fixtures/*
 .env
 build/

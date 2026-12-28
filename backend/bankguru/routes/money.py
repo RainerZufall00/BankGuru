@@ -10,9 +10,10 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
 
 from .. import contracts, stats, tags
-from ..categorize import engine, rules
+from ..categorize import defaults, engine, rules
 from ..db import placeholders, tx
 from ..ingest import set_balance
+from ..texts import language, pick, tr
 from .deps import (
     Conn,
     User,
@@ -97,10 +98,10 @@ def _items(conn, user, ids: list[int], spaces: list[int] | None = None) -> list[
         return []
     marks = placeholders(ids)
     rows = conn.execute(
-        f"""SELECT t.*, a.name AS account, a.space_id, c.name AS category, ta.name AS transfer_account,
+        f"""SELECT t.*, a.name AS account, a.space_id, shown_name(c.key, c.name) AS category, ta.name AS transfer_account,
                d.date AS dup_date, d.payee AS dup_payee, d.purpose AS dup_purpose, {engine.needs_review_sql()} AS open,
                sh.space_id AS share_space, ss.name AS share_space_name, sh.category_id AS share_category_id,
-               sc.name AS share_category, su.username AS share_user,
+               shown_name(sc.key, sc.name) AS share_category, su.username AS share_user,
                EXISTS (SELECT 1 FROM members m WHERE m.space_id = a.space_id AND m.user_id = ?) AS mine
             FROM transactions t JOIN accounts a ON a.id = t.account_id
             LEFT JOIN categories c ON c.id = t.category_id
@@ -115,7 +116,7 @@ def _items(conn, user, ids: list[int], spaces: list[int] | None = None) -> list[
     ).fetchall()
     splits: dict[int, list] = {}
     for s in conn.execute(
-        f"""SELECT s.*, c.name AS category FROM splits s LEFT JOIN categories c ON c.id = s.category_id
+        f"""SELECT s.*, shown_name(c.key, c.name) AS category FROM splits s LEFT JOIN categories c ON c.id = s.category_id
             WHERE s.transaction_id IN ({marks}) ORDER BY s.id""",
         ids,
     ):
@@ -138,18 +139,28 @@ def _items(conn, user, ids: list[int], spaces: list[int] | None = None) -> list[
         "source", "account_id", "account", "space_id", "category_id", "category", "cat_source", "cat_reason",
         "flow", "transfer_account",
     )  # fmt: skip
+    # Told anew, because a rule's text depends on the language.
+    known = {s: engine.names(conn, s) for s in {r["space_id"] for r in rows if r["rule_id"]}}
+    reasons = {
+        rule["id"]: f"{pick('Regel', 'Rule')}: {rules.describe(engine.rule_dict(rule), known[rule['space_id']])}"
+        for rule in conn.execute(
+            f"SELECT * FROM rules WHERE id IN (SELECT rule_id FROM transactions WHERE id IN ({marks}))", ids
+        )
+        if rule["space_id"] in known
+    }
     result = {}
     for r in rows:
         if spaces is not None and r["space_id"] not in spaces:
             result[r["id"]] = dict.fromkeys(shown) | {
                 "id": r["id"], "date": r["date"], "amount": r["amount"], "payee": r["payee"], "flow": "normal",
-                "raw_payee": "", "purpose": "", "notes": "", "cat_reason": "", "account": "Freigegeben",
+                "raw_payee": "", "purpose": "", "notes": "", "cat_reason": "", "account": tr("Freigegeben"),
                 "space_id": r["share_space"], "category_id": r["share_category_id"], "category": r["share_category"],
                 "open": False, "splits": [], "suggestions": [], "share": None,
                 "shared": {"by": r["share_user"], "mine": bool(r["mine"])},
             }  # fmt: skip
             continue
-        item = {k: r[k] for k in shown} | {"open": bool(r["open"]), "splits": splits.get(r["id"], [])}
+        item = {k: r[k] for k in shown} | {"cat_reason": reasons.get(r["rule_id"]) or tr(r["cat_reason"])}
+        item |= {"open": bool(r["open"]), "splits": splits.get(r["id"], [])}
         item["shared"] = item["share"] = None
         if r["share_space"]:
             item["share"] = {
@@ -173,7 +184,7 @@ def _items(conn, user, ids: list[int], spaces: list[int] | None = None) -> list[
 def _popular(conn, space_id: int) -> dict:
     """Categories by how often they are used, to fill up the suggestions."""
     rows = conn.execute(
-        """SELECT c.id, c.name, c.kind, count(t.id) AS n FROM categories c
+        """SELECT c.id, shown_name(c.key, c.name) AS name, c.kind, count(t.id) AS n FROM categories c
            LEFT JOIN transactions t ON t.category_id = c.id AND t.deleted = 0
            WHERE c.space_id = ? AND c.hidden = 0 GROUP BY c.id ORDER BY n DESC, c.sort, c.id""",
         (space_id,),
@@ -230,17 +241,18 @@ def transactions(
     for word in q.split():
         like = "%" + re.sub(r"([\\%_])", r"\\\1", word) + "%"
         fields = ["t.raw_payee", "t.purpose", "t.notes"]
-        parts = [f"{f} LIKE ? ESCAPE '\\'" for f in ("t.payee", "c.name")]
+        parts = [f"{f} LIKE ? ESCAPE '\\'" for f in ("t.payee", "shown_name(c.key, c.name)")]
         parts += [f"t.own = 1 AND {f} LIKE ? ESCAPE '\\'" for f in fields]
         parts.append(
             f"""EXISTS (SELECT 1 FROM tagged x JOIN tags g ON g.id = x.tag_id WHERE x.transaction_id = t.id
                 AND x.skipped = 0 AND g.space_id IN ({marks}) AND g.name LIKE ? ESCAPE '\\')"""
         )
         args += [*[like] * (len(parts) - 1), *spaces, like]
-        if re.fullmatch(r"-?[\d.]+(,\d{1,2})?", word):  # "54,23" finds the amount
-            parts.append("abs(t.amount) = ?" if "," in word else "abs(t.amount) / 100 = ?")
-            digits = word.lstrip("-").replace(".", "")
-            euros, _, cents = digits.partition(",")
+        number = word.translate(str.maketrans(",.", ".,")) if language() == "en" else word
+        number = re.sub(r"^(-?\d+)\.(\d{1,2})$", r"\1,\2", number)  # "12.5" is never a thousand
+        if re.fullmatch(r"-?[\d.]+(,\d{1,2})?", number):  # "54,23" finds the amount
+            parts.append("abs(t.amount) = ?" if "," in number else "abs(t.amount) / 100 = ?")
+            euros, _, cents = number.lstrip("-").replace(".", "").partition(",")
             args.append(int(euros or 0) * 100 + int(cents.ljust(2, "0")) if cents else int(euros or 0))
         where.append(f"({' OR '.join(parts)})")
     source = f"""FROM {rows} t JOIN accounts a ON a.id = t.account_id
@@ -484,12 +496,12 @@ def categories(conn: Conn, user: User):
     return [
         dict(r)
         for r in conn.execute(
-            f"""SELECT c.id, c.space_id, c.name, c.kind, c.hidden, c.month_limit,
+            f"""SELECT c.id, c.space_id, shown_name(c.key, c.name) AS name, c.kind, c.hidden, c.month_limit,
                   (SELECT count(*) FROM transactions t WHERE t.category_id = c.id AND t.deleted = 0)
                   + (SELECT count(*) FROM splits s WHERE s.category_id = c.id)
                   + (SELECT count(*) FROM shares s WHERE s.category_id = c.id) AS used
                 FROM categories c WHERE c.space_id IN ({placeholders(mine)})
-                ORDER BY c.space_id, c.kind = 'income', c.kind = 'saving', c.name COLLATE NOCASE""",
+                ORDER BY c.space_id, c.kind = 'income', c.kind = 'saving', name COLLATE NOCASE""",
             mine,
         )
     ]
@@ -519,11 +531,13 @@ def add_category(body: NewCategory, conn: Conn, user: User):
 
 @router.put("/categories/{category_id}")
 def change_category(category_id: int, body: CategoryBody, conn: Conn, user: User):
-    own_category(conn, user, category_id)
+    old = own_category(conn, user, category_id)
+    # Saved without a new name, a default category goes on following the language.
+    name = old["name"] if body.name == defaults.shown_name(old["key"], old["name"]) else body.name
     _unique(
         conn,
         "UPDATE categories SET name = ?, kind = ?, hidden = ? WHERE id = ?",
-        (body.name, body.kind, int(body.hidden), category_id),
+        (name, body.kind, int(body.hidden), category_id),
     )
     return {"ok": True}
 

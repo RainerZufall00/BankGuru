@@ -15,6 +15,7 @@ from .. import __version__, oidc, security
 from ..categorize import defaults
 from ..config import settings
 from ..db import tx
+from ..texts import tr
 from .deps import COOKIE, Admin, Conn, User, get_user, own_space
 
 router = APIRouter(prefix="/api")
@@ -56,6 +57,11 @@ def _count_failure(key) -> None:
         _failures[key] = (_failures.get(key, (0, 0.0))[0] + 1, now)
 
 
+def forget_failures() -> None:
+    with _failures_lock:
+        _failures.clear()
+
+
 def _log_in(conn, request: Request, response: Response, user_id: int) -> None:
     response.set_cookie(
         COOKIE,
@@ -84,7 +90,7 @@ def _create_user(conn, name: str, password: str | None, admin: bool) -> int:
         ).lastrowid  # fmt: skip
     except sqlite3.IntegrityError:
         raise HTTPException(400, "Diesen Namen gibt es schon.") from None
-    _create_space(conn, "Privat", [user_id], shared=False)
+    _create_space(conn, tr("Privat"), [user_id], shared=False)
     return user_id
 
 
@@ -244,7 +250,7 @@ def oidc_app(challenge: Challenge, request: Request):
             raise oidc.OidcError("Die Anmeldung über einen Anmeldedienst ist nicht eingerichtet.")
         url, browser = oidc.start(None, challenge)
     except oidc.OidcError as e:
-        return RedirectResponse(f"{APP_ADDRESS}?fehler={quote(str(e))}", 303)
+        return RedirectResponse(f"{APP_ADDRESS}?fehler={quote(tr(str(e)))}", 303)
     response = RedirectResponse(url, 303)
     _remember_browser(request, response, browser)
     return response
@@ -293,7 +299,7 @@ def oidc_callback(request: Request, conn: Conn, state: str = "", code: str = "")
             if user_id:
                 _log_in(conn, request, response, user_id)
     except oidc.OidcError as e:
-        response = RedirectResponse(failed + quote(str(e)), 303)
+        response = RedirectResponse(failed + quote(tr(str(e))), 303)
     response.delete_cookie(LOGIN_COOKIE)
     return response
 

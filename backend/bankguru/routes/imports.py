@@ -3,6 +3,7 @@
 import json
 import secrets
 import time
+from collections import Counter
 from datetime import date
 from typing import Annotated, Literal
 
@@ -10,10 +11,12 @@ from fastapi import APIRouter, HTTPException, UploadFile
 from pydantic import BaseModel, Field, StringConstraints
 
 from .. import depots
+from ..categorize import engine
 from ..config import settings
-from ..db import tx
-from ..importers import actual, files
+from ..db import placeholders, tx
+from ..importers import actual, extras, files
 from ..ingest import ingest, set_balance
+from ..texts import tr
 from .deps import Conn, User, missing, own_account, own_space, space_ids
 
 router = APIRouter(prefix="/api")
@@ -43,6 +46,11 @@ def _forget(token: str) -> None:
         upload["path"].unlink(missing_ok=True)
 
 
+def forget_all() -> None:
+    for token in list(_uploads):
+        _forget(token)
+
+
 def _kept(user, kind: str, token: str) -> tuple[bytes, str]:
     upload = _uploads.get(token)
     if not upload or upload["user"] != user["id"] or upload["kind"] != kind or not upload["path"].exists():
@@ -50,7 +58,7 @@ def _kept(user, kind: str, token: str) -> tuple[bytes, str]:
     return upload["path"].read_bytes(), upload["name"]
 
 
-def _read(file: UploadFile) -> bytes:
+def read_upload(file: UploadFile) -> bytes:
     data = file.file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(400, "Die Datei ist größer als 100 MB.")
@@ -106,20 +114,28 @@ def _checked(conn, user, targets: list) -> list[dict]:
 
 @router.post("/import/file")
 def preview_file(file: UploadFile, conn: Conn, user: User):
-    data = _read(file)
+    data = read_upload(file)
     found = files.read(data)
     mine = space_ids(conn, user)
-    by_iban = {
-        r["iban"]: r["id"]
-        for r in conn.execute("SELECT id, iban, space_id FROM accounts WHERE iban IS NOT NULL")
-        if r["space_id"] in mine
-    }
+    accounts = [
+        r for r in conn.execute("SELECT id, name, iban, kind, space_id FROM accounts") if r["space_id"] in mine
+    ]
+    by_iban = {r["iban"]: r["id"] for r in accounts if r["iban"]}
+    times = Counter(r["name"].lower() for r in accounts)
+
+    def likely(s: files.Statement) -> int | None:
+        """The account with this IBAN, else the only one with this name."""
+        name = s.label.removesuffix(" (CSV)").lower()
+        same = [r for r in accounts if r["name"].lower() == name and times[name] == 1]
+        # Only other apps write names into their files, for banks and brokers the label is ours.
+        return by_iban.get(s.iban) or (same[0]["id"] if same and s.source in ("csv", "csv-bankguru") else None)
+
     return {
         "token": _keep(user, "file", file.filename or "", data),
         "statements": [
             {
                 "index": i,
-                "label": s.label,
+                "label": tr(s.label),
                 "iban": s.iban,
                 "kind": s.kind,
                 "count": len(s.bookings),
@@ -127,7 +143,10 @@ def preview_file(file: UploadFile, conn: Conn, user: User):
                 "from": min((b.date for b in s.bookings + s.trades), default=None),
                 "to": max((b.date for b in s.bookings + s.trades), default=None),
                 "balance": s.balance,
-                "suggestion": by_iban.get(s.iban),
+                "suggestion": likely(s),
+                "categories": len({e.category for e in s.extras.values()} - {""}),
+                # Banks sort roughly; people who come from another app have sorted themselves.
+                "own_categories": s.source in ("csv", "csv-bankguru"),
                 "sample": [
                     {"date": b.date, "payee": b.payee or b.purpose, "amount": b.amount} for b in s.bookings[:3]
                 ]
@@ -152,6 +171,7 @@ class FileTarget(Target):
 class FileCommit(BaseModel):
     token: str
     targets: Annotated[list[FileTarget], Field(max_length=100)]
+    categories: bool = False  # take over those of the file
 
 
 @router.post("/import/file/commit")
@@ -162,6 +182,12 @@ def commit_file(body: FileCommit, conn: Conn, user: User):
     with tx(conn):
         targets = _checked(conn, user, body.targets)
         import_id = _new_import(conn, user, "file", name)
+        transfers, accounts = [], {}
+        mine = space_ids(conn, user)
+        by_name = {
+            r["name"]: r["id"]
+            for r in conn.execute(f"SELECT id, name FROM accounts WHERE space_id IN ({placeholders(mine)})", mine)
+        }
         for t in targets:
             if not 0 <= t["index"] < len(found):
                 raise HTTPException(400, "Die Datei hat sich geändert. Bitte wähle sie noch einmal aus.")
@@ -177,6 +203,8 @@ def commit_file(body: FileCommit, conn: Conn, user: User):
             elif s.iban:
                 conn.execute("UPDATE accounts SET iban = coalesce(iban, ?) WHERE id = ?", (s.iban, account_id))
             result = ingest(conn, account_id, s.bookings, s.source, import_id)
+            accounts[s.label.removesuffix(" (CSV)")] = account_id
+            transfers += extras.from_file(conn, s, result.added, t["space_id"], import_id, body.categories)
             if s.balance is not None:
                 newest = max((b.date for b in s.bookings), default=str(date.today()))
                 set_balance(conn, account_id, s.balance, s.balance_at or newest, import_id)
@@ -187,6 +215,8 @@ def commit_file(body: FileCommit, conn: Conn, user: User):
             summary["new"] += len(result.new)
             summary["known"] += result.known
             summary["unsure"] += result.unsure
+        for tx_id, other in transfers:
+            engine.link_transfer(conn, tx_id, accounts.get(other) or by_name.get(other), only_new=True)
         answer = _finish(conn, import_id, summary)
     _forget(body.token)
     return answer
@@ -210,7 +240,7 @@ def _check_depot(conn, target: dict) -> None:
 
 @router.post("/import/actual")
 def preview_actual(file: UploadFile, conn: Conn, user: User):
-    data = _read(file)
+    data = read_upload(file)
     return actual.preview(data) | {"token": _keep(user, "actual", file.filename or "", data)}
 
 

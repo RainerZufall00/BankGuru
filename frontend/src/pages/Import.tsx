@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { api, change, type Account, type Kind, useApi } from '../api'
 import { day, eur, fullDay, kinds, plural } from '../format'
+import { tr } from '../i18n'
 import { TargetSelect } from '../sync'
 import { Button, Check, Confirm, Field, Form, Link, useAction } from '../ui'
 import { useView } from '../view'
 
-interface Statement { index: number; label: string; iban: string | null; kind: Kind; count: number; trades: number; from: string | null; to: string | null; balance: number | null; suggestion: number | null; sample: { date: string; payee: string; amount: number }[] }
+interface Statement { index: number; label: string; iban: string | null; kind: Kind; count: number; trades: number; from: string | null; to: string | null; balance: number | null; suggestion: number | null; categories: number; own_categories: boolean; sample: { date: string; payee: string; amount: number }[] }
 interface ActualAccount { id: string; name: string; kind: Kind; offbudget: boolean; closed: boolean; balance: number; count: number; first: string | null }
 interface ActualPreview {
   token: string; accounts: ActualAccount[]; rules: { id: string; text: string; result: string }[]
@@ -39,18 +40,23 @@ export function Import() {
       <div className="columns">
         <section className="card">
           <h2>Actual Budget</h2>
-          <p>Übernimmt Konten, Kategorien, Regeln und die ganze Historie. Öffne in Actual die Einstellungen, exportiere die Daten und wähle hier die ZIP-Datei.</p>
-          <FileInput label="Export aus Actual wählen" accept=".zip" busy={busy} pick={(f) => send('/import/actual', f, setActual)} />
+          <p>{tr('Übernimmt Konten, Kategorien, Regeln und die ganze Historie. Öffne in Actual die Einstellungen, exportiere die Daten und wähle hier die ZIP-Datei.')}</p>
+          <FileInput label={tr('Export aus Actual wählen')} accept=".zip" busy={busy} pick={(f) => send('/import/actual', f, setActual)} />
         </section>
         <section className="card">
-          <h2>Kontoauszug</h2>
-          <p>CSV-Dateien von DKB, comdirect und Volksbank sowie CAMT- und MT940-Dateien. Schon vorhandene Umsätze erkennt BankGuru wieder.</p>
-          <FileInput label="Datei wählen" accept=".csv,.xml,.zip,.sta,.mta,.txt" busy={busy} pick={(f) => send('/import/file', f, setFile)} />
+          <h2>{tr('Kontoauszug')}</h2>
+          <p>{tr('CSV-Dateien von DKB, comdirect und Volksbank sowie CAMT- und MT940-Dateien. Schon vorhandene Umsätze erkennt BankGuru wieder.')}</p>
+          <FileInput label={tr('Datei wählen')} accept=".csv,.xml,.zip,.sta,.mta,.txt" busy={busy} pick={(f) => send('/import/file', f, setFile)} />
         </section>
         <section className="card">
-          <h2>Depot</h2>
-          <p>Die CSV-Datei mit allen Transaktionen von Trade Republic, finanzen.net zero oder einem anderen Broker. Wähle beim Export den ganzen Zeitraum, damit die Bestände stimmen.</p>
-          <FileInput label="Depot-Datei wählen" accept=".csv,.txt" busy={busy} pick={(f) => send('/import/file', f, setFile)} />
+          <h2>{tr('Depot')}</h2>
+          <p>{tr('Die CSV-Datei mit allen Transaktionen von Trade Republic, finanzen.net zero oder einem anderen Broker. Wähle beim Export den ganzen Zeitraum, damit die Bestände stimmen.')}</p>
+          <FileInput label={tr('Depot-Datei wählen')} accept=".csv,.txt" busy={busy} pick={(f) => send('/import/file', f, setFile)} />
+        </section>
+        <section className="card">
+          <h2>{tr('Andere Programme')}</h2>
+          <p>{tr('Eine CSV-Datei aus YNAB, einem anderen BankGuru oder den meisten anderen Programmen. Mehrere Konten in einer Datei trennt BankGuru, und deine Kategorien kannst du mitnehmen.')}</p>
+          <FileInput label={tr('CSV-Datei wählen')} accept=".csv,.txt" busy={busy} pick={(f) => send('/import/file', f, setFile)} />
         </section>
       </div>
       <History />
@@ -61,7 +67,7 @@ export function Import() {
 function FileInput({ label, accept, busy, pick }: { label: string; accept: string; busy: boolean; pick: (f: File | undefined) => void }) {
   return (
     <label className={`button main file ${busy ? 'busy' : ''}`}>
-      {busy ? 'Lese die Datei …' : label}
+      {busy ? tr('Lese die Datei …') : label}
       <input type="file" accept={accept} disabled={busy} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
     </label>
   )
@@ -72,18 +78,15 @@ function Report({ done }: { done: Done }) {
   const added = done.transactions ?? done.new ?? 0
   return (
     <section className="box" role="status">
-      <strong>Import fertig</strong>
+      <strong>{tr('Import fertig')}</strong>
       <p>
-        {plural(added, 'Umsatz', 'Umsätze')}{!!done.trades && ` und ${plural(done.trades, 'Kauf oder Verkauf', 'Käufe und Verkäufe')}`} übernommen
-        {done.rules !== undefined && `, dazu ${plural(done.rules, 'Regel', 'Regeln')}`}
-        {done.known ? `, ${done.known} kannte BankGuru schon` : ''}
-        {done.unsure ? `, ${done.unsure} davon möglicherweise doppelt` : ''}.
+        {tr('{0}{1} übernommen{2}{3}{4}.', plural(added, tr('Umsatz'), tr('Umsätze')), !!done.trades && ' ' + tr('und {0}', plural(done.trades, tr('Kauf oder Verkauf'), tr('Käufe und Verkäufe'))), done.rules !== undefined && tr(', dazu {0}', plural(done.rules, tr('Regel'), tr('Regeln'))), done.known ? tr(', {0} kannte BankGuru schon', done.known) : '', done.unsure ? tr(', {0} davon möglicherweise doppelt', done.unsure) : '')}
       </p>
-      {done.incomplete && <p>In der Datei stehen mehr Verkäufe als Käufe, der Anfang fehlt also. Exportiere am besten noch einmal den ganzen Zeitraum. Was schon da ist, wird nicht doppelt angelegt.</p>}
+      {done.incomplete && <p>{tr('In der Datei stehen mehr Verkäufe als Käufe, der Anfang fehlt also. Exportiere am besten noch einmal den ganzen Zeitraum. Was schon da ist, wird nicht doppelt angelegt.')}</p>}
       {done.balances && (wrong.length
-        ? <p>Bei {wrong.map((b) => `${b.name} (Actual ${eur(b.actual)}, BankGuru ${eur(b.bankguru)})`).join(', ')} stimmt die Summe nicht überein. Mache den Import am besten rückgängig und melde den Fehler.</p>
-        : <p>Alle Kontosummen stimmen mit Actual überein.</p>)}
-      <Link to="/">Zur Übersicht</Link>
+        ? <p>{tr('Bei')}{' '}{wrong.map((b) => tr('{0} (Actual {1}, BankGuru {2})', b.name, eur(b.actual), eur(b.bankguru))).join(', ')}{' '}{tr('stimmt die Summe nicht überein. Mache den Import am besten rückgängig und melde den Fehler.')}</p>
+        : <p>{tr('Alle Kontosummen stimmen mit Actual überein.')}</p>)}
+      <Link to="/">{tr('Zur Übersicht')}</Link>
     </section>
   )
 }
@@ -103,11 +106,11 @@ function useTargets(start: Record<string, string>) {
   }
   const fields = (key: string, name: string, kind: Kind) => (
     <>
-      <TargetSelect label={`Ziel für ${name}`} value={targets[key]} existing={existing} onChange={(v) => setTargets({ ...targets, [key]: v })} />
+      <TargetSelect label={tr('Ziel für {0}', name)} value={targets[key]} existing={existing} onChange={(v) => setTargets({ ...targets, [key]: v })} />
       {targets[key].startsWith('new') && (
         <div className="pair">
-          <input aria-label={`Name für ${name}`} value={names[key] ?? name} onChange={(e) => setNames({ ...names, [key]: e.target.value })} />
-          <select aria-label={`Art von ${name}`} value={types[key] ?? kind} onChange={(e) => setTypes({ ...types, [key]: e.target.value as Kind })}>{Object.entries(kinds).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <input aria-label={tr('Name für {0}', name)} value={names[key] ?? name} onChange={(e) => setNames({ ...names, [key]: e.target.value })} />
+          <select aria-label={tr('Art von {0}', name)} value={types[key] ?? kind} onChange={(e) => setTypes({ ...types, [key]: e.target.value as Kind })}>{Object.entries(kinds).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </div>
       )}
     </>
@@ -125,21 +128,24 @@ function FileTargets({ data, done, cancel }: { data: { token: string; statements
   const home = useHome()
   const { busy, run } = useAction()
   const { target, fields, any } = useTargets(Object.fromEntries(data.statements.map((s) => [s.index, s.suggestion ? `link:${s.suggestion}` : `new:${home}`])))
+  const known = data.statements.reduce((n, s) => n + s.categories, 0)
+  const [sort, setSort] = useState(data.statements.some((s) => s.categories > 0 && s.own_categories))
   const nameOf = (s: Statement) => s.label.replace(/ \(CSV\)$/, '')
   const save = () => run(async () => done(await change<Done>('POST', '/import/file/commit', {
-    token: data.token, targets: data.statements.map((s) => ({ index: s.index, ...target(String(s.index), nameOf(s), s.kind) })),
+    token: data.token, categories: sort, targets: data.statements.map((s) => ({ index: s.index, ...target(String(s.index), nameOf(s), s.kind) })),
   })))
   return (
     <Form onSubmit={save}>
       {data.statements.map((s) => (
         <fieldset key={s.index} className="card">
           <legend>{s.label}{s.iban && ` …${s.iban.slice(-4)}`}</legend>
-          <p>{[s.trades > 0 && plural(s.trades, 'Kauf oder Verkauf', 'Käufe und Verkäufe'), (s.count > 0 || !s.trades) && plural(s.count, 'Umsatz', 'Umsätze')].filter(Boolean).join(', ')}{s.from && ` vom ${fullDay(s.from)} bis ${fullDay(s.to!)}`}{s.balance !== null && `, Kontostand ${eur(s.balance)}`}</p>
+          <p>{[s.trades > 0 && plural(s.trades, tr('Kauf oder Verkauf'), tr('Käufe und Verkäufe')), (s.count > 0 || !s.trades) && plural(s.count, tr('Umsatz'), tr('Umsätze'))].filter(Boolean).join(', ')}{s.from && ' ' + tr('vom {0} bis {1}', fullDay(s.from), fullDay(s.to!))}{s.balance !== null && tr(', Kontostand {0}', eur(s.balance))}</p>
           <div className="rows small">{s.sample.map((b, i) => <div key={i}><span className="muted">{day(b.date)}</span><span className="grow ellipsis">{b.payee}</span><span className="num">{eur(b.amount)}</span></div>)}</div>
           {fields(String(s.index), nameOf(s), s.kind)}
         </fieldset>
       ))}
-      <div className="actions"><Button look="main" type="submit" disabled={busy || !any}>{busy ? 'Importiere …' : 'Importieren'}</Button><Button onClick={cancel}>Abbrechen</Button></div>
+      {known > 0 && <Check checked={sort} onChange={setSort} label={<>{tr('Kategorien aus der Datei übernehmen')} <small>{tr('Fehlende legt BankGuru an. Ohne Häkchen ordnet es alles selbst ein.')}</small></>} />}
+      <div className="actions"><Button look="main" type="submit" disabled={busy || !any}>{busy ? tr('Importiere …') : tr('Importieren')}</Button><Button onClick={cancel}>{tr('Abbrechen')}</Button></div>
     </Form>
   )
 }
@@ -156,34 +162,34 @@ function ActualTargets({ data, done, cancel }: { data: ActualPreview; done: (d: 
   })))
   return (
     <Form onSubmit={save}>
-      <h2>Konten</h2>
+      <h2>{tr('Konten')}</h2>
       {data.accounts.map((a) => (
         <fieldset key={a.id} className="card">
           <legend>{a.name}</legend>
-          <p>{plural(a.count, 'Umsatz', 'Umsätze')}{a.first && ` seit ${fullDay(a.first)}`}, Stand {eur(a.balance)}{a.closed && ', geschlossen'}</p>
+          <p>{tr('{0}{1}, Stand {2}{3}', plural(a.count, tr('Umsatz'), tr('Umsätze')), a.first && ' ' + tr('seit {0}', fullDay(a.first)), eur(a.balance), a.closed && tr(', geschlossen'))}</p>
           {fields(a.id, a.name, a.kind)}
         </fieldset>
       ))}
-      <h2>Regeln</h2>
-      <p>{plural(data.rules.length - off.length, 'Regel wird', 'Regeln werden')} übernommen.</p>
+      <h2>{tr('Regeln')}</h2>
+      <p>{tr('{0} übernommen.', plural(data.rules.length - off.length, tr('Regel wird'), tr('Regeln werden')))}</p>
       <details>
-        <summary>Regeln ansehen und auswählen</summary>
+        <summary>{tr('Regeln ansehen und auswählen')}</summary>
         {data.rules.map((r) => <Check key={r.id} checked={!off.includes(r.id)} onChange={(on) => setOff(on ? off.filter((x) => x !== r.id) : [...off, r.id])} label={<>{r.text}<small>→ {r.result}</small></>} />)}
       </details>
       {data.refused_rules.length > 0 && (
         <details>
-          <summary>{plural(data.refused_rules.length, 'Regel lässt', 'Regeln lassen')} sich nicht übernehmen</summary>
+          <summary>{tr('{0} sich nicht übernehmen', plural(data.refused_rules.length, tr('Regel lässt'), tr('Regeln lassen')))}</summary>
           <div className="rows small">{data.refused_rules.map((r, i) => <div key={i}><span className="grow wrap">{r.text}<small>{r.reason}</small></span></div>)}</div>
         </details>
       )}
       {(data.schedules > 0 || data.broken_splits > 0) && (
         <p className="hint">
-          {data.schedules > 0 && `${plural(data.schedules, 'geplante Buchung bleibt', 'geplante Buchungen bleiben')} in Actual, BankGuru kennt noch keine. `}
-          {data.broken_splits > 0 && `${plural(data.broken_splits, 'unvollständige Aufteilung wird', 'unvollständige Aufteilungen werden')} als ganzer Betrag übernommen.`}
+          {data.schedules > 0 && tr('{0} in Actual, BankGuru kennt noch keine.', plural(data.schedules, tr('geplante Buchung bleibt'), tr('geplante Buchungen bleiben'))) + ' '}
+          {data.broken_splits > 0 && tr('{0} als ganzer Betrag übernommen.', plural(data.broken_splits, tr('unvollständige Aufteilung wird'), tr('unvollständige Aufteilungen werden')))}
         </p>
       )}
-      <Field label="Nur Umsätze bis (freiwillig)" hint="Nützlich, wenn du ab einem bestimmten Tag alles direkt von der Bank holen willst.">{(id) => <input id={id} type="date" value={cutoff} onChange={(e) => setCutoff(e.target.value)} />}</Field>
-      <div className="actions"><Button look="main" type="submit" disabled={busy || !any}>{busy ? 'Importiere …' : 'Importieren'}</Button><Button onClick={cancel}>Abbrechen</Button></div>
+      <Field label={tr('Nur Umsätze bis (freiwillig)')} hint={tr('Nützlich, wenn du ab einem bestimmten Tag alles direkt von der Bank holen willst.')}>{(id) => <input id={id} type="date" value={cutoff} onChange={(e) => setCutoff(e.target.value)} />}</Field>
+      <div className="actions"><Button look="main" type="submit" disabled={busy || !any}>{busy ? tr('Importiere …') : tr('Importieren')}</Button><Button onClick={cancel}>{tr('Abbrechen')}</Button></div>
     </Form>
   )
 }
@@ -194,16 +200,16 @@ function History() {
   if (!data?.length) return null
   return (
     <section>
-      <h2>Bisherige Importe</h2>
+      <h2>{tr('Bisherige Importe')}</h2>
       <div className="rows">
         {data.map((i) => (
           <div key={i.id} className={i.undone_at ? 'off' : ''}>
-            <span className="grow">{i.filename || 'Datei'}<small>{fullDay(i.created_at)}, {i.undone_at ? 'rückgängig gemacht' : plural((i.summary.transactions ?? i.summary.new ?? 0) + (i.summary.trades ?? 0), 'Umsatz', 'Umsätze')}</small></span>
-            {!i.undone_at && <button type="button" className="text-button" onClick={() => setUndo(i)}>Rückgängig machen</button>}
+            <span className="grow">{i.filename || tr('Datei')}<small>{fullDay(i.created_at)}, {i.undone_at ? tr('rückgängig gemacht') : plural((i.summary.transactions ?? i.summary.new ?? 0) + (i.summary.trades ?? 0), tr('Umsatz'), tr('Umsätze'))}</small></span>
+            {!i.undone_at && <button type="button" className="text-button" onClick={() => setUndo(i)}>{tr('Rückgängig machen')}</button>}
           </div>
         ))}
       </div>
-      {undo && <Confirm title="Import rückgängig machen?" text="Die importierten Umsätze, Regeln und leeren Konten werden entfernt, auch deine Änderungen daran. Was die Bank inzwischen selbst geliefert hat, bleibt." action="Rückgängig machen" onYes={() => change('DELETE', `/imports/${undo.id}`)} onClose={() => setUndo(null)} />}
+      {undo && <Confirm title={tr('Import rückgängig machen?')} text={tr('Die importierten Umsätze, Regeln und leeren Konten werden entfernt, auch deine Änderungen daran. Was die Bank inzwischen selbst geliefert hat, bleibt.')} action={tr('Rückgängig machen')} onYes={() => change('DELETE', `/imports/${undo.id}`)} onClose={() => setUndo(null)} />}
     </section>
   )
 }

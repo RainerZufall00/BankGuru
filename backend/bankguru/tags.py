@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from . import contracts
 from .categorize.text import words
 from .db import placeholders
+from .texts import tr
 
 # Card payments reach the account some days after they were made.
 LATE_DAYS = 3
@@ -47,7 +48,7 @@ def booking_ids(conn, tag_id: int) -> list[int]:
 def by_category(conn, tag_id: int) -> list[dict]:
     rows = conn.execute(
         f"""SELECT name, -sum(amount) AS amount FROM (
-              SELECT coalesce(sc.name, c.name, 'Noch offen') AS name, coalesce(s.amount, b.amount) AS amount
+              SELECT coalesce(shown_name(sc.key, sc.name), shown_name(c.key, c.name), ?) AS name, coalesce(s.amount, b.amount) AS amount
               FROM (SELECT t.id, t.amount, a.space_id = g.space_id AS own,
                       CASE WHEN a.space_id = g.space_id THEN t.category_id ELSE sh.category_id END AS category_id
                     {_BOOKINGS} AND g.id = ?) b
@@ -55,7 +56,7 @@ def by_category(conn, tag_id: int) -> list[dict]:
               LEFT JOIN categories sc ON sc.id = s.category_id
               LEFT JOIN categories c ON c.id = b.category_id AND s.id IS NULL)
             GROUP BY name HAVING sum(amount) != 0 ORDER BY amount DESC""",
-        (tag_id,),
+        (tr("Noch offen"), tag_id),
     )
     return [dict(r) for r in rows]
 

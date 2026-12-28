@@ -4,6 +4,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+from .categorize.defaults import shown_name
 from .config import settings
 
 # Later schema changes are appended here; the position is stored in PRAGMA user_version.
@@ -18,6 +19,7 @@ def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(settings.db_path, timeout=15, isolation_level=None, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.create_function("shown_name", 2, shown_name)
     return conn
 
 
@@ -47,15 +49,19 @@ def init() -> None:
     conn = connect()
     try:
         conn.execute("PRAGMA journal_mode = WAL")
-        version = conn.execute("PRAGMA user_version").fetchone()[0]
-        if version > len(MIGRATIONS):
-            raise RuntimeError("Die Datenbank stammt von einer neueren BankGuru-Version.")
-        # Off as SQLite wants it for replacing a table; has no effect inside a transaction.
-        conn.execute("PRAGMA foreign_keys = OFF")
-        for number, script in enumerate(MIGRATIONS[version:], version + 1):
-            conn.executescript(f"BEGIN; {script}; PRAGMA user_version = {number}; COMMIT;")
+        migrate(conn)
     finally:
         conn.close()
+
+
+def migrate(conn: sqlite3.Connection, target: int = len(MIGRATIONS)) -> None:
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version > len(MIGRATIONS):
+        raise RuntimeError("The database comes from a newer version of BankGuru.")
+    # Off as SQLite wants it for replacing a table; has no effect inside a transaction.
+    conn.execute("PRAGMA foreign_keys = OFF")
+    for number, script in enumerate(MIGRATIONS[version:target], version + 1):
+        conn.executescript(f"BEGIN; {script}; PRAGMA user_version = {number}; COMMIT;")
 
 
 def placeholders(items) -> str:

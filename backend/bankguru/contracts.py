@@ -52,7 +52,7 @@ def _rows(conn, spaces: list[int]) -> list:
         return []
     return conn.execute(
         f"""SELECT t.id, t.date, t.amount, t.payee, t.creditor_id, t.account_id, a.space_id, a.name AS account,
-               c.name AS category, c.key, x.transaction_id AS chosen, x.name AS own_name, x.months, x.hidden,
+               shown_name(c.key, c.name) AS category, c.key, x.transaction_id AS chosen, x.name AS own_name, x.months, x.hidden,
                (SELECT max(date) FROM transactions n WHERE n.account_id = a.id AND n.deleted = 0) AS newest
             FROM transactions t JOIN accounts a ON a.id = t.account_id
             LEFT JOIN categories c ON c.id = t.category_id

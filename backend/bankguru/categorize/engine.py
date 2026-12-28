@@ -5,6 +5,7 @@ transfer between own accounts, own rules, merchant list, learning model, else "B
 import json
 import re
 
+from .. import texts
 from ..db import placeholders, tx
 from . import learner, merchants, rules
 from .text import normalize
@@ -33,7 +34,9 @@ def load_rules(conn, space_id: int) -> list[dict]:
 def names(conn, space_id: int) -> dict:
     found = {
         ("category", r["id"]): r["name"]
-        for r in conn.execute("SELECT id, name FROM categories WHERE space_id = ?", (space_id,))
+        for r in conn.execute(
+            "SELECT id, shown_name(key, name) AS name FROM categories WHERE space_id = ?", (space_id,)
+        )
     }
     found |= {
         ("account", r["id"]): r["name"]
@@ -79,12 +82,15 @@ def _counterpart(conn, t, account_ids: list[int]):
     ).fetchall()
 
 
-def link_transfer(conn, tx_id: int, account_id: int | None, other_id: int | None = None) -> None:
+def link_transfer(
+    conn, tx_id: int, account_id: int | None, other_id: int | None = None, only_new: bool = False
+) -> None:
+    """only_new: leaves alone what is already linked."""
     conn.execute(
         """UPDATE transactions SET flow = 'transfer', transfer_account_id = ?, transfer_id = ?,
            category_id = NULL, cat_source = NULL, rule_id = NULL, suggestions = '[]',
-           cat_reason = 'Umbuchung zwischen eigenen Konten' WHERE id = ?""",
-        (account_id, other_id, tx_id),
+           cat_reason = 'Umbuchung zwischen eigenen Konten' WHERE id = ? AND NOT (? AND flow = 'transfer')""",
+        (account_id, other_id, tx_id, only_new),
     )
 
 
@@ -122,6 +128,10 @@ def _find_transfer(conn, t, accounts: list) -> bool:
 # --- model ---------------------------------------------------------------------------------
 
 _models: dict[int, tuple[tuple, learner.Model | None]] = {}
+
+
+def forget_models() -> None:
+    _models.clear()
 
 
 def model_for(conn, space_id: int) -> learner.Model | None:
@@ -207,7 +217,8 @@ def _categorize_space(conn, space_id: int, rows: list, fresh: bool) -> None:
         targets = [p["category"] for p in result["splits"]] or [result["category"]]
         if result["rule"] and all(("category", c) in shown for c in targets):
             category, source, rule_id = result["category"], "rule", result["rule"]["id"]
-            reason = "Regel: " + rules.describe(result["rule"], shown)
+            with texts.speaking("de"):  # like everything in the database
+                reason = "Regel: " + rules.describe(result["rule"], shown)
         else:
             result["splits"] = []
             hit = merchants.lookup(payee, t["purpose"], t["amount"])

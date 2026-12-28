@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { api, type Status } from '../api'
+import { tr } from '../i18n'
+import { LanguageField, Restore } from '../backup'
 import { Button, Field, Form, Problem } from '../ui'
 
 /** Sends the browser to the identity provider; it comes back to /api/oidc/callback. */
@@ -15,7 +17,7 @@ function takeProblem(): string {
   return text
 }
 
-export function Login({ first, status, done }: { first: boolean; status: Status; done: () => void }) {
+export function Login({ first, status, done, restored }: { first: boolean; status: Status; done: () => void; restored: () => void }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(takeProblem)
@@ -43,17 +45,19 @@ export function Login({ first, status, done }: { first: boolean; status: Status;
     <main className="login">
       <div className="login-card">
         <strong className="brand">BankGuru</strong>
-        <h1>{first ? 'Willkommen' : 'Anmelden'}</h1>
-        {first && <p>Lege dein Konto für BankGuru an. Deine Daten bleiben auf diesem Server.</p>}
+        <h1>{first ? tr('Willkommen') : tr('Anmelden')}</h1>
+        {first && <p>{tr('Lege dein Konto für BankGuru an. Deine Daten bleiben auf diesem Server.')}</p>}
         {withPassword && <Form onSubmit={submit}>
-          <Field label="Name">{(id) => <input id={id} autoComplete="username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />}</Field>
-          <Field label="Passwort" hint={first ? 'Mindestens 10 Zeichen. Es lässt sich nicht per E-Mail zurücksetzen.' : undefined}>
+          <Field label={tr('Name')}>{(id) => <input id={id} autoComplete="username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />}</Field>
+          <Field label={tr('Passwort')} hint={first ? tr('Mindestens 10 Zeichen. Es lässt sich nicht per E-Mail zurücksetzen.') : undefined}>
             {(id) => <input id={id} type="password" autoComplete={first ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />}
           </Field>
-          <Button look="accent" type="submit" disabled={busy || !username || !password}>{first ? 'Loslegen' : 'Anmelden'}</Button>
+          <Button look="accent" type="submit" disabled={busy || !username || !password}>{first ? tr('Loslegen') : tr('Anmelden')}</Button>
         </Form>}
         <Problem text={error} />
-        {withProvider && <Button look={withPassword ? 'plain' : 'accent'} disabled={busy} onClick={provider}>Mit {status.oidc} anmelden</Button>}
+        {first && <details><summary>{tr('Aus einer Sicherung wiederherstellen')}</summary><Restore ask={false} done={restored} /></details>}
+        {withProvider && <Button look={withPassword ? 'plain' : 'accent'} disabled={busy} onClick={provider}>{tr('Mit {0} anmelden', status.oidc)}</Button>}
+        <LanguageField />
       </div>
     </main>
   )

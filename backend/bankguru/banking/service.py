@@ -9,11 +9,13 @@ import logging
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 
 from .. import depots, security
 from ..db import connect, tx
 from ..ingest import ingest, set_balance
+from ..texts import tr
 from .base import BankAccount, BankError, Cancelled, NeedsUser, Provider
 from .comdirect import Comdirect
 from .enablebanking import EnableBanking
@@ -57,13 +59,16 @@ class Job:
         self._lock = threading.Lock()
 
     def view(self) -> dict:
+        prompt = self.prompt and self.prompt | {"text": tr(self.prompt["text"])}
+        if prompt and prompt.get("options"):
+            prompt["options"] = [o | {"label": tr(o["label"])} for o in prompt["options"]]
         return {
             "id": self.id,
             "connection_id": self.connection_id,
             "state": self.state,
-            "message": self.message,
-            "prompt": self.prompt,
-            "notes": self.notes,
+            "message": tr(self.message),
+            "prompt": prompt,
+            "notes": [tr(n) for n in self.notes],
             "result": self.result,
         }
 
@@ -147,6 +152,16 @@ def get_job(job_id: str) -> Job | None:
 
 def running_job(connection_id: int) -> Job | None:
     return next((j for j in _jobs.values() if j.connection_id == connection_id and j.finished_at is None), None)
+
+
+@contextmanager
+def paused():
+    """No fetch runs or starts meanwhile, for exchanging the database."""
+    with _jobs_lock:
+        if any(j.finished_at is None for j in _jobs.values()):
+            raise BankError("Gerade läuft ein Bankabruf. Warte, bis er fertig ist, oder brich ihn ab.")
+        yield
+        _jobs.clear()
 
 
 def start(connection_id: int, user_id: int, interactive: bool = True, pin: str | None = None) -> Job:

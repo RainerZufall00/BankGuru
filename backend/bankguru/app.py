@@ -7,10 +7,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.exceptions import HTTPException as AnyHTTPException
 
 from . import __version__, db, security
+from .backup import BackupError
 from .banking.base import BankError
 from .banking.service import Scheduler
 from .categorize.rules import RuleError
@@ -18,8 +21,9 @@ from .config import settings
 from .importers.actual import ActualError
 from .importers.files import FileError
 from .oidc import OidcError
-from .routes import banks, contracts, depots, imports, money, people, tags
+from .routes import banks, contracts, data, depots, imports, money, people, tags
 from .routes.deps import COOKIE
+from .texts import LanguageMiddleware, tr
 
 STATIC = Path(__file__).parent / "static"
 CSRF_HEADER = "x-requested-with"
@@ -48,6 +52,10 @@ MAX_BODY = 2 * 1024 * 1024
 MAX_UPLOAD = imports.MAX_BYTES + 1024 * 1024  # the file and what the form adds around it
 
 
+def _refusal(text: str, status: int) -> JSONResponse:
+    return JSONResponse({"detail": tr(text)}, status)
+
+
 class BodyLimit:
     """Refuses large requests while they arrive. FastAPI reads a body before it asks who sent it."""
 
@@ -58,9 +66,9 @@ class BodyLimit:
         if scope["type"] != "http" or scope["method"] in ("GET", "HEAD"):
             return await self.inner(scope, receive, send)
         request, received = Request(scope), 0
-        limit = MAX_UPLOAD if scope["path"].startswith("/api/import/") and _logged_in(request) else MAX_BODY
+        limit = MAX_UPLOAD if scope["path"].startswith(UPLOADS) and _may_upload(request) else MAX_BODY
         if int(request.headers.get("content-length", 0)) > limit:
-            return await JSONResponse({"detail": TOO_LARGE}, 413)(scope, receive, send)
+            return await _refusal(TOO_LARGE, 413)(scope, receive, send)
 
         async def counted():
             nonlocal received
@@ -74,12 +82,16 @@ class BodyLimit:
 
 
 TOO_LARGE = "Die Anfrage ist zu groß."
+UPLOADS = ("/api/import/", "/api/backup/restore")
 
 
-def _logged_in(request: Request) -> bool:
+def _may_upload(request: Request) -> bool:
+    """Whoever is logged in, and on an empty server whoever sets it up from a backup."""
     conn = db.connect()
     try:
-        return security.session_user(conn, request.cookies.get(COOKIE)) is not None
+        if security.session_user(conn, request.cookies.get(COOKIE)):
+            return True
+        return not conn.execute("SELECT 1 FROM users").fetchone() and "restore" in request.url.path
     finally:
         conn.close()
 
@@ -92,7 +104,7 @@ async def guard(request: Request, call_next):
     api = request.url.path.startswith("/api/")
     # Browsers only send this header from our own pages, never from a form on another site.
     if api and request.method not in ("GET", "HEAD") and request.headers.get(CSRF_HEADER) != "bankguru":
-        return JSONResponse({"detail": "Anfrage abgelehnt."}, 403)
+        return _refusal("Anfrage abgelehnt.", 403)
     response = await call_next(request)
     for name, value in HEADERS.items():
         response.headers.setdefault(name, value)
@@ -101,35 +113,45 @@ async def guard(request: Request, call_next):
     return response
 
 
+app.add_middleware(LanguageMiddleware)  # added last, so it comes before the others
+
+
+@app.exception_handler(AnyHTTPException)
+async def _refused(request, error):
+    return await http_exception_handler(
+        request, AnyHTTPException(error.status_code, tr(error.detail), error.headers)
+    )
+
+
 async def _told(_request, error):
-    return JSONResponse({"detail": str(error)}, 400)
+    return _refusal(str(error), 400)
 
 
-for kind in (RuleError, FileError, ActualError, BankError, OidcError):
+for kind in (RuleError, FileError, ActualError, BankError, OidcError, BackupError):
     app.add_exception_handler(kind, _told)
 
 
 @app.exception_handler(OverflowError)
 async def _huge(_request, _error):
     """Numbers beyond 64 bits do not fit into the database."""
-    return JSONResponse({"detail": "Eine Zahl ist zu groß."}, 422)
+    return _refusal("Eine Zahl ist zu groß.", 422)
 
 
 @app.exception_handler(RequestValidationError)
 async def _invalid(_request, error: RequestValidationError):
     first = error.errors()[0] if error.errors() else {}
     if "password" in first.get("loc", ()) or "new" in first.get("loc", ()):
-        return JSONResponse({"detail": "Das Passwort braucht mindestens 10 Zeichen."}, 422)
-    return JSONResponse({"detail": "Eine Angabe fehlt oder ist ungültig."}, 422)
+        return _refusal("Das Passwort braucht mindestens 10 Zeichen.", 422)
+    return _refusal("Eine Angabe fehlt oder ist ungültig.", 422)
 
 
-for module in (people, money, imports, banks, contracts, depots, tags):
+for module in (people, money, imports, banks, contracts, depots, tags, data):
     app.include_router(module.router)
 
 
 @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 def unknown(path: str):
-    return JSONResponse({"detail": "Das gibt es nicht."}, 404)
+    return _refusal("Das gibt es nicht.", 404)
 
 
 @app.get("/{path:path}")
@@ -140,5 +162,5 @@ def interface(path: str):
         cache = "public, max-age=31536000, immutable" if path.startswith("assets/") else "no-cache"
         return FileResponse(target, headers={"Cache-Control": cache})
     if not (STATIC / "index.html").exists():
-        return JSONResponse({"detail": "Die Oberfläche ist nicht gebaut (npm run build in frontend/)."}, 404)
+        return _refusal("Die Oberfläche ist nicht gebaut (npm run build in frontend/).", 404)
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})

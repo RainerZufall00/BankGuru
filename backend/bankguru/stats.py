@@ -18,6 +18,7 @@ from statistics import median
 
 from . import tags
 from .db import placeholders
+from .texts import tr
 
 # A shared booking is only visible in the other space while it is an ordinary, existing one.
 SHARED = "t.deleted = 0 AND t.flow = 'normal'"
@@ -56,8 +57,8 @@ def lines(conn, spaces: list[int], first: str, last: str) -> list[Line]:
         return []
     rows = conn.execute(
         f"""SELECT t.id, substr(t.date, 1, 7) AS month, t.amount, t.flow, a.kind AS account_kind,
-               c.kind, c.name, ta.kind AS target_kind, ta.space_id AS target_space,
-               s.id AS split, s.amount AS part, sc.kind AS part_kind, sc.name AS part_name,
+               c.kind, shown_name(c.key, c.name) AS name, ta.kind AS target_kind, ta.space_id AS target_space,
+               s.id AS split, s.amount AS part, sc.kind AS part_kind, shown_name(sc.key, sc.name) AS part_name,
                sh.space_id AS given_to
             FROM transactions t JOIN accounts a ON a.id = t.account_id
             LEFT JOIN shares sh ON sh.transaction_id = t.id AND t.flow = 'normal'
@@ -93,7 +94,7 @@ def lines(conn, spaces: list[int], first: str, last: str) -> list[Line]:
             if r["target_space"] not in spaces:
                 kind, name = _moved(r["amount"])
             elif r["target_kind"] in ("savings", "depot"):
-                kind, name = "saving", SAVING
+                kind, name = "saving", tr(SAVING)
             else:
                 continue
             result.append(Line(r["id"], r["month"], kind, name, r["amount"]))
@@ -103,7 +104,7 @@ def lines(conn, spaces: list[int], first: str, last: str) -> list[Line]:
             amount, kind, name = r["part"], r["part_kind"], r["part_name"]
         result.append(spent(r["id"], r["month"], kind, name, amount))
     for r in conn.execute(
-        f"""SELECT t.id, substr(t.date, 1, 7) AS month, t.amount, c.kind, c.name {_shared_rows(spaces)}
+        f"""SELECT t.id, substr(t.date, 1, 7) AS month, t.amount, c.kind, shown_name(c.key, c.name) AS name {_shared_rows(spaces)}
               AND t.date >= ? AND t.date < ? ORDER BY t.date DESC, t.id DESC""",
         (*spaces, *spaces, f"{first}-01", f"{shift(last, 1)}-01"),
     ):
@@ -121,13 +122,15 @@ def _shared_rows(spaces: list[int]) -> str:
 
 
 def _moved(amount: int) -> tuple[str, str]:
-    return ("expense", TO_OTHER) if amount < 0 else ("income", FROM_OTHER)
+    return ("expense", tr(TO_OTHER)) if amount < 0 else ("income", tr(FROM_OTHER))
 
 
 def _decided(tx_id: int, month: str, kind: str | None, name: str | None, amount: int) -> Line:
     if kind:
         return Line(tx_id, month, kind, name, amount)
-    return Line(tx_id, month, *(("income", OPEN_INCOME) if amount > 0 else ("expense", OPEN)), amount, False)
+    return Line(
+        tx_id, month, *(("income", tr(OPEN_INCOME)) if amount > 0 else ("expense", tr(OPEN))), amount, False
+    )
 
 
 def _totals(found: list[Line]) -> dict[str, dict[tuple[str, str, int | None], int]]:
@@ -182,10 +185,10 @@ def overview(conn, spaces: list[int], month: str) -> dict:
                     "normal": normal,
                     # Small sums always jump around, so the difference must also be worth a look.
                     "above": kind == "expense"
-                    and name != OPEN
+                    and name != tr(OPEN)
                     and normal is not None
                     and amount > max(normal * 1.25, normal + 2000),
-                    "open": name == OPEN and tag is None,
+                    "open": name == tr(OPEN) and tag is None,
                     "tag": tag,
                 }
             )
@@ -256,7 +259,7 @@ def limits(conn, spaces: list[int], month: str) -> list[dict]:
     for space in spaces:
         wanted = conn.execute(
             """SELECT NULL AS id, NULL AS name, month_limit FROM spaces WHERE id = ? AND month_limit IS NOT NULL
-               UNION ALL SELECT id, name, month_limit FROM categories
+               UNION ALL SELECT id, shown_name(key, name), month_limit FROM categories
                WHERE space_id = ? AND month_limit IS NOT NULL AND kind = 'expense'""",
             (space, space),
         ).fetchall()

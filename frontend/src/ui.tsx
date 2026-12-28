@@ -2,6 +2,7 @@ import {
   createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore,
   type AnchorHTMLAttributes, type ButtonHTMLAttributes, type FormEvent, type ReactNode,
 } from 'react'
+import { tr } from './i18n'
 
 // --- navigation ---------------------------------------------------------------------------
 
@@ -85,7 +86,7 @@ export function useAction() {
     try {
       await action()
     } catch (e) {
-      toast({ text: e instanceof Error ? e.message : 'Das hat nicht geklappt.', error: true })
+      toast({ text: e instanceof Error ? e.message : tr('Das hat nicht geklappt.'), error: true })
     } finally {
       setBusy(false)
     }
@@ -132,7 +133,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose() }}>
       <div className="dialog-head">
         <h2 id={id}>{title}</h2>
-        <button type="button" className="icon-button" aria-label="Schließen" onClick={onClose}>
+        <button type="button" className="icon-button" aria-label={tr('Schließen')} onClick={onClose}>
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="2"><path d="m3 3 12 12M15 3 3 15" /></svg>
         </button>
       </div>
@@ -151,7 +152,7 @@ export function Confirm({ title, text, action, onYes, onClose, children }: {
       {children}
       <div className="actions">
         <Button look="danger" disabled={busy} onClick={() => run(async () => { await onYes(); onClose() })}>{action}</Button>
-        <Button onClick={onClose}>Abbrechen</Button>
+        <Button onClick={onClose}>{tr('Abbrechen')}</Button>
       </div>
     </Dialog>
   )

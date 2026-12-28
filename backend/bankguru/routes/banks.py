@@ -16,6 +16,7 @@ from ..banking.base import BankError
 from ..banking.fints import BANKS
 from ..config import settings
 from ..db import tx
+from ..texts import tr
 from .deps import Admin, Conn, User, missing, own_connection
 
 router = APIRouter(prefix="/api")
@@ -54,7 +55,7 @@ def connections(conn: Conn, user: User):
             | {
                 "auto": bool(r["auto"]),
                 "needs_approval": None if r["needs_approval"] is None else bool(r["needs_approval"]),
-                "error": problem,
+                "error": tr(problem or "") or None,
                 "has_pin": has_pin,
                 "config": json.loads(r["config"]),
                 "days_left": days_left,
@@ -69,7 +70,7 @@ def connections(conn: Conn, user: User):
 def bank_options(conn: Conn, user: User):
     app = service.user_secret(conn, user["id"], "enablebanking")
     return {
-        "fints_banks": BANKS,
+        "fints_banks": [b | {"name": tr(b["name"])} for b in BANKS],
         "fints_product_id": bool(_product_id(conn)),
         "enablebanking": app["app_id"] if app else None,
         "public_url": settings.public_url,
@@ -243,6 +244,10 @@ def cancel(job_id: str, user: User):
 # --- Enable Banking ------------------------------------------------------------------------
 
 _logins: dict[str, dict] = {}  # state -> who started which login
+
+
+def forget_logins() -> None:
+    _logins.clear()
 
 
 class EbApp(BaseModel):

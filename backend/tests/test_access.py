@@ -6,11 +6,11 @@ import pytest
 from test_api import HEADERS, PASSWORD, anna, ben, client  # noqa: F401
 
 from bankguru import security
-from bankguru.routes import banks, contracts, depots, imports, money, people, tags
+from bankguru.routes import banks, contracts, data, depots, imports, money, people, tags
 
 ROUTES = [
     (method, route.path.removeprefix("/api"))
-    for module in (banks, contracts, depots, imports, money, people, tags)
+    for module in (banks, contracts, data, depots, imports, money, people, tags)
     for route in module.router.routes
     for method in route.methods
 ]
@@ -104,12 +104,13 @@ def test_nothing_of_other_people(anna, ben, conn):  # noqa: F811
         ("PUT", "/limits", None, {"space_id": space, "amount": 1}),
         ("PUT", "/limits", None, {"space_id": bens, "category_id": category, "amount": 1}),
         ("PUT", "/settings/fints-product-id", None, {"value": "x"}),
+        ("POST", "/backup", None, {"password": PASSWORD}),
         ("POST", "/users", None, {"username": "x", "password": PASSWORD}),
         *[
             ("GET", f"{path}{'&' if '?' in path else '?'}space={space}", None, None)
             for path in (
                 "/overview?month=2026-12", "/overview/group?month=2026-12&side=expense&name=Geheim",
-                "/transactions", "/contracts", "/wealth", "/tags",
+                "/transactions", "/contracts", "/wealth", "/tags", "/export/transactions.csv", "/export/all.json",
             )
         ],
     ]  # fmt: skip

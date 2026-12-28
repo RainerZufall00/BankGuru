@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { type Wealth, useApi } from './api'
 import { eur, fullDay, monthName } from './format'
+import { tr } from './i18n'
 import { useView } from './view'
 
 const HEIGHT = 200
@@ -53,21 +54,21 @@ export function WealthChart() {
     e.preventDefault()
     setAt(Math.max(0, Math.min(points.length - 1, (at ?? points.length - 1) + by)))
   }
-  const name = (d: string) => (d === last.date ? 'Heute' : `Ende ${monthName(d)}`)
+  const name = (d: string) => (d === last.date ? tr('Heute') : tr('Ende {0}', monthName(d)))
   // As many month names as fit without touching.
   const every = Math.max(1, Math.ceil(points.length / Math.max(1, Math.floor((width - left) / 120))))
   return (
     <section className="wealth">
       <div className="line">
-        <div><h2>Vermögen</h2><div className="amount">{eur(last.total)}</div></div>
-        <select className="quiet-select" aria-label="Zeitraum" value={months} onChange={(e) => { setMonths(e.target.value); setAt(null) }}>
-          <option value="12">12 Monate</option><option value="24">2 Jahre</option><option value="60">5 Jahre</option><option value="600">Alles</option>
+        <div><h2>{tr('Vermögen')}</h2><div className="amount">{eur(last.total)}</div></div>
+        <select className="quiet-select" aria-label={tr('Zeitraum')} value={months} onChange={(e) => { setMonths(e.target.value); setAt(null) }}>
+          <option value="12">{tr('12 Monate')}</option><option value="24">{tr('2 Jahre')}</option><option value="60">{tr('5 Jahre')}</option><option value="600">{tr('Alles')}</option>
         </select>
       </div>
-      {last.depots !== 0 && last.accounts !== 0 && <p className="muted">{eur(last.accounts, true)} auf Konten, {eur(last.depots, true)} in Depots</p>}
+      {last.depots !== 0 && last.accounts !== 0 && <p className="muted">{tr('{0} auf Konten, {1} in Depots', eur(last.accounts, true), eur(last.depots, true))}</p>}
       {points.length > 1 && (
         <>
-          <div ref={box} className="chart" tabIndex={0} role="img" aria-label={`Verlauf von ${eur(points[0].total, true)} am ${fullDay(points[0].date)} bis ${eur(last.total, true)} heute. Mit den Pfeiltasten einzelne Monate ansehen.`}
+          <div ref={box} className="chart" tabIndex={0} role="img" aria-label={tr('Verlauf von {0} am {1} bis {2} heute. Mit den Pfeiltasten einzelne Monate ansehen.', eur(points[0].total, true), fullDay(points[0].date), eur(last.total, true))}
             onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} onKeyDown={keys} onBlur={() => setAt(null)}>
             {width > 0 && (
               <svg width={width} height={HEIGHT} aria-hidden="true">
@@ -81,18 +82,18 @@ export function WealthChart() {
             {shown && (
               <div className="tip" role="status" style={{ left: Math.max(0, Math.min(width - 190, x(points.indexOf(shown)) - 95)) }}>
                 <span>{name(shown.date)}</span><strong>{eur(shown.total)}</strong>
-                {shown.depots !== 0 && shown.accounts !== 0 && <small>{eur(shown.accounts, true)} Konten, {eur(shown.depots, true)} Depots</small>}
+                {shown.depots !== 0 && shown.accounts !== 0 && <small>{tr('{0} Konten, {1} Depots', eur(shown.accounts, true), eur(shown.depots, true))}</small>}
               </div>
             )}
           </div>
           <details>
-            <summary>Als Tabelle</summary>
+            <summary>{tr('Als Tabelle')}</summary>
             <table className="table">
-              <thead><tr><th scope="col">Stand</th><th scope="col" className="right">Konten</th><th scope="col" className="right">Depots</th><th scope="col" className="right">Zusammen</th></tr></thead>
+              <thead><tr><th scope="col">{tr('Stand')}</th><th scope="col" className="right">{tr('Konten')}</th><th scope="col" className="right">{tr('Depots')}</th><th scope="col" className="right">{tr('Zusammen')}</th></tr></thead>
               <tbody>{[...points].reverse().map((p) => <tr key={p.date}><th scope="row">{name(p.date)}</th><td className="right num">{eur(p.accounts, true)}</td><td className="right num">{eur(p.depots, true)}</td><td className="right num">{eur(p.total, true)}</td></tr>)}</tbody>
             </table>
           </details>
-          <p className="hint">Rückwärts gerechnet aus deinen Umsätzen. Wo noch keine bekannt sind, bleibt der Stand gleich.</p>
+          <p className="hint">{tr('Rückwärts gerechnet aus deinen Umsätzen. Wo noch keine bekannt sind, bleibt der Stand gleich.')}</p>
         </>
       )}
     </section>

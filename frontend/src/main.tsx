@@ -6,6 +6,7 @@ import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, ApiError, onSignedOut, type Job, type Me, type Status, useApi } from './api'
 import { today } from './format'
+import { tr } from './i18n'
 import { Accounts, finishEnable } from './pages/Accounts'
 import { Contracts } from './pages/Contracts'
 import { Login } from './pages/Login'
@@ -35,12 +36,12 @@ function App() {
     check()
   }, [])
   if (state === 'loading') return null
-  if (state === 'offline') return <main className="page"><p>BankGuru ist gerade nicht erreichbar.</p><Button look="main" onClick={check}>Noch einmal versuchen</Button></main>
-  if (state !== 'in') return <Login key={state} status={status!} first={state === 'setup'} done={() => setState('in')} />
+  if (state === 'offline') return <main className="page"><p>{tr('BankGuru ist gerade nicht erreichbar.')}</p><Button look="main" onClick={check}>{tr('Noch einmal versuchen')}</Button></main>
+  if (state !== 'in') return <Login key={state} status={status!} first={state === 'setup'} done={() => setState('in')} restored={check} />
   return <Shell signOut={async () => { await api('POST', '/logout').catch(() => {}); setState('login') }} />
 }
 
-const NAV: [string, string][] = [['/', 'Übersicht'], ['/umsaetze', 'Umsätze'], ['/vertraege', 'Verträge'], ['/konten', 'Konten'], ['/mehr', 'Mehr']]
+const NAV: [string, string][] = [['/', tr('Übersicht')], ['/umsaetze', tr('Umsätze')], ['/vertraege', tr('Verträge')], ['/konten', tr('Konten')], ['/mehr', tr('Mehr')]]
 
 function Shell({ signOut }: { signOut: () => void }) {
   const { data: me } = useApi<Me>('/me')
@@ -71,18 +72,18 @@ function Shell({ signOut }: { signOut: () => void }) {
       {!phone && (
         <header className="top">
           <Link to="/" className="brand">BankGuru</Link>
-          <nav aria-label="Hauptmenü">{links}</nav>
+          <nav aria-label={tr('Hauptmenü')}>{links}</nav>
           {me.spaces.length > 1 && (
-            <div className="switch" role="group" aria-label="Bereich">
-              {[...me.spaces.map((s) => [String(s.id), s.name]), ['all', 'Alles']].map(([id, name]) => <button key={id} type="button" aria-pressed={space === id} onClick={() => setSpace(id)}>{name}</button>)}
+            <div className="switch" role="group" aria-label={tr('Bereich')}>
+              {[...me.spaces.map((s) => [String(s.id), s.name]), ['all', tr('Alles')]].map(([id, name]) => <button key={id} type="button" aria-pressed={space === id} onClick={() => setSpace(id)}>{name}</button>)}
             </div>
           )}
         </header>
       )}
       {phone && !home && me.spaces.length > 1 && (
         <div className="phone-top">
-          <select className="quiet-select" aria-label="Bereich" value={space} onChange={(e) => setSpace(e.target.value)}>
-            {me.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}<option value="all">Alles</option>
+          <select className="quiet-select" aria-label={tr('Bereich')} value={space} onChange={(e) => setSpace(e.target.value)}>
+            {me.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}<option value="all">{tr('Alles')}</option>
           </select>
         </div>
       )}
@@ -92,8 +93,8 @@ function Shell({ signOut }: { signOut: () => void }) {
         : path === '/vertraege' ? <Contracts />
         : path.startsWith('/mehr') ? <More section={path.split('/')[2] ?? ''} item={path.split('/')[3] ?? ''} signOut={signOut} />
         : path === '/eb' ? <BackFromBank query={url.search} show={view.showJob} />
-        : <main className="page"><h1>Diese Seite gibt es nicht</h1><Link to="/">Zur Übersicht</Link></main>}
-      {phone && <nav className="bottom" aria-label="Hauptmenü">{links}</nav>}
+        : <main className="page"><h1>{tr('Diese Seite gibt es nicht')}</h1><Link to="/">{tr('Zur Übersicht')}</Link></main>}
+      {phone && <nav className="bottom" aria-label={tr('Hauptmenü')}>{links}</nav>}
       {sync && <SyncDialog key={sync.key} start={sync.start} onClose={() => setSync(null)} />}
     </ViewContext>
   )
@@ -109,7 +110,7 @@ function BackFromBank({ query, show }: { query: string; show: (jobId: string) =>
     finishEnable(query).then((job) => { go('/konten'); show(job.id) }, (e) => setError(e.message))
     // eslint-disable-next-line
   }, [])
-  return <main className="page"><h1>Bank verbinden</h1>{error ? <><Problem text={error} /><Link to="/konten">Zu den Konten</Link></> : <p className="waiting">Schließe die Verbindung ab …</p>}</main>
+  return <main className="page"><h1>{tr('Bank verbinden')}</h1>{error ? <><Problem text={error} /><Link to="/konten">{tr('Zu den Konten')}</Link></> : <p className="waiting">{tr('Schließe die Verbindung ab …')}</p>}</main>
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><Toasts><App /></Toasts></StrictMode>)

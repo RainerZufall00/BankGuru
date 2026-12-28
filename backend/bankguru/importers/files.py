@@ -21,6 +21,16 @@ class FileError(ValueError):
 
 
 @dataclass
+class Extra:
+    """What other apps know about a booking and banks do not."""
+
+    category: str = ""
+    notes: str = ""
+    flow: str = ""  # normal | transfer | opening, only in our own export
+    transfer: str = ""  # name of the other account
+
+
+@dataclass
 class Statement:
     source: str  # part of the fingerprint: the same format again finds its own bookings
     label: str
@@ -30,6 +40,7 @@ class Statement:
     balance: int | None = None
     balance_at: str | None = None
     trades: list[Trade] = field(default_factory=list)
+    extras: dict[int, Extra] = field(default_factory=dict)  # by position in bookings
 
 
 @broken_files_as(FileError)
@@ -44,7 +55,7 @@ def read(data: bytes, packed: bool = False) -> list[Statement]:
         return _read_camt(data)
     if re.search(rb"^:20:", data[:2000], re.MULTILINE) and b":60F:" in data[:4000]:
         return _read_mt940(data)
-    return [_read_csv(data)]
+    return _read_csv(data)
 
 
 def _read_zip(data: bytes) -> list[Statement]:
@@ -58,9 +69,10 @@ def _read_zip(data: bytes) -> list[Statement]:
         raise FileError("Das ist keine lesbare ZIP-Datei.") from None
     merged: dict[tuple, Statement] = {}
     for s in parts:
-        if (known := merged.get((s.iban, s.source))) is None:
-            merged[s.iban, s.source] = s
+        if (known := merged.get((s.iban, s.source, s.label))) is None:
+            merged[s.iban, s.source, s.label] = s
             continue
+        known.extras |= {len(known.bookings) + i: e for i, e in s.extras.items()}
         known.bookings += s.bookings
         known.trades += s.trades
         if s.balance_at and (not known.balance_at or s.balance_at > known.balance_at):
@@ -74,26 +86,43 @@ def _read_zip(data: bytes) -> list[Statement]:
 
 # Column names of DKB (old and new), comdirect, Volksbank/Raiffeisenbank, Sparkasse and others.
 _COLUMNS = {
-    "date": ("buchungsdatum", "buchungstag", "datum", "buchung", "belegdatum", "date"),
+    "date": ("buchungsdatum", "buchungstag", "datum", "buchung", "belegdatum", "date", "booking date",
+             "transaction date", "posting date", "posted date", "started date"),
     "valuta": ("wertstellung", "wertstellung (valuta)", "valutadatum", "valuta"),
-    "amount": ("betrag (€)", "betrag", "betrag (eur)", "umsatz in eur", "umsatz", "amount", "betrag in eur"),
-    "debit": ("soll", "ausgang", "belastung"),
-    "credit": ("haben", "eingang", "gutschrift"),
+    "amount": ("betrag (€)", "betrag", "betrag (eur)", "umsatz in eur", "umsatz", "amount", "betrag in eur",
+               "amount (eur)", "transaction amount"),
+    "debit": ("soll", "ausgang", "belastung", "outflow", "debit", "withdrawal", "money out", "paid out"),
+    "credit": ("haben", "eingang", "gutschrift", "inflow", "credit", "deposit", "money in", "paid in"),
     "payee": (
         "name zahlungsbeteiligter", "auftraggeber / begünstigter", "auftraggeber/empfänger", "empfänger",
         "beguenstigter/zahlungspflichtiger", "begünstigter/zahlungspflichtiger", "auftraggeber/begünstigter",
         "name", "payee", "zahlungsempfänger", "beschreibung", "umsatz/verwendungszweck",
+        "partner name", "counterparty", "counterparty name", "merchant", "description",
     ),
     "payer": ("zahlungspflichtige*r",),
     "receiver": ("zahlungsempfänger*in",),
-    "purpose": ("verwendungszweck", "buchungstext", "purpose", "vermerk"),
-    "iban": ("iban zahlungsbeteiligter", "iban", "kontonummer/iban", "kontonummer", "iban/kontonummer"),
+    "purpose": ("verwendungszweck", "buchungstext", "purpose", "vermerk", "payment reference", "reference",
+                "description"),
+    "iban": ("iban zahlungsbeteiligter", "iban", "kontonummer/iban", "kontonummer", "iban/kontonummer",
+             "counter_iban", "iban gegenkonto", "partner iban", "counterparty iban"),
     "creditor": ("glaeubiger id", "gläubiger-id", "glaeubiger-id", "gläubiger id"),
-    "booking_text": ("vorgang", "umsatztyp", "buchungstext", "umsatzart"),
-    "own_iban": ("iban auftragskonto", "auftragskonto"),
+    "booking_text": ("vorgang", "umsatztyp", "buchungstext", "umsatzart", "booking_text"),
+    "own_iban": ("iban auftragskonto", "auftragskonto", "account_iban", "iban des kontos"),
     "status": ("status",),
     "balance": ("saldo nach buchung",),
+    # What only other apps know
+    "category": ("category", "kategorie"),
+    "notes": ("notes", "note", "memo", "notiz", "notizen"),
+    "account": ("account", "account name", "kontoname"),
 }  # fmt: skip
+# Our own export; "konto" and "type" mean other things in the files of banks.
+_OWN_ID = ("bankguru_id", "bankguru-id")
+_OWN = {
+    "account": ("account", "konto"),
+    "flow": ("type", "art"),
+    "transfer": ("transfer_account", "umbuchung mit"),
+}
+MAX_ACCOUNTS = 100
 _LABELS = {
     "name zahlungsbeteiligter": ("csv-vr", "Volksbank/Raiffeisenbank (CSV)"),
     "zahlungsempfänger*in": ("csv-dkb", "DKB Konto (CSV)"),
@@ -112,9 +141,12 @@ def _decode(data: bytes) -> str:
     return data.decode("latin-1")
 
 
-def _parse_date(text: str) -> str | None:
+def _parse_date(text: str, american: bool = False) -> str | None:
     text = text.strip()
-    for form in ("%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d", "%d/%m/%Y"):
+    if re.match(r"\d{4}-\d{2}-\d{2}[T ]\d", text):
+        text = text[:10]  # with a time of day
+    slashes = "%m/%d/%Y" if american else "%d/%m/%Y"
+    for form in ("%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d", slashes, "%Y/%m/%d"):
         try:
             return datetime.strptime(text, form).date().isoformat()
         except ValueError:
@@ -142,11 +174,18 @@ def parse_amount(text: str) -> int | None:
     return -value if negative else value
 
 
+def _is_american(texts: list[str]) -> bool:
+    """12/28/2026: in such a file the month comes first, also where the day would fit."""
+    parts = [m for t in texts if (m := re.match(r"\s*(\d{1,2})/(\d{1,2})/\d{4}", t))]
+    return any(int(m[2]) > 12 for m in parts) and all(int(m[1]) <= 12 for m in parts)
+
+
 def _find_header(rows: list[list[str]]) -> tuple[int, dict[str, int]] | None:
     for number, row in enumerate(rows[:40]):
         cells = [c.strip().lower() for c in row]
         columns = {}
-        for role, options in _COLUMNS.items():
+        own = any(name in cells for name in _OWN_ID)
+        for role, options in (_COLUMNS | _OWN if own else _COLUMNS).items():
             for name in options:
                 if name in cells and cells.index(name) not in columns.values():
                     columns[role] = cells.index(name)
@@ -156,7 +195,7 @@ def _find_header(rows: list[list[str]]) -> tuple[int, dict[str, int]] | None:
     return None
 
 
-def _read_csv(data: bytes) -> Statement:
+def _read_csv(data: bytes) -> list[Statement]:
     text = _decode(data)
     best = None
     for delimiter in ";,\t":
@@ -165,7 +204,7 @@ def _read_csv(data: bytes) -> Statement:
             source, label, bookings, trades, problem = depot
             if problem:
                 raise FileError(problem)
-            return Statement(source, label, bookings, kind="depot", trades=trades)
+            return [Statement(source, label, bookings, kind="depot", trades=trades)]
         if (found := _find_header(rows)) and (best is None or len(found[1]) > len(best[2])):
             best = (rows, *found)
     if best is None:
@@ -176,8 +215,14 @@ def _read_csv(data: bytes) -> Statement:
     rows, header, columns = best
     names = [c.strip().lower() for c in rows[header]]
     source, label = next((v for k, v in _LABELS.items() if k in names), ("csv", "CSV-Datei"))
-    result = Statement(source, label, kind="card" if source == "csv-dkb-card" else "giro")
-    _read_preamble(result, rows[:header])
+    own = any(n in names for n in _OWN_ID)
+    if own:
+        source, label = "csv-bankguru", "BankGuru (CSV)"
+    first = Statement(source, label, kind="card" if source == "csv-dkb-card" else "giro")
+    _read_preamble(first, rows[:header])
+    # Other apps put all accounts into one file.
+    by_account: dict[str, Statement] = {}
+    american = _is_american([r[columns["date"]] for r in rows[header + 1 :] if len(r) > columns["date"]])
 
     unreadable = 0
     for row in rows[header + 1 :]:
@@ -187,11 +232,13 @@ def _read_csv(data: bytes) -> Statement:
             continue
 
         def cell(role, row=row):
-            return row[columns[role]].strip() if role in columns and columns[role] < len(row) else ""
+            text = row[columns[role]].strip() if role in columns and columns[role] < len(row) else ""
+            # Our export puts a quote before what a spreadsheet would take for a formula.
+            return text[1:] if own and re.match(r"'[=+\-@]", text) else text
 
         if cell("status").lower().startswith(("vorgemerkt", "offen")) or cell("date").lower() == "offen":
             continue  # not booked yet, comes again
-        day = _parse_date(cell("date"))
+        day = _parse_date(cell("date"), american)
         amount = parse_amount(cell("amount"))
         if amount is None and (cell("debit") or cell("credit")):
             amount = abs(parse_amount(cell("credit")) or 0) - abs(parse_amount(cell("debit")) or 0)
@@ -204,17 +251,40 @@ def _read_csv(data: bytes) -> Statement:
             payee, purpose, iban = _comdirect_text(purpose or cell("booking_text"))
         else:
             iban = cell("iban")
-        result.bookings.append(
-            Booking(day, amount, payee, purpose, iban, cell("creditor"), cell("booking_text") or None)
-        )
+        result = first
+        if name := cell("account"):
+            if name not in by_account:
+                if len(by_account) == MAX_ACCOUNTS:
+                    raise FileError("In der Datei stehen mehr als 100 verschiedene Konten.")
+                by_account[name] = Statement(source, name) if by_account else first
+                by_account[name].label = f"{name} (CSV)"
+                by_account[name].kind = _kind(name) or by_account[name].kind
+            result = by_account[name]
+        booking = Booking(day, amount, payee, purpose, iban, cell("creditor"), cell("booking_text") or None)
+        result.bookings.append(booking)
+        more = Extra(cell("category"), cell("notes"), cell("flow"), cell("transfer"))
+        if any((more.category, more.notes, more.transfer, more.flow in ("transfer", "opening"))):
+            result.extras[len(result.bookings) - 1] = more
         result.iban = result.iban or tidy_iban(cell("own_iban"))
         if cell("balance") and (result.balance_at is None or day > result.balance_at):
             result.balance, result.balance_at = parse_amount(cell("balance")), day
     if unreadable:
         raise FileError(f"{unreadable} Zeilen haben kein lesbares Datum oder keinen lesbaren Betrag.")
-    if not result.bookings:
+    if not first.bookings:
         raise FileError("Die Datei enthält keine gebuchten Umsätze.")
-    return result
+    return list(by_account.values()) or [first]
+
+
+def _kind(text: str) -> str | None:
+    """What sort of account this is, going by its name."""
+    for kind, pattern in (
+        ("savings", r"tagesgeld|festgeld|sparkonto|savings"),
+        ("card", r"kreditkarte|visa|mastercard|credit card"),
+        ("cash", r"^(bargeld|cash|wallet|geldbeutel)$"),
+    ):
+        if re.search(pattern, text, re.IGNORECASE):
+            return kind
+    return None
 
 
 def _read_preamble(result: Statement, rows: list[list[str]]) -> None:
@@ -224,10 +294,7 @@ def _read_preamble(result: Statement, rows: list[list[str]]) -> None:
         line = " ".join(cells)
         for c in cells:
             result.iban = result.iban or tidy_iban(c.split("/")[0])
-        if re.search(r"tagesgeld|festgeld", line, re.IGNORECASE):
-            result.kind = "savings"
-        elif re.search(r"kreditkarte|visa", line, re.IGNORECASE):
-            result.kind = "card"
+        result.kind = _kind(line) or result.kind
         if found := re.search(r"(?:Kontostand|Saldo) vom (\d{2}\.\d{2}\.\d{2,4}):?\s*(.*)", line, re.IGNORECASE):
             result.balance, result.balance_at = parse_amount(found[2]), _parse_date(found[1])
 

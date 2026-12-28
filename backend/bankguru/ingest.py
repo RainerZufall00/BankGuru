@@ -38,6 +38,7 @@ class Booking:
 class Result:
     new: list[int] = field(default_factory=list)
     known: int = 0
+    added: list[tuple[int, Booking]] = field(default_factory=list)  # the new ones with their ids
     unsure: int = 0  # taken over, but marked as a possible duplicate
 
 
@@ -130,6 +131,7 @@ def ingest(conn, account_id: int, bookings: list[Booking], source: str, import_i
             result.unsure += other is not None
             conn.execute("INSERT INTO tx_keys VALUES (?, ?, ?, ?)", (new, source, key, import_id))
             result.new.append(new)
+            result.added.append((new, b))
             taken.add(new)
         engine.categorize(conn, result.new)
     return result
