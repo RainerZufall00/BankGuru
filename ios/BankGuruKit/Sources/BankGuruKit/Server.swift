@@ -19,10 +19,20 @@ public final class Server: @unchecked Sendable {
     /// The session, kept in the keychain by the app.
     public let token: String?
     private let session: URLSession
+    private let demo: DemoServer?
+    /// Invented data from inside the app; there is no server and no connection.
+    public var isDemo: Bool { demo != nil }
 
-    public init(address: URL, token: String? = nil) {
+    public convenience init(demoOn today: Date) {
+        self.init(address: URL(string: "https://demo.invalid")!, token: nil, demo: DemoServer(today: today))
+    }
+
+    public convenience init(address: URL, token: String? = nil) { self.init(address: address, token: token, demo: nil) }
+
+    private init(address: URL, token: String?, demo: DemoServer?) {
         self.address = address
         self.token = token
+        self.demo = demo
         let setup = URLSessionConfiguration.ephemeral
         setup.httpShouldSetCookies = false
         setup.httpCookieAcceptPolicy = .never
@@ -173,6 +183,10 @@ public final class Server: @unchecked Sendable {
     private func send(_ method: String, _ path: String, query: [String: String] = [:], body: (any Encodable)? = nil)
         async throws -> (Data, HTTPURLResponse)
     {
+        if let demo {
+            let data = try await demo.answer(method, path, query, try body.map { try JSONEncoder().encode($0) })
+            return (data, HTTPURLResponse(url: address, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+        }
         var request = URLRequest(url: url(path, query))
         request.httpMethod = method
         request.httpShouldHandleCookies = false

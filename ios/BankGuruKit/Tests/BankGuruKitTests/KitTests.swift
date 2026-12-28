@@ -95,6 +95,73 @@ final class KitTests: XCTestCase {
 
 /// Runs against "e2e/server.py --demo" after prepare.py: BANKGURU_TEST_SERVER=http://127.0.0.1:8766 swift test
 final class ServerTests: XCTestCase {
+    /// The demo has to work on any day, also on the first of a month and in January.
+    func testDemoOnEveryDay() async throws {
+        for day in stride(from: 0, to: 420, by: 13) {
+            let now = Date(timeIntervalSince1970: 1_798_800_000 + Double(day) * 86_400), today = Format.iso(now)
+            let demo = Server(demoOn: now)
+            for space in [nil, 1, 2] {
+                let o = try await demo.overview(space: space, month: Format.month(of: now))
+                XCTAssertEqual(o.left, o.earned - o.spent - o.saved, today)
+                XCTAssertFalse(o.income.isEmpty && space != 2, today)
+                for (side, slices) in [("income", o.income), ("expense", o.expense), ("saving", o.saving)] {
+                    for slice in slices {
+                        let sum = try await demo.group(space: space, month: o.month, side: side, slice: slice).reduce(0) { $0 + $1.amount }
+                        XCTAssertEqual(abs(sum), slice.amount, "\(today) \(slice.name)")
+                    }
+                }
+                let page = try await demo.transactions(space: space)
+                XCTAssertTrue(page.items.allSatisfy { $0.date <= today })
+                let wealth = try await demo.wealth(space: space).points
+                let accounts = try await demo.accounts().filter { space == nil || $0.space == ["Privat", "Family"][space! - 1] }
+                XCTAssertEqual(wealth.last?.total, accounts.reduce(0) { $0 + $1.balance }, today)
+            }
+        }
+    }
+
+    func testDemoTakesChanges() async throws {
+        let demo = Server(demoOn: Date(timeIntervalSince1970: 1_798_200_000)), month = "2026-12"
+        XCTAssertTrue(demo.isDemo)
+        let before = try await demo.overview(space: 1, month: month)
+        XCTAssertEqual(before.reviewCount, 3)
+        XCTAssertFalse(before.coming.isEmpty)
+        let first = before.review[0], choice = first.suggestions[0]
+        let sorted = try await demo.sort(first.id, into: choice.id)
+        XCTAssertEqual(sorted.category, choice.name)
+        let after = try await demo.overview(space: 1, month: month)
+        XCTAssertEqual(after.reviewCount, 2)
+        XCTAssertEqual(after.spent, before.spent)
+        let reopened = try await demo.sort(first.id, into: nil)
+        XCTAssertTrue(reopened.open)
+
+        let (trip, detail) = try await demo.trip(before.trips[0].id)
+        XCTAssertEqual([detail.suggested.count, detail.around.count], [1, 1])
+        try await demo.change(trip: trip.id, add: detail.suggested.map(\.id), skip: detail.around.map(\.id))
+        let (fuller, rest) = try await demo.trip(trip.id)
+        XCTAssertEqual(fuller.total, trip.total - detail.suggested[0].amount)
+        XCTAssertTrue(rest.suggested.isEmpty && rest.around.isEmpty)
+        let id = try await demo.addTrip(name: "Umbau", separate: true, start: nil, end: nil, space: 2)
+        try await demo.change(trip: id, add: [detail.suggested[0].id])
+        let trips = try await demo.trips()
+        XCTAssertEqual(trips.map(\.count), [1, trip.count])
+
+        let found = try await demo.transactions(space: nil, search: "seeblick 480")
+        XCTAssertEqual(found.total, 1)
+        let all = try await demo.transactions(space: nil), next = try await demo.transactions(space: nil, offset: 60)
+        XCTAssertEqual(all.items.count, 60)
+        XCTAssertTrue(Set(all.items.map(\.id)).isDisjoint(with: next.items.map(\.id)))
+
+        for new in [1, 0] {
+            let job = try await demo.startFetch(1)
+            try await demo.answer(job.id, prompt: job.prompt!.id, value: "1")
+            let done = try await demo.job(job.id)
+            XCTAssertEqual(done.result.new, new)
+        }
+        let more = try await demo.transactions(space: nil)
+        XCTAssertEqual(more.total, all.total + 1)
+        try await demo.logout()
+    }
+
     func testWholeRound() async throws {
         guard let text = ProcessInfo.processInfo.environment["BANKGURU_TEST_SERVER"] else {
             throw XCTSkip("BANKGURU_TEST_SERVER ist nicht gesetzt")

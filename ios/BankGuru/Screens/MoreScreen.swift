@@ -24,21 +24,13 @@ struct MoreScreen: View {
                 } footer: {
                     Text(ideas.obstacle ?? "Das Modell läuft auf diesem iPhone, deine Umsätze gehen dafür an keinen Dienst. Du entscheidest bei jedem Vorschlag selbst.")
                 }
-                Section {
-                    Toggle("An offene Umsätze und Limits erinnern", isOn: $reminders)
-                } footer: {
-                    Text(refused
-                        ? "Erlaube BankGuru zuerst Mitteilungen in den Einstellungen des iPhones."
-                        : "Wann die App im Hintergrund nachsieht, entscheidet iOS. Dein Server muss dafür erreichbar sein.")
+                if store.server?.isDemo == true {
+                    DemoNote()
+                } else {
+                    reminding
+                    account
                 }
-                Section {
-                    LabeledContent("Angemeldet als", value: store.me?.username ?? "")
-                    LabeledContent("Server", value: store.server?.address.host() ?? "")
-                    if let address = store.server?.address { Link("Im Browser öffnen", destination: address) }
-                    Button("Abmelden", role: .destructive) { leaving = true }
-                } footer: {
-                    Text("Regeln, Importe und neue Bankzugänge verwaltest du im Browser.")
-                }
+                Section { Link("Datenschutz", destination: privacyPolicy) }
             }
             .bookingLinks()
             .navigationTitle("Mehr")
@@ -56,6 +48,27 @@ struct MoreScreen: View {
             .confirmationDialog("Abmelden?", isPresented: $leaving) {
                 Button("Abmelden", role: .destructive) { Task { await store.leave() } }
             }
+        }
+    }
+
+    private var reminding: some View {
+        Section {
+            Toggle("An offene Umsätze und Limits erinnern", isOn: $reminders)
+        } footer: {
+            Text(refused
+                ? "Erlaube BankGuru zuerst Mitteilungen in den Einstellungen des iPhones."
+                : "Wann die App im Hintergrund nachsieht, entscheidet iOS. Dein Server muss dafür erreichbar sein.")
+        }
+    }
+
+    private var account: some View {
+        Section {
+            LabeledContent("Angemeldet als", value: store.me?.username ?? "")
+            LabeledContent("Server", value: store.server?.address.host() ?? "")
+            if let address = store.server?.address { Link("Im Browser öffnen", destination: address) }
+            Button("Abmelden", role: .destructive) { leaving = true }
+        } footer: {
+            Text("Regeln, Importe und neue Bankzugänge verwaltest du im Browser.")
         }
     }
 }

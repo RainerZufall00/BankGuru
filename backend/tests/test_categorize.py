@@ -1,5 +1,6 @@
 import json
 import random
+import time
 
 import pytest
 
@@ -254,3 +255,10 @@ def test_rule_with_missing_category_does_no_harm(conn, world):
     ingest(conn, giro, [Booking("2026-12-01", -500, "Rewe")], "csv")
     assert world.txs()[0]["category"] == "Lebensmittel"
     assert engine.recategorize_open(conn, world.anna_space) == 0
+
+
+def test_a_slow_pattern_does_not_stop_everything():
+    cond = {"field": "payee", "op": "matches", "value": "(a+)+$"}
+    start = time.monotonic()
+    assert not any(rules._match(cond, {"payee": "a" * 40 + "!"}) for _ in range(1000))
+    assert time.monotonic() - start < 2

@@ -1,0 +1,459 @@
+import Foundation
+
+/// A server inside the app with invented data, to look around without an own one.
+/// It counts like the real one. Nothing is saved, and nothing leaves the phone.
+actor DemoServer {
+    private var data: DemoData
+
+    init(today: Date) { data = DemoData(today: today) }
+
+    func answer(_ method: String, _ path: String, _ query: [String: String], _ body: Data?) throws -> Data {
+        try data.answer(method, path, query, body)
+    }
+}
+
+private struct DemoData {
+    private struct Entry {
+        var id = 0
+        let date: String
+        let amount: Int
+        let payee, purpose: String
+        let account: Int
+        var category: Int?
+        var reason = ""
+        var flow = "normal"
+        /// Where a transfer goes to
+        var other: Int?
+        var guesses: [String] = []
+        var trips: [Int] = []
+        var skipped: [Int] = []
+    }
+
+    private struct Place {
+        let id: Int
+        let name, kind: String
+        let space: Int
+    }
+
+    private struct Holiday {
+        let id, space: Int
+        let name: String
+        let separate: Bool
+        let start, end: String?
+    }
+
+    /// Paid every month on the same day
+    private struct Regular {
+        let day, amount: Int
+        let payee, purpose, category: String
+        let account: Int
+        var before: Int?
+    }
+
+    private struct Key: Hashable {
+        var isSaving = false
+        let name: String
+        var tag: Int?
+    }
+
+    private static let names: [(kind: String, names: [String])] = [
+        ("income", ["Gehalt", "Zinsen & Dividenden", "Erstattungen", "Sonstige Einnahmen"]),
+        ("expense", [
+            "Miete & Wohnen", "Strom, Gas & Wasser", "Lebensmittel", "Restaurant & Lieferdienst", "Drogerie", "Auto & Tanken",
+            "Bahn & ÖPNV", "Internet & Handy", "Versicherungen", "Gesundheit", "Abos & Streaming", "Kleidung",
+            "Haushalt & Möbel", "Freizeit & Sport", "Urlaub & Reisen", "Kinder", "Geschenke & Spenden", "Sonstiges",
+        ]),
+        ("saving", ["Sparen & Anlegen"]),
+    ]
+    private static let regular = [
+        Regular(day: 1, amount: 284_000, payee: "Muster & Söhne GmbH", purpose: "Lohn/Gehalt", category: "Gehalt", account: 1),
+        Regular(day: 1, amount: -6300, payee: "Stadtbahn", purpose: "Monatskarte", category: "Bahn & ÖPNV", account: 1),
+        Regular(day: 2, amount: -89_000, payee: "Hausverwaltung Birkenweg", purpose: "Miete", category: "Miete & Wohnen", account: 1),
+        Regular(day: 4, amount: -9200, payee: "Stadtwerke", purpose: "Abschlag Strom", category: "Strom, Gas & Wasser", account: 4),
+        Regular(day: 8, amount: -3999, payee: "Glasfaser Nord", purpose: "Internet", category: "Internet & Handy", account: 1),
+        Regular(day: 14, amount: -1399, payee: "Filmabend Plus", purpose: "Abo", category: "Abos & Streaming", account: 1, before: -1199),
+        Regular(day: 21, amount: -5890, payee: "Sicher Versicherung", purpose: "Haftpflicht und Hausrat", category: "Versicherungen", account: 1),
+        Regular(day: 27, amount: -2490, payee: "Sportverein", purpose: "Beitrag", category: "Freizeit & Sport", account: 1),
+    ]
+    /// payee, category, from, to (cents), times a month, account
+    private static let often: [(String, String, Int, Int, Int, Int)] = [
+        ("Markt am Eck", "Lebensmittel", 1800, 6400, 6, 1), ("Bäckerei Sonnenschein", "Lebensmittel", 320, 1150, 5, 1),
+        ("Trattoria Limone", "Restaurant & Lieferdienst", 2800, 6100, 2, 1), ("Café Morgenrot", "Restaurant & Lieferdienst", 450, 1600, 3, 1),
+        ("Drogerie Klee", "Drogerie", 700, 2600, 2, 1), ("Tankstelle Süd", "Auto & Tanken", 4800, 8200, 1, 1),
+        ("Großmarkt", "Lebensmittel", 7000, 14_000, 2, 4), ("Möbelhaus", "Haushalt & Möbel", 3000, 11_000, 1, 4),
+    ]
+    private static let toOther = "Übertrag in anderen Bereich", fromOther = "Übertrag aus anderem Bereich"
+    private static let open = "Noch offen", openIncome = "Sonstige Eingänge"
+
+    private let spaces = [Space(id: 1, name: "Privat"), Space(id: 2, name: "Family")]
+    private let places = [
+        Place(id: 1, name: "Girokonto", kind: "giro", space: 1), Place(id: 2, name: "Tagesgeld", kind: "savings", space: 1),
+        Place(id: 3, name: "Depot", kind: "depot", space: 1), Place(id: 4, name: "Haushaltskonto", kind: "giro", space: 2),
+    ]
+    private let limits = [(1, "Lebensmittel", 32_000), (1, "Restaurant & Lieferdienst", 11_000), (2, "Lebensmittel", 30_000)]
+    private let categories: [BookingCategory]
+    private let today: String
+    /// Oldest first; the last one is running.
+    private let months: [String]
+    private var entries: [Entry] = []
+    private var trips: [Holiday]
+    private var lastFetch: String
+    private var job = Job(id: "demo", state: "done", message: "", prompt: nil, notes: [], result: .init(new: 0, unsure: nil))
+    private var hasFetched = false
+    /// Always the same sequence, so that the demo looks the same every time.
+    private var seed: UInt64 = 11
+
+    init(today now: Date) {
+        let today = Format.iso(now), month = Format.month(of: now)
+        self.today = today
+        lastFetch = today
+        months = (0..<7).reversed().map { Format.shift(month: month, by: -$0) }
+        categories = [1, 2].flatMap { space in
+            Self.names.flatMap { kind, names in names.map { (kind, $0) } }.enumerated().map { n, c in
+                BookingCategory(id: space * 100 + n, spaceId: space, name: c.1, kind: c.0, hidden: 0)
+            }
+        }
+        let away = Format.shift(month: month, by: -1)
+        trips = [Holiday(id: 1, space: 1, name: "Urlaub am See", separate: true, start: "\(away)-08", end: "\(away)-15")]
+        fill(away: away)
+    }
+
+    // MARK: invented bookings
+
+    private mutating func fill(away: String) {
+        for (account, amount) in [(1, 240_000), (2, 620_000), (4, 45_000)] {
+            add("\(months[0])-01", amount, "Anfangsbestand", "", account, flow: "opening")
+        }
+        for (n, month) in months.enumerated() {
+            for r in Self.regular {
+                add(Self.day(month, r.day), n < 5 ? r.before ?? r.amount : r.amount, r.payee, r.purpose, r.account, r.category)
+            }
+            add("\(month)-03", -30_000, "Tagesgeld", "Sparen", 1, "Sparen & Anlegen")
+            add("\(month)-03", 30_000, "Girokonto", "Sparen", 2, flow: "transfer", other: 1)
+            add("\(month)-05", -65_000, "Haushaltskonto", "Haushaltsgeld", 1, flow: "transfer", other: 4)
+            add("\(month)-05", 65_000, "Girokonto", "Haushaltsgeld", 4, flow: "transfer", other: 1)
+            for (payee, category, low, high, times, account) in Self.often {
+                for _ in 0..<times {
+                    var day = random(2, 28)
+                    // Nobody goes to the supermarket at home while on holiday.
+                    if month == away, (8...18).contains(day) { day = 2 + day % 6 }
+                    add(Self.day(month, day), -random(low, high), payee, "Kartenzahlung", account, category)
+                }
+            }
+        }
+        let before = Format.shift(month: away, by: -1)
+        let holiday: [(String, Int, Int, String, String, String)] = [
+            (before, 6, -11_800, "Fernbahn", "Fahrkarten", "Bahn & ÖPNV"), (away, 8, -48_000, "Ferienwohnung Seeblick", "Restzahlung", "Urlaub & Reisen"),
+            (away, 9, -4260, "Seeterrasse", "Kartenzahlung", "Restaurant & Lieferdienst"), (away, 11, -7800, "Bootsverleih", "Kartenzahlung", "Urlaub & Reisen"),
+            (away, 13, -3100, "Bergbahn", "Kartenzahlung", "Urlaub & Reisen"),
+        ]
+        for (month, day, amount, payee, purpose, category) in holiday {
+            add(Self.day(month, day), amount, payee, purpose, 1, category, trips: [1])
+        }
+        // These two wait to be assigned.
+        add("\(away)-14", -2350, "Dorfladen am See", "Kartenzahlung", 1, "Lebensmittel")
+        add("\(before)-12", -12_000, "Ferienwohnung Seeblick", "Anzahlung", 1, "Urlaub & Reisen")
+        add("\(months[6])-10", -4900, "Spielwaren Kunterbunt", "Geburtstag", 1, "Geschenke & Spenden")
+        add(Self.shift(today, -1), -1850, "Marktstand", "Kartenzahlung", 1, guesses: ["Lebensmittel", "Restaurant & Lieferdienst", "Geschenke & Spenden"])
+        add(Self.shift(today, -2), -3490, "Bezahldienst", "Ihr Einkauf bei Wollwerk", 1, guesses: ["Kleidung", "Freizeit & Sport", "Geschenke & Spenden"])
+        add(Self.shift(today, -4), 8640, "Krankenkasse", "Erstattung Zahnreinigung", 1, guesses: ["Erstattungen", "Sonstige Einnahmen"])
+        entries = entries.filter { $0.date <= today }.sorted { ($0.date, $0.payee, $0.amount) < ($1.date, $1.payee, $1.amount) }
+        for n in entries.indices { entries[n].id = n + 1 }
+    }
+
+    private mutating func add(
+        _ date: String, _ amount: Int, _ payee: String, _ purpose: String, _ account: Int, _ category: String? = nil,
+        flow: String = "normal", other: Int? = nil, guesses: [String] = [], trips: [Int] = []
+    ) {
+        let space = place(account).space
+        entries.append(Entry(
+            date: date, amount: amount, payee: payee, purpose: purpose, account: account,
+            category: category.flatMap { self.category($0, space)?.id }, reason: category == nil ? "" : "Am Empfänger erkannt",
+            flow: flow, other: other, guesses: guesses, trips: trips))
+    }
+
+    private mutating func random(_ from: Int, _ to: Int) -> Int {
+        seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return from + Int((seed >> 33) % UInt64(to - from + 1))
+    }
+
+    private static func day(_ month: String, _ day: Int) -> String { month + String(format: "-%02d", day) }
+
+    private static func shift(_ iso: String, _ days: Int) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let p = iso.split(separator: "-").compactMap { Int($0) }
+        let date = calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2] + days, hour: 12))!
+        return Format.iso(date, calendar: calendar)
+    }
+
+    // MARK: answers
+
+    mutating func answer(_ method: String, _ path: String, _ query: [String: String], _ body: Data?) throws -> Data {
+        let parts = path.split(separator: "/").map(String.init)
+        let id = parts.count > 1 ? Int(parts[1]) ?? 0 : 0
+        let space = query["space"].flatMap { Int($0) }
+        switch (method, parts[0], parts.count) {
+        case ("GET", "me", 1): return try json(Me(username: "Demo", spaces: spaces))
+        case ("POST", "logout", 1): return Data("{}".utf8)
+        case ("GET", "categories", 1): return try json(categories)
+        case ("GET", "overview", 1): return try json(overview(space, query["month"] ?? months[6]))
+        case ("GET", "overview", 2):
+            let tag = query["tag"].flatMap { Int($0) }, seen = visible(space)
+            return try json(newest.filter { e in
+                guard e.date.hasPrefix(query["month"] ?? ""), let key = key(e, seen) else { return false }
+                return key.name == query["name"] && key.tag == tag && key.isSaving == (query["side"] == "saving")
+            }.map(booking))
+        case ("GET", "transactions", 1): return try json(search(space, query))
+        case ("GET", "transactions", 2): return try json(booking(entries[index(id)]))
+        case ("PATCH", "transactions", 2):
+            struct Change: Decodable { let categoryId: Int? }
+            let n = try index(id)
+            entries[n].category = try read(Change.self, body).categoryId
+            entries[n].reason = entries[n].category == nil ? "" : "Von dir eingeordnet"
+            return try json(booking(entries[n]))
+        case ("GET", "accounts", 1): return try json(places.map(account))
+        case ("GET", "contracts", 1): return try json(contracts(space))
+        case ("GET", "wealth", 1): return try json(Wealth(points: months.indices.map { wealth(space, $0) }))
+        case ("GET", "connections", 1): return try json([BankConnection(id: 1, name: "Demo-Bank", lastSync: lastFetch, error: nil)])
+        case ("POST", "connections", 3), ("GET", "jobs", 2), ("POST", "jobs", 3): return try json(fetch(parts.last ?? ""))
+        case ("GET", "tags", 1): return try json(trips.reversed().map(summary))
+        case ("GET", "tags", 2): return try json(detail(id))
+        case ("POST", "tags", 1): return try json(["id": addTrip(read(NewTrip.self, body))])
+        case ("POST", "tags", 3):
+            try assign(id, read(Assignment.self, body))
+            return Data("{}".utf8)
+        default: throw missing
+        }
+    }
+
+    private var missing: ServerError { ServerError(message: "Das gibt es in der Demo nicht.", status: 404) }
+    private var newest: [Entry] { entries.sorted { ($0.date, $0.id) > ($1.date, $1.id) } }
+
+    private func json(_ value: some Encodable) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        return try encoder.encode(value)
+    }
+
+    private func read<T: Decodable>(_: T.Type, _ body: Data?) throws -> T { try Server.decoder.decode(T.self, from: body ?? Data()) }
+
+    private func index(_ id: Int) throws -> Int {
+        guard let n = entries.firstIndex(where: { $0.id == id }) else { throw missing }
+        return n
+    }
+
+    private func place(_ id: Int) -> Place { places.first { $0.id == id }! }
+    private func category(_ name: String, _ space: Int) -> BookingCategory? { categories.first { $0.name == name && $0.spaceId == space } }
+    private func category(_ id: Int?) -> BookingCategory? { categories.first { $0.id == id } }
+
+    private func visible(_ space: Int?) -> Set<Int> { Set(places.filter { space == nil || $0.space == space }.map(\.id)) }
+
+    private func booking(_ e: Entry) -> Booking {
+        let place = place(e.account), isOpen = isOpen(e)
+        return Booking(
+            id: e.id, date: e.date, amount: e.amount, payee: e.payee, rawPayee: e.payee, purpose: e.purpose, notes: "", bookingText: nil,
+            account: place.name, spaceId: place.space, categoryId: e.category, category: category(e.category)?.name,
+            catReason: e.reason, flow: e.flow, transferAccount: e.other.map { self.place($0).name }, open: isOpen, splits: [], shared: nil,
+            tags: trips.filter { e.trips.contains($0.id) }.map { Named(id: $0.id, name: $0.name) },
+            suggestions: isOpen ? e.guesses.compactMap { category($0, place.space) }.map { Named(id: $0.id, name: $0.name) } : [],
+            shownAmount: nil)
+    }
+
+    private func isOpen(_ e: Entry) -> Bool { e.flow == "normal" && e.category == nil }
+
+    // MARK: overview
+
+    /// Where a booking counts, seen from these accounts; nil when it only moves money between them.
+    private func key(_ e: Entry, _ seen: Set<Int>) -> Key? {
+        guard seen.contains(e.account), e.flow != "opening" else { return nil }
+        if e.flow == "transfer" {
+            if let other = e.other, seen.contains(other) { return nil }
+            return Key(name: e.amount < 0 ? Self.toOther : Self.fromOther)
+        }
+        if let trip = trips.first(where: { $0.separate && e.trips.contains($0.id) }) { return Key(name: trip.name, tag: trip.id) }
+        guard let c = category(e.category) else { return Key(name: e.amount > 0 ? Self.openIncome : Self.open) }
+        return Key(isSaving: c.kind == "saving", name: c.name)
+    }
+
+    private func totals(_ month: String, _ seen: Set<Int>) -> [Key: Int] {
+        var sums: [Key: Int] = [:]
+        for e in entries where e.date.hasPrefix(month) { if let key = key(e, seen) { sums[key, default: 0] += e.amount } }
+        return sums
+    }
+
+    private func overview(_ space: Int?, _ month: String) -> Overview {
+        let seen = visible(space), now = totals(month, seen)
+        let before = months.filter { $0 < month }.map { totals($0, seen) }
+        func side(_ wanted: (Key, Int) -> Bool) -> [Slice] {
+            now.filter { $0.value != 0 && wanted($0.key, $0.value) }.map { key, sum in
+                let amount = abs(sum)
+                let normal = before.count >= 2 && key.tag == nil ? Self.median(before.map { abs($0[key] ?? 0) }) : nil
+                let isOpen = key.name == Self.open && key.tag == nil
+                let above = sum < 0 && !key.isSaving && !isOpen && normal.map { amount > max($0 * 5 / 4, $0 + 2000) } == true
+                return Slice(name: key.name, amount: amount, normal: normal, above: above, open: isOpen, tag: key.tag)
+            }
+            .sorted { ($1.amount, $0.name) < ($0.amount, $1.name) }
+        }
+        let income = side { !$0.isSaving && $1 > 0 }, expense = side { !$0.isSaving && $1 < 0 }, saving = side { key, _ in key.isSaving }
+        let (earned, spent, saved) = (Self.sum(income), Self.sum(expense), Self.sum(saving))
+        let review = newest.filter { seen.contains($0.account) && isOpen($0) }
+        return Overview(
+            month: month, income: income, expense: expense, saving: saving, earned: earned, spent: spent, saved: saved,
+            left: earned - spent - saved,
+            limits: limits.filter { space == nil || $0.0 == space }.map { home, name, limit in
+                Limit(spaceId: home, categoryId: category(name, home)?.id, name: name, limit: limit, spent: max(0, -(totals(month, visible(home))[Key(name: name)] ?? 0)))
+            },
+            coming: month != months[6] ? [] : contracts(space).filter { $0.amount < 0 && $0.next?.hasPrefix(month) == true }.map {
+                Due(id: $0.id, name: $0.name, amount: $0.amount, steady: true, next: $0.next!)
+            },
+            trips: trips.filter { $0.separate && (space == nil || $0.space == space) }.compactMap { t in
+                let (during, around) = suggested(t)
+                return during.isEmpty && around.isEmpty ? nil : Waiting(id: t.id, name: t.name, count: during.count + around.count)
+            },
+            firstMonth: months[0], lastMonth: months[6], review: review.prefix(5).map(booking), reviewCount: review.count)
+    }
+
+    private static func sum(_ slices: [Slice]) -> Int { slices.reduce(0) { $0 + $1.amount } }
+
+    private static func median(_ values: [Int]) -> Int {
+        let sorted = values.sorted(), half = sorted.count / 2
+        return sorted.count % 2 == 1 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2
+    }
+
+    // MARK: lists
+
+    private func search(_ space: Int?, _ query: [String: String]) -> BookingPage {
+        let seen = visible(space), words = (query["q"] ?? "").split(separator: " ")
+        let found = newest.filter { e in
+            guard seen.contains(e.account), query["show"] != "open" || isOpen(e) else { return false }
+            let names = trips.filter { e.trips.contains($0.id) }.map(\.name)
+            let text = ([e.payee, e.purpose, category(e.category)?.name ?? "", Format.euro(abs(e.amount))] + names).joined(separator: " ")
+            return words.allSatisfy { text.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        }
+        return BookingPage(items: found.dropFirst(Int(query["offset"] ?? "") ?? 0).prefix(60).map(booking), total: found.count)
+    }
+
+    private func contracts(_ space: Int?) -> [Contract] {
+        Self.regular.enumerated().filter { space == nil || place($1.account).space == space }.map { n, r in
+            let now = Self.day(months[6], r.day), isPaid = now <= today
+            return Contract(
+                id: n + 1, name: r.payee, category: r.category, amount: r.amount, months: 1, monthly: r.amount, steady: true,
+                next: isPaid ? Self.day(Format.shift(month: months[6], by: 1), r.day) : now,
+                last: isPaid ? now : Self.day(months[5], r.day),
+                change: r.before.map { .init(since: Self.day(months[5], r.day), before: $0) }, ended: false, hidden: false)
+        }
+    }
+
+    /// Four shares are bought every month.
+    private func price(_ month: Int) -> Int { 10_430 + month * 170 - (month == 4 ? 600 : 0) }
+
+    private func account(_ p: Place) -> Account {
+        let own = entries.filter { $0.account == p.id }, shares = 4 * months.count, value = shares * price(6)
+        let depot = [Holding(
+            isin: "XX0000000001", name: "Weltweit Aktien ETF", quantity: String(shares), value: value,
+            cost: months.indices.reduce(0) { $0 + 4 * price($1) }, asOf: today)]
+        return Account(
+            id: p.id, name: p.name, kind: p.kind, space: spaces[p.space - 1].name,
+            balance: p.kind == "depot" ? value : own.reduce(0) { $0 + $1.amount }, balanceAt: today, lastSync: nil,
+            newest: own.map(\.date).max(), closed: false, holdings: p.kind == "depot" ? depot : [])
+    }
+
+    private func wealth(_ space: Int?, _ n: Int) -> WealthPoint {
+        let day = n == 6 ? today : Self.shift("\(months[n + 1])-01", -1), seen = visible(space)
+        let accounts = entries.filter { seen.contains($0.account) && $0.date <= day }.reduce(0) { $0 + $1.amount }
+        let depots = space == 2 ? 0 : 4 * (n + 1) * price(n)
+        return WealthPoint(date: day, accounts: accounts, depots: depots, total: accounts + depots)
+    }
+
+    // MARK: fetching
+
+    /// Asks for a TAN like a real bank; the first time there is something new.
+    private mutating func fetch(_ step: String) -> Job {
+        if step == "answer" {
+            if !hasFetched {
+                add(today, -480, "Bäckerei Sonnenschein", "Kartenzahlung", 1, "Lebensmittel")
+                entries[entries.count - 1].id = entries.count
+            }
+            job = Job(id: "demo", state: "done", message: "", prompt: nil, notes: [], result: .init(new: hasFetched ? 0 : 1, unsure: nil))
+            hasFetched = true
+        } else if step == "sync" {
+            let ask = Job.Prompt(id: "tan", kind: "tan", text: "Das ist nur eine Demo. Gib irgendeine Zahl als TAN ein.", image: nil, options: nil)
+            job = Job(id: "demo", state: "waiting", message: "", prompt: ask, notes: [], result: .init(new: nil, unsure: nil))
+        }
+        return job
+    }
+
+    // MARK: holidays
+
+    private struct NewTrip: Decodable {
+        let name: String
+        let separate: Bool
+        let start, end: String?
+        let spaceId: Int
+    }
+
+    private struct Assignment: Decodable { let add, skip, remove: [Int] }
+
+    /// Both in one object, like the real server.
+    private struct TripAnswer: Encodable {
+        let trip: Trip
+        let detail: TripDetail
+
+        func encode(to encoder: any Encoder) throws {
+            try trip.encode(to: encoder)
+            try detail.encode(to: encoder)
+        }
+    }
+
+    private mutating func addTrip(_ new: NewTrip) -> Int {
+        let id = trips.count + 1
+        trips.append(Holiday(id: id, space: new.spaceId, name: new.name, separate: new.separate, start: new.start, end: new.end))
+        return id
+    }
+
+    private mutating func assign(_ trip: Int, _ change: Assignment) throws {
+        guard let t = trips.first(where: { $0.id == trip }) else { throw missing }
+        // A booking belongs to one holiday at most, but to any number of tags.
+        let others = t.separate ? trips.filter(\.separate).map(\.id) : [trip]
+        for n in entries.indices {
+            let id = entries[n].id
+            if change.remove.contains(id) { entries[n].trips.removeAll { $0 == trip } }
+            if change.skip.contains(id) { entries[n].skipped.append(trip) }
+            if change.add.contains(id) { entries[n].trips = entries[n].trips.filter { !others.contains($0) } + [trip] }
+        }
+    }
+
+    private func summary(_ t: Holiday) -> Trip {
+        let own = entries.filter { $0.trips.contains(t.id) }
+        return Trip(
+            id: t.id, spaceId: t.space, name: t.name, separate: t.separate, start: t.start, end: t.end, first: own.map(\.date).min(),
+            last: own.map(\.date).max(), total: -own.reduce(0) { $0 + $1.amount }, count: own.count)
+    }
+
+    private func detail(_ id: Int) throws -> TripAnswer {
+        guard let t = trips.first(where: { $0.id == id }) else { throw missing }
+        let own = newest.filter { $0.trips.contains(id) }, (during, around) = suggested(t)
+        let sums = Dictionary(grouping: own) { category($0.category)?.name ?? Self.open }.mapValues { -$0.reduce(0) { $0 + $1.amount } }
+        let parts = sums.map { TripDetail.Part(name: $0.key, amount: $0.value) }.sorted { ($1.amount, $0.name) < ($0.amount, $1.name) }
+        return TripAnswer(
+            trip: summary(t),
+            detail: TripDetail(categories: parts, items: own.map(booking), suggested: during.map(booking), around: around.map(booking)))
+    }
+
+    /// Spent during the holiday, and travel expenses from up to a year before and 60 days after.
+    private func suggested(_ t: Holiday) -> (during: [Entry], around: [Entry]) {
+        guard let start = t.start else { return ([], []) }
+        let end = t.end ?? today, regular = Set(Self.regular.map(\.payee)), separate = Set(trips.filter(\.separate).map(\.id))
+        let free = newest.filter { e in
+            e.flow == "normal" && e.amount < 0 && category(e.category)?.kind != "saving" && !regular.contains(e.payee)
+                && !e.skipped.contains(t.id) && !e.trips.contains(t.id) && separate.isDisjoint(with: e.trips)
+        }
+        let late = Self.shift(end, 3), from = Self.shift(start, -365), to = Self.shift(end, 60)
+        return (
+            free.filter { start <= $0.date && $0.date <= late },
+            free.filter { e in
+                (from <= e.date && e.date < start || late < e.date && e.date <= to) && category(e.category)?.name == "Urlaub & Reisen"
+            })
+    }
+}

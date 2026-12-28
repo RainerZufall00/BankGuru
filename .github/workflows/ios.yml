@@ -28,7 +28,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Nur das Modell auf dem Gerät
@@ -41,17 +41,18 @@ jobs:
             MARKETING_VERSION=0.1.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} build \
             | grep -E "error:|warning:|BUILD" | sort -u
           mkdir -p out/Payload && cp -R out/device/Build/Products/Release-iphoneos/BankGuru.app out/Payload/
+          test -f out/Payload/BankGuru.app/PrivacyInfo.xcprivacy
           (cd out && zip -qr BankGuru.ipa Payload)
           plutil -convert xml1 -o out/Info.plist out/Payload/BankGuru.app/Info.plist
           python3 ios/source.py out/Info.plist out/BankGuru.ipa "$GITHUB_REPOSITORY" "app-0.1.${{ github.run_number }}" > out/apps.json
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: BankGuru-unsigniert
           path: |
             out/BankGuru.ipa
             out/apps.json
           retention-days: 30
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.13"
       - name: Server mit Beispieldaten und nachgebauter Bank starten
@@ -80,7 +81,7 @@ jobs:
           grep -hE "error:|failed" out/test.txt | head -5 | sed 's/^/::error::/' || true
           sed -n 's/.*\(KI-STATUS.*\)/::notice::\1/p' out/test.txt
           xcrun xcresulttool export attachments --path out/test.xcresult --output-path out/bilder
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: bilder
@@ -96,15 +97,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: BankGuru-unsigniert
       - name: Version veröffentlichen
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: app-0.1.${{ github.run_number }}
         run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name BankGuru-unsigniert
           gh release create "$TAG" BankGuru.ipa apps.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "iPhone-App 0.1.${{ github.run_number }}" --generate-notes
 
@@ -115,7 +115,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: An TestFlight senden

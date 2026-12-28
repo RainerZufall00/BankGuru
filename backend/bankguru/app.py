@@ -109,6 +109,12 @@ for kind in (RuleError, FileError, ActualError, BankError, OidcError):
     app.add_exception_handler(kind, _told)
 
 
+@app.exception_handler(OverflowError)
+async def _huge(_request, _error):
+    """Numbers beyond 64 bits do not fit into the database."""
+    return JSONResponse({"detail": "Eine Zahl ist zu groß."}, 422)
+
+
 @app.exception_handler(RequestValidationError)
 async def _invalid(_request, error: RequestValidationError):
     first = error.errors()[0] if error.errors() else {}

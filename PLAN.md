@@ -187,7 +187,7 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - Mitteilungen über offene Umsätze und Monatslimits, erzeugt auf dem iPhone und ohne Dienst dazwischen
 - Noch offen: wie gut das Modell deutsche Buchungstexte versteht
 - Bau und Tests laufen bei GitHub, veröffentlicht wird per Knopfdruck unter „Actions“, installiert über TestFlight oder SideStore
-- Ziel ist der App Store. Offen sind dafür der Name, eine Datenschutzerklärung, ein Testzugang für Apples Prüfung und eine Ausnahme in der Lizenz
+- Ziel ist der App Store. Offen sind dafür der Name, die Angaben zur verantwortlichen Person in der Datenschutzerklärung, Apples Zustimmung zur Demo statt eines Testzugangs und die Lizenz
 
 **6. Urlaube und Tags** (gebaut)
 - Urlaube und Projekte als eigener Posten mit Gesamtkosten, ohne den normalen Monat und die Limits zu verändern

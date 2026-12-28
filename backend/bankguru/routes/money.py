@@ -451,7 +451,7 @@ def add_transaction(body: NewTx, conn: Conn, user: User):
     """For cash, or for accounts without a bank connection."""
     with tx(conn):
         account = own_account(conn, user, body.account_id)
-        if body.category_id:
+        if body.category_id is not None:
             own_category(conn, user, body.category_id, account["space_id"])
         new = conn.execute(
             """INSERT INTO transactions (account_id, date, amount, payee, raw_payee, notes, source, category_id,

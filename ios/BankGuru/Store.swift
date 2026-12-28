@@ -42,6 +42,15 @@ final class Store {
         space = me?.spaces.first?.id
     }
 
+    /// Invented data from inside the app. It is gone when the app is closed.
+    func enterDemo() async {
+        server = Server(demoOn: Date())
+        notice = ""
+        month = Format.month(of: Date())
+        await start()
+        space = me?.spaces.first?.id
+    }
+
     func leave(_ why: String = "") async {
         let old = server
         server = nil

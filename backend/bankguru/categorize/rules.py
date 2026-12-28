@@ -8,6 +8,8 @@ Transactions are dicts with the keys in FIELDS; account and category hold ids.
 import re
 from datetime import date, timedelta
 
+import regex
+
 FIELDS = {
     "payee": "text",
     "imported_payee": "text",
@@ -72,8 +74,8 @@ def _check_condition(cond: dict) -> None:
         raise RuleError("Der Text in der Bedingung fehlt.")
     if op == "matches":
         try:
-            re.compile(value)
-        except re.error:
+            regex.compile(value)
+        except regex.error:
             raise RuleError(f"Das Suchmuster „{value}“ ist ungültig.") from None
 
 
@@ -117,6 +119,21 @@ def _has_tag(text: str, tag: str) -> bool:
     return re.search(rf"(?<!#){re.escape(tag)}([\s#]|$)", text) is not None
 
 
+_too_slow: set[str] = set()
+
+
+def _matches(pattern: str, text: str) -> bool:
+    """Some patterns, like (a+)+$, would take years on the wrong text and stop the whole server."""
+    if pattern in _too_slow:
+        return False
+    try:
+        # Actual lowercases the pattern too.
+        return regex.search(pattern, text[:500], regex.IGNORECASE, timeout=0.2) is not None
+    except TimeoutError:
+        _too_slow.add(pattern)
+        return False
+
+
 def _match(cond: dict, tx: dict) -> bool:
     kind, op, want = FIELDS[cond["field"]], cond["op"], cond["value"]
     have = tx.get(cond["field"])
@@ -125,8 +142,7 @@ def _match(cond: dict, tx: dict) -> bool:
         if isinstance(want, list):
             want = [str(w).lower() for w in want]
         elif op == "matches":
-            # Actual lowercases the pattern too. Long texts are cut to keep bad patterns cheap.
-            return re.search(want, have[:500], re.IGNORECASE) is not None
+            return _matches(want, have)
         else:
             want = want.lower()
     if kind == "number":

@@ -3,6 +3,8 @@ import BankGuruKit
 import CryptoKit
 import SwiftUI
 
+let privacyPolicy = URL(string: "https://github.com/RainerZufall00/BankGuru/blob/HEAD/docs/datenschutz.md")!
+
 struct LoginView: View {
     @Environment(Store.self) private var store
     @Environment(\.webAuthenticationSession) private var browser
@@ -45,6 +47,12 @@ struct LoginView: View {
                     } footer: {
                         Text("Die Adresse, unter der du BankGuru im Browser öffnest. Die App spricht nur mit diesem Server.")
                     }
+                    Section {
+                        Button("Ohne Server ausprobieren") { run { await store.enterDemo() } }
+                    } footer: {
+                        Text("Zeigt die App mit erfundenen Daten.")
+                    }
+                    Section { Link("Datenschutz", destination: privacyPolicy) }
                 }
                 if !problem.isEmpty { Text(problem).foregroundStyle(.red) }
             }

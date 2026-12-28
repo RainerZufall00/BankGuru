@@ -4,6 +4,43 @@ import XCTest
 final class WalkThrough: XCTestCase {
     private let app = XCUIApplication()
 
+    /// Without any server: look around, change something, leave.
+    @MainActor
+    func testDemo() {
+        continueAfterFailure = false
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        app.launch()
+        find(app.buttons["Ohne Server ausprobieren"])
+        shot("20-ohne-server")
+        app.buttons["Ohne Server ausprobieren"].tap()
+        find(app.staticTexts["Demo mit erfundenen Daten"])
+        find(app.staticTexts["Was war das?"])
+        shot("21-demo-uebersicht")
+        app.buttons["Restaurant & Lieferdienst"].firstMatch.tap()
+        let sorted = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Marktstand"])
+        wait(for: [sorted], timeout: 10)
+        app.swipeUp()
+        shot("22-demo-unten")
+        app.tabBars.buttons["Umsätze"].tap()
+        find(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Marktstand'")).firstMatch)
+        shot("23-demo-umsaetze")
+        app.tabBars.buttons["Konten"].tap()
+        find(app.staticTexts["Bankkonten"])
+        shot("24-demo-konten")
+        app.tabBars.buttons["Mehr"].tap()
+        find(app.buttons["Urlaube und Tags"])
+        XCTAssertFalse(app.buttons["Abmelden"].exists)
+        shot("25-demo-mehr")
+        app.buttons["Urlaube und Tags"].tap()
+        find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Urlaub am See'")).firstMatch).tap()
+        find(app.staticTexts["Davor oder danach gebucht"])
+        shot("26-demo-urlaub")
+        app.tabBars.buttons["Übersicht"].tap()
+        app.swipeDown()
+        find(app.buttons["Beenden"]).tap()
+        find(app.staticTexts["Adresse deines Servers"])
+    }
+
     @MainActor
     func testWholeApp() {
         continueAfterFailure = false

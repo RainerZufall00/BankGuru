@@ -443,3 +443,9 @@ def test_strangers_cannot_send_large_requests(anna):
         stranger.fails("POST", "/import/file", 401, files={"file": b"x"})
     # Three of them are fine for someone who is logged in; the file itself is nonsense.
     assert "zu groß" not in anna.fails("POST", "/import/file", files={"file": piece * 3})
+
+
+def test_odd_numbers(anna):
+    new = {"account_id": account(anna), "date": "2026-12-01", "amount": 1, "payee": "x", "category_id": 0}
+    anna.fails("POST", "/transactions", 404, json=new)
+    assert "zu groß" in anna.fails("GET", f"/transactions/{10**30}", 422)

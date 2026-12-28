@@ -119,6 +119,8 @@ Die App im Ordner `ios` zeigt Übersicht, Umsätze, Urlaube, Verträge und Konte
 
 <img src="docs/iphone.png" alt="Übersicht in der iPhone-App" width="300">
 
+**Ausprobieren:** „Ohne Server ausprobieren“ zeigt die App mit erfundenen Daten. Dafür braucht sie keine Verbindung, und Änderungen sind nach dem Beenden weg.
+
 **KI auf dem iPhone:** Für offene Umsätze schlägt Apples Modell eine Kategorie vor, du bestätigst sie mit einem Tipp. Das Modell läuft auf dem Gerät und braucht ein iPhone mit Apple Intelligence, also mindestens ein iPhone 15 Pro. Alles andere funktioniert auch ohne. Das größere Modell auf Apples Servern benutzt die App nicht. `ios/check-on-device.sh` prüft das bei jedem Bau. Unter „Mehr“ siehst du, ob das Modell gerade arbeitet oder woran es scheitert.
 
 **Installieren mit einem Mac:** Öffne `ios/BankGuru.xcodeproj` in Xcode 26 oder neuer. Wähle unter „Signing & Capabilities“ dein Team und trage eine eigene Bundle-ID ein, zum Beispiel `de.deinname.bankguru`. Schließe das iPhone an und drücke auf „Run“. Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach installierst du sie neu. Mit einer bezahlten Entwickler-Mitgliedschaft hält sie ein Jahr.
@@ -168,6 +170,12 @@ docker compose up -d --build
 - Umsätze liegen unverschlüsselt in der Datenbank. Schütze den Server und verschlüssele am besten seine Festplatte.
 - Wer einen einzelnen Umsatz für einen anderen Bereich freigibt, zeigt dort Name, Tag und Betrag, sonst nichts.
 - Nach außen verbindet sich BankGuru nur mit den Banken und Diensten, die du einrichtest.
+- Stelle BankGuru nicht offen ins Internet. Nimm für unterwegs ein VPN, zum Beispiel WireGuard oder Tailscale. Auf einem gemieteten Server ändere in `docker-compose.yml` den Port auf `127.0.0.1:8000:8000`, denn Docker öffnet ihn sonst an der Firewall vorbei.
+- Lege das erste Konto gleich nach dem Start an. Bis dahin kann das jeder, der die Adresse erreicht.
+- Der Container läuft ohne besondere Rechte und kann nur in `/data` und `/config` schreiben.
+- Dependabot meldet Lücken in den verwendeten Paketen und schlägt einmal pro Woche neue Versionen vor. Danach aktualisierst du deinen Server wie oben beschrieben.
+
+Was die iPhone-App mit Daten macht, steht im [Entwurf der Datenschutzerklärung](docs/datenschutz.md).
 
 ## Entwickeln
 

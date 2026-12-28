@@ -40,13 +40,13 @@ public enum Format {
         return String(format: "%04d-%02d", n / 12, n % 12 + 1)
     }
 
-    public static func month(of date: Date, calendar: Calendar = .current) -> String {
+    public static func month(of date: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> String {
         let c = calendar.dateComponents([.year, .month], from: date)
         return String(format: "%04d-%02d", c.year ?? 0, c.month ?? 0)
     }
 
     /// A day as the server reads it: 2027-05-31
-    public static func iso(_ date: Date, calendar: Calendar = .current) -> String {
+    public static func iso(_ date: Date, calendar: Calendar = Calendar(identifier: .gregorian)) -> String {
         month(of: date, calendar: calendar) + String(format: "-%02d", calendar.component(.day, from: date))
     }
 

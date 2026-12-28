@@ -9,6 +9,7 @@ struct OverviewScreen: View {
             let space = store.space, month = store.month
             Loaded(key: "\(space ?? 0) \(month)") { try await $0.overview(space: space, month: month) } content: { o in
                 List {
+                    if store.server?.isDemo == true { DemoNote() }
                     Section { Hero(o: o) }
                         .listRowBackground(Color.hero)
                     if let first = o.review.first {
@@ -38,6 +39,21 @@ struct OverviewScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Side.self) { SliceScreen(side: $0) }
             .bookingLinks()
+        }
+    }
+}
+
+/// Nobody should take the invented amounts for real ones.
+struct DemoNote: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        Section {
+            HStack {
+                Text("Demo mit erfundenen Daten")
+                Spacer()
+                Button("Beenden") { Task { await store.leave() } }.buttonStyle(.bordered)
+            }
         }
     }
 }

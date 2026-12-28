@@ -1,4 +1,6 @@
+import shutil
 import sqlite3
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -39,7 +41,9 @@ def init() -> None:
     settings.data_dir.chmod(0o700)
     settings.upload_dir.mkdir(exist_ok=True)
     for leftover in settings.upload_dir.iterdir():
-        leftover.unlink()
+        shutil.rmtree(leftover) if leftover.is_dir() else leftover.unlink()
+    # Statements on their way in stay with the other data; the rest of the container is read-only.
+    tempfile.tempdir = str(settings.upload_dir)
     conn = connect()
     try:
         conn.execute("PRAGMA journal_mode = WAL")

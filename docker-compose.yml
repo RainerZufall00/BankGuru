@@ -25,6 +25,8 @@ services:
       - data:/data
       # Enthält den Schlüssel für die gespeicherten Bankzugänge. Getrennt von den Daten sichern.
       - config:/config
+    read_only: true
+    pids_limit: 200
     security_opt:
       - no-new-privileges:true
     cap_drop:

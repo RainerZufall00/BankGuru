@@ -30,6 +30,7 @@ pygments==2.21.1
 pyjwt==2.15.1
 python-multipart==0.0.37
 pytr==0.4.10
+regex==2026.12.6
 requests-futures==1.1.0
 requests==2.34.2
 sepaxml==2.7.0
