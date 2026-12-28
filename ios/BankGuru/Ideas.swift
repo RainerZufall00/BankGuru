@@ -7,10 +7,10 @@ import SwiftUI
 @MainActor @Observable
 final class Ideas {
     private(set) var found: [Int: Named] = [:]
-    /// What went wrong last, for the settings.
-    private(set) var problem: String?
+    private var problem: String?
     private var asked: Set<Int> = []
-    private var running = false
+    private var isBusy = false
+    private var waiting: [(Int, SortingQuestion)] = []
 
     var isOn = UserDefaults.standard.object(forKey: "ideas") as? Bool ?? true {
         didSet { UserDefaults.standard.set(isOn, forKey: "ideas") }
@@ -33,25 +33,33 @@ final class Ideas {
         }
     }
 
-    /// Goes through the bookings one by one; a second call joins in where the first is.
-    func think(about bookings: [Booking], categories: [BookingCategory]) async {
-        guard isOn, obstacle == nil, !running else { return }
-        running = true
-        defer { running = false }
-        for b in bookings where !asked.contains(b.id) {
-            guard !Task.isCancelled, let question = SortingQuestion(b, categories: categories) else { continue }
-            do {
-                let idea = try await answer(question)
-                asked.insert(b.id)
-                if let idea { found[b.id] = idea }
-                problem = nil
-            } catch {
-                // Refused or too long: the suggestions of the server are still there.
-                if error is CancellationError { return }
-                asked.insert(b.id)
-                problem = error.localizedDescription
+    /// Works through the bookings one by one and carries on when the screen changes; the newest list counts.
+    func think(about bookings: [Booking], categories: [BookingCategory]) {
+        guard isOn, obstacle == nil else { return }
+        waiting = bookings.compactMap { b in SortingQuestion(b, categories: categories).map { (b.id, $0) } }
+        guard !isBusy else { return }
+        isBusy = true
+        Task {
+            while isOn, let (id, question) = waiting.first(where: { !asked.contains($0.0) }) {
+                asked.insert(id)
+                do {
+                    if let idea = try await answer(question) { found[id] = idea }
+                    problem = nil
+                } catch {
+                    // Refused or too long: the suggestions of the server are still there.
+                    problem = error.localizedDescription
+                }
             }
+            isBusy = false
         }
+    }
+
+    /// For the settings: what the model has done since the app was opened.
+    var report: String? {
+        if isBusy { return "Das Modell denkt gerade nach." }
+        if let problem { return "Beim letzten Umsatz hat es nicht geklappt: \(problem)" }
+        if asked.isEmpty { return nil }
+        return "Seit dem Öffnen: \(Format.count(asked.count, "Umsatz", "Umsätze")) angesehen, \(Format.count(found.count, "Vorschlag", "Vorschläge"))."
     }
 
     private func answer(_ question: SortingQuestion) async throws -> Named? {

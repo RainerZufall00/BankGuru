@@ -85,10 +85,12 @@ final class WalkThrough: XCTestCase {
         shot("12-mehr")
         // The session survives a restart, and logging out ends it.
         app.terminate()
-        XCUIDevice.shared.appearance = .dark
         app.launch()
         find(app.staticTexts["Wohin es ging"])
+        XCUIDevice.shared.appearance = .dark
+        sleep(3)
         shot("13-neu-gestartet")
+        XCUIDevice.shared.appearance = .light
         app.tabBars.buttons["Mehr"].tap()
         find(app.buttons["Abmelden"]).tap()
         shot("14-abmelden")

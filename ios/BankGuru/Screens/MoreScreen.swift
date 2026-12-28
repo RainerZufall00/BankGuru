@@ -15,8 +15,8 @@ struct MoreScreen: View {
                     Toggle("Kategorien vorschlagen", isOn: $ideas.isOn).disabled(ideas.obstacle != nil)
                 } header: {
                     Text("KI auf dem iPhone")
-                    if ideas.isOn, let problem = ideas.problem {
-                        Text("Beim letzten Mal hat es nicht geklappt: \(problem)").font(.footnote).foregroundStyle(.secondary)
+                    if ideas.isOn, ideas.obstacle == nil, let report = ideas.report {
+                        Text(report).font(.footnote).foregroundStyle(.secondary)
                     }
                 } footer: {
                     Text(ideas.obstacle ?? "Das Modell läuft auf diesem iPhone, deine Umsätze gehen dafür an keinen Dienst. Du entscheidest bei jedem Vorschlag selbst.")

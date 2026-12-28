@@ -101,14 +101,14 @@ struct Bar: View {
         GeometryReader { room in
             let width = room.size.width
             ZStack(alignment: .leading) {
-                Capsule().fill(.quaternary)
-                Capsule().fill(color).frame(width: max(4, width * min(1, max(0, part))))
+                Capsule().fill(.quaternary).frame(height: 10)
+                Capsule().fill(color).frame(width: max(4, width * min(1, max(0, part))), height: 10)
                 if let mark {
                     Rectangle().fill(.primary).frame(width: 2, height: 14).offset(x: (width - 2) * min(1, max(0, mark)))
                 }
             }
         }
-        .frame(height: 10)
+        .frame(height: 14)
         .accessibilityHidden(true)
     }
 }

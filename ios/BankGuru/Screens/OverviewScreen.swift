@@ -20,7 +20,7 @@ struct OverviewScreen: View {
                     if !o.coming.isEmpty { Coming(due: o.coming) }
                 }
                 // The categories may arrive after the bookings.
-                .task(id: o.review.map(\.id) + [store.categories.count]) { await store.ideas.think(about: o.review, categories: store.categories) }
+                .task(id: o.review.map(\.id) + [store.categories.count]) { store.ideas.think(about: o.review, categories: store.categories) }
                 .toolbar { MonthMenu(first: o.firstMonth, last: o.lastMonth) }
             }
             .toolbar { SpaceMenu() }
