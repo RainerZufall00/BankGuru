@@ -13,11 +13,11 @@ struct MoreScreen: View {
             Form {
                 Section {
                     Toggle("Kategorien vorschlagen", isOn: $ideas.isOn).disabled(ideas.obstacle != nil)
-                } header: {
-                    Text("KI auf dem iPhone")
                     if ideas.isOn, ideas.obstacle == nil {
                         Text(ideas.report).accessibilityIdentifier("ideas").font(.footnote).foregroundStyle(.secondary)
                     }
+                } header: {
+                    Text("KI auf dem iPhone")
                 } footer: {
                     Text(ideas.obstacle ?? "Das Modell läuft auf diesem iPhone, deine Umsätze gehen dafür an keinen Dienst. Du entscheidest bei jedem Vorschlag selbst.")
                 }
