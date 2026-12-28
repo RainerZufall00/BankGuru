@@ -16,7 +16,7 @@ Einnahmen und Ausgaben automatisch abrufen, erkennen und einordnen. Kostenlos, O
 - **iPhone-App** mit Vorschlägen von Apples KI-Modell, das auf dem iPhone selbst läuft
 - **Anmeldung** mit Passwort oder über deinen eigenen Anmeldedienst (OIDC)
 
-**Stand:** frühe Version. Alle Abrufe sind gegen nachgebaute Banken getestet, noch nicht mit echten Konten. Was als Nächstes kommt, steht im [Plan](PLAN.md).
+**Stand:** frühe Version. Alle Abrufe sind gegen nachgebaute Banken getestet, noch nicht mit echten Konten. Die iPhone-App ist im Simulator getestet, ihre KI-Vorschläge noch gar nicht, weil das Modell dort nicht antwortet. Was als Nächstes kommt, steht im [Plan](PLAN.md).
 
 ## Starten
 
@@ -105,7 +105,9 @@ Ob jemand den Dienst noch benutzen darf, prüft BankGuru nur bei der Anmeldung. 
 
 Die App im Ordner `ios` zeigt Übersicht, Umsätze, Verträge und Konten, startet Bankabrufe und erinnert an offene Umsätze und Monatslimits. Regeln, Importe und neue Bankzugänge verwaltest du weiter im Browser. Sie braucht iOS 26.
 
-**KI auf dem iPhone:** Für offene Umsätze schlägt Apples Modell eine Kategorie vor, du bestätigst sie mit einem Tipp. Das Modell läuft auf dem Gerät und braucht ein iPhone mit Apple Intelligence, also mindestens ein iPhone 15 Pro. Alles andere funktioniert auch ohne. Das größere Modell auf Apples Servern benutzt die App nicht. `ios/check-on-device.sh` prüft das bei jedem Bau.
+<img src="docs/iphone.png" alt="Übersicht in der iPhone-App" width="300">
+
+**KI auf dem iPhone:** Für offene Umsätze schlägt Apples Modell eine Kategorie vor, du bestätigst sie mit einem Tipp. Das Modell läuft auf dem Gerät und braucht ein iPhone mit Apple Intelligence, also mindestens ein iPhone 15 Pro. Alles andere funktioniert auch ohne. Das größere Modell auf Apples Servern benutzt die App nicht. `ios/check-on-device.sh` prüft das bei jedem Bau. Unter „Mehr“ siehst du, ob das Modell gerade arbeitet oder woran es scheitert.
 
 **Installieren mit einem Mac:** Öffne `ios/BankGuru.xcodeproj` in Xcode 26 oder neuer. Wähle unter „Signing & Capabilities“ dein Team und trage eine eigene Bundle-ID ein, zum Beispiel `de.deinname.bankguru`. Schließe das iPhone an und drücke auf „Run“. Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach installierst du sie neu. Mit einer bezahlten Entwickler-Mitgliedschaft hält sie ein Jahr.
 
