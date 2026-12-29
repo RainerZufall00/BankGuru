@@ -165,7 +165,7 @@ The app in the folder `ios` shows overview, transactions, trips, contracts and a
 3. **Enter the secrets:** on GitHub under "Settings" → "Secrets and variables" → "Actions": `APPSTORE_KEY` (content of the `.p8` file), `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` and `APPLE_TEAM_ID`.
 4. **Send it:** "Actions" → "iOS-App" → "Run workflow" with the box for TestFlight ticked.
 
-**Installing without a Mac and without a developer account:** GitHub builds and tests the app on a Mac with every change in `ios`. That is free in a public repository, in a private one it counts tenfold towards your free minutes. It is only signed with your own Apple ID:
+**Installing without a Mac and without a developer account:** GitHub builds and tests the app on a Mac with every pull request that changes `ios`. That is free in a public repository, in a private one it counts tenfold towards your free minutes. It is only signed with your own Apple ID:
 
 1. **Publish a version:** on GitHub under "Actions" → "iOS-App" → "Run workflow", tick the box for a release. If all tests pass, the app is then under "Releases". To try it out, the file `BankGuru-unsigniert` at the end of every run is enough.
 2. **Set up SideStore:** once with a computer, for example with the program iloader on Windows, macOS or Linux.
@@ -193,7 +193,8 @@ docker compose up -d --build
 - Do not put BankGuru on the open internet. Use a VPN from outside, for example WireGuard or Tailscale. On a rented server, change the port in `docker-compose.yml` to `127.0.0.1:8000:8000`, because Docker otherwise opens it past the firewall.
 - Create the first account right after starting. Until then, anyone who reaches the address can do it.
 - The container runs without special rights and can only write to `/data` and `/config`.
-- Dependabot is set up to propose new versions of the packages once a week. Then update your server as described above.
+- Dependabot proposes new versions of the packages once a week. Small updates are merged by themselves once all tests pass, except for the packages that talk to banks. They reach your server when you update it as described above.
+- Found a hole? Please report it as described in [SECURITY.md](SECURITY.md), not in a public issue.
 
 The [draft of the privacy policy](docs/privacy.md) ([German](docs/datenschutz.md)) says what the iPhone app does with data.
 
@@ -208,6 +209,8 @@ node e2e/run.cjs                                              # clicks through t
 (cd frontend && npm run dev)                                  # interface that reloads
 (cd ios/BankGuruKit && swift test)                            # the part of the iPhone app without screens, also on Linux
 ```
+
+**Changes** go to `main` through a pull request. It can be merged when the check "CI passed" is green.
 
 **Texts:** the German text in the code is the key, the English one is in `backend/bankguru/texts.py`, `frontend/src/english.ts` and `ios/BankGuruKit/Sources/BankGuruKit/English.swift`. The tests and builds report what is missing.
 

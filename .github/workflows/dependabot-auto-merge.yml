@@ -1,0 +1,38 @@
+name: Dependabot auto-merge
+
+# Small updates (patch and minor) of Python and npm packages merge by themselves once "CI passed" is green.
+# By hand: major versions, Docker images, GitHub Actions and everything that talks to the banks.
+# Needs two settings: "Allow auto-merge", and a rule for main that requires "CI passed".
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - id: meta
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.html_url }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
+          UPDATE: ${{ steps.meta.outputs.update-type }} # the largest one of a group
+          NAMES: ${{ steps.meta.outputs.dependency-names }}
+        run: |
+          by_hand() { echo "::notice::Merged by hand: $1"; exit 0; }
+          case "$ECOSYSTEM" in pip|npm_and_yarn) ;; *) by_hand "$ECOSYSTEM" ;; esac
+          case "$UPDATE" in version-update:semver-patch|version-update:semver-minor) ;; *) by_hand "update type '$UPDATE'" ;; esac
+          for name in fints mt-940 sepaxml enum-tools pytr curl-cffi websockets; do
+            if grep -qiE "(^|, *)${name//-/[-_.]}(,|\$)" <<<"$NAMES"; then by_hand "$name talks to the banks"; fi
+          done
+          # Without this rule GitHub would merge at once, untested.
+          gh api "repos/$GITHUB_REPOSITORY/rules/branches/$BASE" \
+            --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' \
+            | grep -qx "CI passed" || by_hand "$BASE does not require 'CI passed'"
+          gh pr merge --auto --squash "$PR"

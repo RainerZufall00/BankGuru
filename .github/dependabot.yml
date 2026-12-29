@@ -7,6 +7,8 @@ updates:
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
     groups:
+      # Their own pull request, merged by hand: the tests only know imitated banks. See dependabot-auto-merge.yml.
+      banks: { patterns: ["fints", "mt-940", "sepaxml", "enum-tools", "pytr", "curl-cffi", "websockets"] }
       python: { patterns: ["*"], update-types: [minor, patch] }
     ignore:
       # They talk to the banks and are tested here in exactly this version. Security fixes still come.
