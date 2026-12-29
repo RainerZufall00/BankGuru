@@ -1,6 +1,7 @@
 name: iOS-App
 
 # Builds and tests the app on a Mac at GitHub, which costs nothing in a public repository.
+# Not required for merging, because GitHub sometimes has no Mac for hours: look at it before merging changes in ios.
 # To publish a version: Actions > iOS-App > Run workflow, with the box ticked.
 on:
   workflow_dispatch:
@@ -13,7 +14,7 @@ on:
         description: Send to TestFlight if all tests pass (needs the secrets from the README)
         type: boolean
         default: false
-  push:
+  pull_request:
     paths: ["ios/**", ".github/workflows/ios.yml"]
 
 permissions:
@@ -21,7 +22,7 @@ permissions:
 
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   app:

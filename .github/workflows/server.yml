@@ -1,9 +1,11 @@
 name: Server
 
 # Tests the server and the web interface. Every part runs on its own, so the slowest one sets the time.
+# "CI passed" at the end is the one check that main requires, dependabot-auto-merge.yml waits for it.
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths-ignore: ["ios/**", "docs/**", "*.md", ".github/workflows/ios.yml"]
   pull_request:
   schedule:
@@ -59,7 +61,7 @@ jobs:
           python-version: "3.13"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 24
+          node-version: 26 # as in the Dockerfile
       - name: Oberfläche bauen
         run: cd frontend && npm ci --no-audit --no-fund && npm run build
       - name: Server und Browser einrichten
@@ -90,3 +92,15 @@ jobs:
           curl -fs http://127.0.0.1:8000/api/status
       - if: failure()
         run: docker compose logs
+
+  # Always runs, because a skipped check would count as passed.
+  passed:
+    name: CI passed
+    if: always()
+    needs: [backend, packages, browser, container]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'map_values(.result) | ., all(.[]; . == "success")' <<<"$NEEDS"
