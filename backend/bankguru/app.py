@@ -26,6 +26,8 @@ from .routes.deps import COOKIE
 from .texts import LanguageMiddleware, tr
 
 STATIC = Path(__file__).parent / "static"
+# Only these can be fetched. An address is looked up here and never becomes a path itself.
+FILES = {file.relative_to(STATIC).as_posix(): file for file in STATIC.rglob("*") if file.is_file()}
 CSRF_HEADER = "x-requested-with"
 HEADERS = {
     "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; "
@@ -156,11 +158,10 @@ def unknown(path: str):
 
 @app.get("/{path:path}")
 def interface(path: str):
-    target = (STATIC / path).resolve()
-    if path and target.is_relative_to(STATIC) and target.is_file():
+    if file := FILES.get(path):
         # Built files carry a hash in their name and never change.
         cache = "public, max-age=31536000, immutable" if path.startswith("assets/") else "no-cache"
-        return FileResponse(target, headers={"Cache-Control": cache})
-    if not (STATIC / "index.html").exists():
+        return FileResponse(file, headers={"Cache-Control": cache})
+    if "index.html" not in FILES:
         return _refusal("Die Oberfläche ist nicht gebaut (npm run build in frontend/).", 404)
-    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-cache"})
+    return FileResponse(FILES["index.html"], headers={"Cache-Control": "no-cache"})

@@ -215,4 +215,4 @@ def _trip(conn, user: int, private: int, family: int, month: date) -> None:
 if __name__ == "__main__":
     db.init()
     fill()
-    print(f"Done. Sign in as {USER} with the password {PASSWORD}.")
+    print("Done. Sign in as demo with the password demo-passwort.")  # no secret, it is in the README too

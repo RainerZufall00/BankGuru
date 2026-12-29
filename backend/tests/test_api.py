@@ -107,8 +107,20 @@ def test_foreign_sites_and_strangers_are_refused(anna):
     assert "frame-ancestors 'none'" in answer.headers["content-security-policy"]
     cookie = anna.post("/api/login", json={"username": "Anna", "password": PASSWORD}).headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=lax" in cookie
-    assert anna.get("/../../etc/passwd").status_code in (200, 404)
-    assert b"root:" not in anna.get("/%2e%2e/%2e%2e/%2e%2e/etc/passwd").content
+
+
+def test_only_the_built_interface_is_served(tmp_path, monkeypatch):
+    page, script = tmp_path / "index.html", tmp_path / "a.js"
+    page.write_text("page")
+    script.write_text("script")
+    monkeypatch.setattr("bankguru.app.FILES", {"index.html": page, "assets/a.js": script})
+    c = client()
+    assert c.get("/assets/a.js").text == "script" and "immutable" in c.get("/assets/a.js").headers["cache-control"]
+    for path in ("/", "/umsaetze", "/assets", "/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/%2fetc/passwd",
+                 "/assets/..%2f..%2fapp.py", "/a%00b", "/" + "x" * 5000):  # fmt: skip
+        assert (c.get(path).status_code, c.get(path).text) == (200, "page"), path[:40]
+    monkeypatch.setattr("bankguru.app.FILES", {})
+    assert c.get("/").status_code == 404
 
 
 def test_private_stays_private(anna, ben):
