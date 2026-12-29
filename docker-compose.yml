@@ -1,12 +1,15 @@
+# Everything BankGuru needs. Works as it is, also pasted into Dockhand, Portainer or Dockge.
+# All values in ${...} are optional: set them in a file .env next to this one, or as variables of the stack.
 services:
   bankguru:
-    build: .
+    image: ghcr.io/rainerzufall00/bankguru:latest
     container_name: bankguru
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      # Is the reverse proxy on the same machine? Then set BIND_ADDRESS=127.0.0.1, so that only it gets in.
+      - "${BIND_ADDRESS:-0.0.0.0}:${HOST_PORT:-8000}:8000"
     environment:
-      TZ: Europe/Berlin
+      TZ: ${TZ:-Europe/Berlin}
       # The address where you open BankGuru in the browser, e.g. https://bankguru.example.com
       # Needed for coming back from Enable Banking and for OIDC.
       BANKGURU_PUBLIC_URL: ${BANKGURU_PUBLIC_URL:-}
@@ -22,6 +25,7 @@ services:
       # Only if Trade Republic rejects the version, see README.
       BANKGURU_TR_APP_VERSION: ${BANKGURU_TR_APP_VERSION:-}
     volumes:
+      # Back up both, best with "More" > "Backup and export" in the app.
       - data:/data
       # Holds the key for the stored bank logins.
       - config:/config

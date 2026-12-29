@@ -1,4 +1,5 @@
-FROM node:26-slim AS web
+# The interface is the same for every kind of processor, so it is built only once.
+FROM --platform=$BUILDPLATFORM node:26-slim AS web
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
