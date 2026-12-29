@@ -22,13 +22,15 @@ Fetches, recognises and sorts your income and expenses by itself. Free, open sou
 
 ## Getting started
 
-You need Docker with Compose.
+You need Docker with Compose, on a PC, a NAS or a Raspberry Pi with a 64-bit system. All you have to fetch is [docker-compose.yml](docker-compose.yml):
 
 ```sh
-git clone https://github.com/RainerZufall00/BankGuru.git
-cd BankGuru
-docker compose up -d --build
+mkdir bankguru && cd bankguru
+curl -O https://raw.githubusercontent.com/RainerZufall00/BankGuru/main/docker-compose.yml
+docker compose up -d
 ```
+
+**In Dockhand, Portainer or Dockge:** create a new stack named `bankguru`, paste the content of that file and start it. It runs without any changes. Everything in `${...}` is optional and can be set as a variable of the stack, for example `HOST_PORT` if port 8000 is taken.
 
 Open `http://<address-of-the-server>:8000`. The first account you create there manages BankGuru.
 
@@ -39,7 +41,7 @@ Do not open the port to the internet without protection. A VPN is a good way to 
 **Just looking around:** this command fills an empty installation with invented data (name `demo`, password `demo-passwort`). To clean up, `docker compose down -v` deletes everything again.
 
 ```sh
-docker compose exec bankguru python -m bankguru.demo
+docker exec bankguru python -m bankguru.demo
 ```
 
 ## Moving from Actual Budget
@@ -90,7 +92,7 @@ Export all transactions from the broker as a CSV file, if possible for the whole
 **Every night by itself:** write the password to a file that only you can read, here `~/.bankguru-backup`, and add this line with `crontab -e` on the server:
 
 ```
-0 3 * * * cd ~/BankGuru && BANKGURU_BACKUP_PASSWORD="$(cat ~/.bankguru-backup)" docker compose exec -T -e BANKGURU_BACKUP_PASSWORD bankguru python -m bankguru.backup create - > ~/bankguru-$(date +\%u).backup
+0 3 * * * BANKGURU_BACKUP_PASSWORD="$(cat ~/.bankguru-backup)" docker exec -e BANKGURU_BACKUP_PASSWORD bankguru python -m bankguru.backup create - > ~/bankguru-$(date +\%u).backup
 ```
 
 This keeps one file for each day of the week. Copy the files to a second place, and try restoring one now and then.
@@ -116,7 +118,7 @@ These files are not encrypted. The fields are described in [docs/export.md](docs
 BankGuru works with Authentik, Keycloak, Pocket ID, Authelia and other providers of OpenID Connect. The provider has to be reachable through https.
 
 1. Create an application there with the redirect address `https://<your-address>/api/oidc/callback`.
-2. Put the values into a file `.env` next to `docker-compose.yml` and restart with `docker compose up -d`:
+2. Put the values into a file `.env` next to `docker-compose.yml`, or into the variables of the stack, and restart with `docker compose up -d`:
 
 ```sh
 BANKGURU_PUBLIC_URL=https://bankguru.example.com
@@ -177,12 +179,14 @@ With a free Apple ID the app works for 7 days. SideStore renews it on the iPhone
 
 ## Updating
 
-Make a backup first, because a new version can change the database.
+Make a backup first, because a new version can change the database. That is also why automatic updates of the container are not a good idea.
 
 ```sh
-git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+GitHub builds a new image after every change in `main` that passed all tests, and once a week. `latest` is the newest one. To stay on a certain state, replace `latest` with the full ID of its commit.
 
 ## Security
 
@@ -190,7 +194,7 @@ docker compose up -d --build
 - Transactions are not encrypted in the database. Protect the server, and best encrypt its disk.
 - Whoever shares a single transaction with another space shows name, day and amount there, nothing else.
 - BankGuru only connects to the banks and services you set up.
-- Do not put BankGuru on the open internet. Use a VPN from outside, for example WireGuard or Tailscale. On a rented server, change the port in `docker-compose.yml` to `127.0.0.1:8000:8000`, because Docker otherwise opens it past the firewall.
+- Do not put BankGuru on the open internet. Use a VPN from outside, for example WireGuard or Tailscale. On a rented server, set `BIND_ADDRESS=127.0.0.1`, because Docker otherwise opens the port past the firewall.
 - Create the first account right after starting. Until then, anyone who reaches the address can do it.
 - The container runs without special rights and can only write to `/data` and `/config`.
 - Dependabot proposes new versions of the packages once a week. Small updates are merged by themselves once all tests pass, except for the packages that talk to banks. They reach your server when you update it as described above.
@@ -209,6 +213,8 @@ node e2e/run.cjs                                              # clicks through t
 (cd frontend && npm run dev)                                  # interface that reloads
 (cd ios/BankGuruKit && swift test)                            # the part of the iPhone app without screens, also on Linux
 ```
+
+**Your own image:** `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build` builds it from this folder.
 
 **Changes** go to `main` through a pull request. It can be merged when the check "CI passed" is green.
 

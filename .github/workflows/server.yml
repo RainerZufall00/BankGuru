@@ -1,7 +1,8 @@
 name: Server
 
 # Tests the server and the web interface. Every part runs on its own, so the slowest one sets the time.
-# "CI passed" at the end is the one check that main requires, dependabot-auto-merge.yml waits for it.
+# "CI passed" is the one check that main requires, dependabot-auto-merge.yml waits for it.
+# On main, the tested state is then published as the image that docker-compose.yml fetches.
 on:
   workflow_dispatch:
   push:
@@ -9,7 +10,9 @@ on:
     paths-ignore: ["ios/**", "docs/**", "*.md", ".github/workflows/ios.yml"]
   pull_request:
   schedule:
-    - cron: "17 4 * * 1" # a package can turn out to have a hole without any change here
+    # A package can turn out to have a hole without any change here. Also renews the image, with the fixes
+    # of its base and the updates that Dependabot merged: GitHub starts nothing for those by itself.
+    - cron: "17 4 * * 1"
 
 permissions:
   contents: read
@@ -86,12 +89,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Container bauen und mit Beispieldaten starten
+        env:
+          COMPOSE_FILE: docker-compose.yml:docker-compose.build.yml
         run: |
           docker compose up -d --build --wait --wait-timeout 90
-          docker compose exec -T bankguru python -m bankguru.demo
+          docker exec bankguru python -m bankguru.demo
           curl -fs http://127.0.0.1:8000/api/status
       - if: failure()
-        run: docker compose logs
+        run: docker logs bankguru
 
   # Always runs, because a skipped check would count as passed.
   passed:
@@ -104,3 +109,38 @@ jobs:
       - env:
           NEEDS: ${{ toJSON(needs) }}
         run: jq -e 'map_values(.result) | ., all(.[]; . == "success")' <<<"$NEEDS"
+
+  image:
+    needs: passed
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: name # must be lowercase
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          pull: true
+          tags: |
+            ${{ steps.name.outputs.image }}:latest
+            ${{ steps.name.outputs.image }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
