@@ -236,3 +236,31 @@ def test_a_booking_that_no_longer_counts(anna, how):  # noqa: F811
     else:
         anna.ok("DELETE", f"/transactions/{tx}")
     assert anna.ok("GET", f"/tags/{tag}")["total"] == 0
+
+
+def test_only_shared_for_the_trip(anna, ben):  # noqa: F811
+    fam = anna.ok("POST", "/spaces", json={"name": "Family", "members": [ben.ok("GET", "/me")["id"]]})["id"]
+    acc = account(anna)
+    hotel, toys = (book(anna, acc, TODAY, -1000, name, "Lebensmittel") for name in ("Hotel", "Spielzeug"))
+    by_hand = {"space_id": fam, "category_id": category(anna, "Lebensmittel", fam)}
+    anna.ok("PUT", f"/transactions/{toys}/share", json=by_hand)
+
+    def seen():
+        return {t["payee"] for t in ben.ok("GET", "/transactions")["items"]}
+
+    first = trip(anna, where=fam)
+    for end in (lambda: put(anna, first, remove=[hotel, toys]), lambda: anna.ok("DELETE", f"/tags/{first}")):
+        put(anna, first, add=[hotel, toys])
+        assert seen() == {"Hotel", "Spielzeug"}
+        end()
+        assert seen() == {"Spielzeug"}  # what was shared by hand before stays shared
+    # Another tag of the family still needs it.
+    first, second = trip(anna, where=fam), trip(anna, "Belege", where=fam, separate=False)
+    put(anna, first, add=[hotel])
+    put(anna, second, add=[hotel])
+    put(anna, first, remove=[hotel])
+    assert "Hotel" in seen()
+    # Shared by hand afterwards: now it is meant to stay.
+    anna.ok("PUT", f"/transactions/{hotel}/share", json=by_hand)
+    put(anna, second, remove=[hotel])
+    assert "Hotel" in seen()

@@ -2,12 +2,18 @@
 
 import csv
 import logging
+import lzma
 import traceback
+import zipfile
+import zlib
 from contextlib import contextmanager
 
 # The library logs lines it does not understand, with everything the bank wrote in them.
 logging.getLogger("mt940").setLevel(logging.CRITICAL + 1)
 log = logging.getLogger("bankguru.import")
+
+# Everything that reading a damaged, encrypted or unusual ZIP file may raise.
+BAD_ZIP = (zipfile.BadZipFile, RuntimeError, zlib.error, lzma.LZMAError, EOFError, OSError)
 
 
 @contextmanager

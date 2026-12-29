@@ -12,7 +12,7 @@ from collections import Counter
 from decimal import Decimal, InvalidOperation
 
 from ..depots import Trade
-from ..ingest import Booking, cents
+from ..ingest import Booking, cents, is_day
 
 TRADE_REPUBLIC = {"datetime", "category", "type", "symbol", "shares", "amount", "fee", "tax", "transaction_id"}
 _CASH = {
@@ -91,7 +91,7 @@ def read(
             return (
                 "csv-traderepublic",
                 "Trade Republic (CSV)",
-                *_trade_republic(names, rows[number + 1 :], delimiter),
+                *_trade_republic(names, rows[number + 1 :]),
             )
         columns = {}
         for role, options in _COLUMNS.items():
@@ -118,7 +118,7 @@ def read(
     return None
 
 
-def _trade_republic(names: list[str], rows: list[list[str]], delimiter: str):
+def _trade_republic(names: list[str], rows: list[list[str]]):
     bookings, trades, broken = [], [], 0
     for row in rows:
         if not any(c.strip() for c in row):
@@ -128,7 +128,7 @@ def _trade_republic(names: list[str], rows: list[list[str]], delimiter: str):
         shares, price = _number(r["shares"], False), _number(r.get("price", ""), False)
         parts = [_number(r.get(k, ""), False) for k in ("amount", "fee", "tax")]
         total = cents(sum(p or 0 for p in parts))
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        if not is_day(day):
             broken += 1
         elif r.get("currency", "EUR") not in ("EUR", ""):
             return [], [], f"Die Datei enthält Beträge in {r['currency'][:10]}. Bisher kann ich nur Euro."

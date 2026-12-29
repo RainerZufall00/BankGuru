@@ -125,6 +125,11 @@ public final class Server: @unchecked Sendable {
         try decode(try await send("PATCH", "transactions/\(transaction)", body: ["category_id": category]).0)
     }
 
+    /// Is this booking the same as its twin? Then it goes away.
+    public func answer(duplicate transaction: Int, isSame: Bool) async throws {
+        _ = try await send("PATCH", "transactions/\(transaction)", body: ["duplicate": isSame])
+    }
+
     /// Returns the id. Days are written as 2027-05-31.
     public func addTrip(name: String, separate: Bool, start: String?, end: String?, space: Int) async throws -> Int {
         struct New: Encodable { let name: String, separate: Bool, start, end: String?, space_id: Int }

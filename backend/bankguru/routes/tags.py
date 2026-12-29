@@ -1,7 +1,6 @@
 """Holidays, projects and tags."""
 
 import sqlite3
-from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException
@@ -9,7 +8,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from .. import stats, tags
 from ..db import placeholders, tx
-from .deps import Conn, User, chosen_spaces, missing, own_space, own_tag, space_ids
+from .deps import Conn, Day, User, chosen_spaces, missing, own_space, own_tag, space_ids
 from .money import _items
 
 router = APIRouter(prefix="/api")
@@ -20,8 +19,8 @@ Ids = Annotated[list[int], Field(max_length=500)]
 class Tag(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
     separate: bool = False
-    start: date | None = None
-    end: date | None = None
+    start: Day | None = None
+    end: Day | None = None
 
 
 class NewTag(Tag):
@@ -95,8 +94,10 @@ def change_tag(tag_id: int, body: Tag, conn: Conn, user: User):
 @router.delete("/tags/{tag_id}")
 def delete_tag(tag_id: int, conn: Conn, user: User):
     """The bookings stay and count in their categories again."""
-    own_tag(conn, user, tag_id)
-    conn.execute("DELETE FROM tags WHERE id = ?", (tag_id,))
+    with tx(conn):
+        space_id = own_tag(conn, user, tag_id)["space_id"]
+        conn.execute("DELETE FROM tags WHERE id = ?", (tag_id,))
+        tags.end_shares(conn, space_id)
     return {"ok": True}
 
 
@@ -122,6 +123,7 @@ def change_bookings(tag_id: int, body: Bookings, conn: Conn, user: User):
         # Taken out by hand is also a no to suggesting it again.
         for tx_id in {*body.skip, *body.remove}:
             conn.execute("INSERT OR REPLACE INTO tagged VALUES (?, ?, 1)", (tx_id, tag_id))
+        tags.end_shares(conn, tag["space_id"])
     return {"ok": True}
 
 

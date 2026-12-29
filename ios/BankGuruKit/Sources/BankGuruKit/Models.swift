@@ -110,6 +110,12 @@ public struct Booking: Codable, Sendable, Identifiable, Hashable {
         public let note: String
     }
 
+    /// The booking that this one may be a copy of
+    public struct Twin: Codable, Sendable, Hashable {
+        public let date, payee, purpose: String
+        public var title: String { payee.isEmpty ? purpose : payee }
+    }
+
     public let id: Int
     public let date: String
     public let amount: Int
@@ -128,11 +134,13 @@ public struct Booking: Codable, Sendable, Identifiable, Hashable {
     public let tags: [Named]
     public let suggestions: [Named]
     public let shownAmount: Int?
+    public let duplicate: Twin?
 
     public var title: String { [payee, purpose].first { !$0.isEmpty } ?? tr("Ohne Namen") }
     /// Bookings that others have shared can be seen, not changed; the same goes for divided ones and transfers.
     public var canSort: Bool { shared == nil && splits.isEmpty && flow == "normal" }
     public var place: String {
+        if duplicate != nil { return tr("Doppelt?") }
         if !splits.isEmpty { return tr("Aufgeteilt") }
         if flow == "transfer" { return transferAccount.map { tr("Umbuchung, \($0)") } ?? tr("Umbuchung") }
         if flow == "opening" { return tr("Anfangsbestand") }
@@ -162,7 +170,8 @@ public struct Holding: Codable, Sendable, Hashable {
 
 public struct Account: Codable, Sendable, Identifiable {
     public let id: Int
-    public let name, kind, space: String
+    public let name, kind: String
+    public let spaceId: Int
     public let balance: Int
     public let balanceAt, lastSync, newest: String?
     public let closed: Bool

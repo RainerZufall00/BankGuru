@@ -12,6 +12,14 @@ from .categorize.text import clean_payee, words
 from .db import tx
 
 
+def is_day(text: str) -> bool:
+    """A real day in a year that makes sense; some files fill gaps with 9999-12-31."""
+    try:
+        return len(text) == 10 and 1900 <= date.fromisoformat(text).year <= 2100
+    except ValueError:
+        return False
+
+
 @dataclass
 class Booking:
     date: str  # YYYY-MM-DD
@@ -23,7 +31,8 @@ class Booking:
     booking_text: str | None = None
 
     def __post_init__(self):
-        date.fromisoformat(self.date)
+        if not is_day(self.date):
+            raise ValueError("not a day")
         self.payee = re.sub(r"\s+", " ", self.payee or "").strip()
         self.purpose = re.sub(r"\s+", " ", self.purpose or "").strip()
         self.counter_iban = tidy_iban(self.counter_iban)

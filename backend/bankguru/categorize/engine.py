@@ -4,6 +4,7 @@ transfer between own accounts, own rules, merchant list, learning model, else "B
 
 import json
 import re
+import string
 
 from .. import texts
 from ..db import placeholders, tx
@@ -74,7 +75,7 @@ def _counterpart(conn, t, account_ids: list[int]):
     return conn.execute(
         f"""SELECT * FROM transactions
             WHERE account_id IN ({placeholders(account_ids)}) AND amount = ? AND deleted = 0
-              AND transfer_id IS NULL AND flow != 'opening' AND id != ?
+              AND +transfer_id IS NULL AND flow != 'opening' AND id != ? -- "+": the index on amounts is far better
               AND (cat_source IS NULL OR cat_source NOT IN ('manual', 'import'))
               AND abs(julianday(date) - julianday(?)) <= 5
             ORDER BY abs(julianday(date) - julianday(?)), id""",
@@ -139,19 +140,28 @@ def model_for(conn, space_id: int) -> learner.Model | None:
         WHERE a.space_id = ? AND t.deleted = 0 AND t.flow = 'normal' AND t.category_id IS NOT NULL
           AND t.cat_source IN ('manual', 'import', 'rule')"""
     stamp = tuple(conn.execute(f"SELECT count(*), total(t.id * t.category_id) {where}", (space_id,)).fetchone())
-    if space_id not in _models or _models[space_id][0] != stamp:
+    known = _models.get(space_id)
+    if not known or known[0] != stamp:
         rows = conn.execute(f"SELECT t.* {where} ORDER BY t.date DESC", (space_id,)).fetchall()
-        _models[space_id] = (stamp, learner.train(rows))
-    return _models[space_id][1]
+        known = _models[space_id] = (stamp, learner.train(rows))
+    return known[1]
 
 
-def _similar(conn, t, category_id: int) -> int:
-    return conn.execute(
-        """SELECT count(*) FROM transactions WHERE payee = ? COLLATE NOCASE AND category_id = ?
-           AND deleted = 0 AND id != ? AND account_id IN
-             (SELECT id FROM accounts WHERE space_id = (SELECT space_id FROM accounts WHERE id = ?))""",
-        (t["payee"], category_id, t["id"], t["account_id"]),
-    ).fetchone()[0]
+_lower = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
+
+
+def _taught(conn, space_id: int) -> dict[tuple[str, int], int]:
+    """How often the user has put bookings with this name into this category."""
+    return {
+        (r["name"], r["category_id"]): r["n"]
+        for r in conn.execute(
+            """SELECT lower(t.payee) AS name, t.category_id, count(*) AS n
+               FROM transactions t JOIN accounts a ON a.id = t.account_id
+               WHERE a.space_id = ? AND t.deleted = 0 AND t.category_id IS NOT NULL
+                 AND t.cat_source IN ('manual', 'import') GROUP BY 1, 2""",
+            (space_id,),
+        )
+    }
 
 
 # --- main entry ----------------------------------------------------------------------------
@@ -190,6 +200,7 @@ def _categorize_space(conn, space_id: int, rows: list, fresh: bool) -> None:
     by_key = {c["key"]: c["id"] for c in cats if c["key"]}
     visible = {c["id"] for c in cats}
     model = model_for(conn, space_id)
+    lessons = _taught(conn, space_id)
 
     for t in rows:
         # Linked while handling an earlier row of this batch?
@@ -227,7 +238,7 @@ def _categorize_space(conn, space_id: int, rows: list, fresh: bool) -> None:
             ranked_model = [(p, c) for p, c in ranked_model if c in visible]
             sure = ranked_model and ranked_model[0][0] >= model.threshold
             # What the user taught for this very name beats the general list.
-            taught = sure and _similar(conn, {**dict(t), "payee": payee}, ranked_model[0][1])
+            taught = sure and lessons.get((payee.translate(_lower), ranked_model[0][1]))
             if hit and hit[0] in by_key and not taught:
                 category, source = by_key[hit[0]], "merchant"
                 reason = f"Händlerliste: „{hit[1]}“"
@@ -253,8 +264,11 @@ def _categorize_space(conn, space_id: int, rows: list, fresh: bool) -> None:
         )
 
 
-def recategorize_open(conn, space_id: int) -> int:
-    """After a new rule or correction: look again at everything the user has not decided."""
+def recategorize_open(conn, space_id: int, changed_rule: int | None = None) -> int:
+    """After a new rule or correction: look again at everything the user has not decided.
+
+    changed_rule: what it has decided so far must not teach the model, or its effect would stay.
+    """
     ids = [
         r[0]
         for r in conn.execute(
@@ -265,6 +279,12 @@ def recategorize_open(conn, space_id: int) -> int:
         )
     ]
     before = {r["id"]: r["category_id"] for r in _categories_of(conn, ids)}
+    if changed_rule is not None:
+        conn.execute(
+            """UPDATE transactions SET category_id = NULL, cat_source = NULL, rule_id = NULL
+               WHERE rule_id = ? AND cat_source = 'rule'""",
+            (changed_rule,),
+        )
     categorize(conn, ids, fresh=False)
     after = {r["id"]: r["category_id"] for r in _categories_of(conn, ids)}
     return sum(before[i] != after[i] for i in ids)

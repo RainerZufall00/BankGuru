@@ -145,12 +145,10 @@ def _totals(found: list[Line]) -> dict[str, dict[tuple[str, str, int | None], in
     for month, groups in sums.items():
         shown = result.setdefault(month, {})
         for (kind, name, tag), amount in groups.items():
-            if kind == "saving":
-                shown["saving", name, tag] = -amount
-            elif amount > 0:
-                shown["income", name, tag] = amount
-            elif amount < 0:
-                shown["expense", name, tag] = -amount
+            side = "saving" if kind == "saving" else "income" if amount > 0 else "expense"
+            # An income and an expense category may have the same name and end up on the same side.
+            key = side, name, tag
+            shown[key] = shown.get(key, 0) + (amount if side == "income" else -amount)
     return result
 
 

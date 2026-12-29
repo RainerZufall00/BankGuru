@@ -43,15 +43,26 @@ final class Ideas {
             while isOn, let (id, question) = waiting.first(where: { !asked.contains($0.0) }) {
                 asked.insert(id)
                 do {
-                    if let idea = try await answer(question) { found[id] = idea }
+                    let idea = try await answer(question)
+                    // Forgotten in the meantime: the number may now belong to another booking.
+                    guard asked.contains(id) else { continue }
+                    found[id] = idea
                     problem = nil
                 } catch {
                     // Refused or too long: the suggestions of the server are still there.
-                    problem = error.localizedDescription
+                    if asked.contains(id) { problem = error.localizedDescription }
                 }
             }
             isBusy = false
         }
+    }
+
+    /// Another server numbers its bookings anew, so nothing may be left of this one.
+    func forget() {
+        found = [:]
+        asked = []
+        waiting = []
+        problem = nil
     }
 
     /// For the settings: what the model has done since the app was opened.

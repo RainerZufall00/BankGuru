@@ -3,11 +3,11 @@ import { lang, tr } from './i18n'
 
 export type Kind = 'giro' | 'savings' | 'card' | 'depot' | 'cash'
 export type Side = 'income' | 'expense' | 'saving'
-export interface Space { id: number; name: string; shared: number; month_limit: number | null; members: { id: number; username: string }[] }
+interface Space { id: number; name: string; shared: number; month_limit: number | null; members: { id: number; username: string }[] }
 export interface Me { id: number; username: string; is_admin: boolean; has_password: boolean; oidc_linked: boolean; spaces: Space[] }
 export interface Status { ready: boolean; version: string; oidc: string | null; oidc_create: boolean; password_login: boolean }
 export interface Group { name: string; amount: number; normal: number | null; above: boolean; open: boolean; tag: number | null }
-export interface Split { category_id: number | null; category?: string | null; amount: number; note: string }
+interface Split { category_id: number | null; category?: string | null; amount: number; note: string }
 export interface Tx {
   id: number; date: string; amount: number; shown_amount?: number; payee: string; raw_payee: string; purpose: string
   notes: string; counter_iban: string | null; booking_text: string | null; source: string
@@ -137,7 +137,8 @@ export function useApi<T>(path: string | null): { data: T | undefined; error: st
     const mine = ++latest.current
     api<T>('GET', path).then(
       (data) => mine === latest.current && setState({ path, data, error: '' }),
-      (e) => mine === latest.current && setState((s) => ({ ...s, path, error: e.message })),
+      // What belongs to another address must not look like the answer to this one.
+      (e) => mine === latest.current && setState((s) => ({ path, data: s.path === path ? s.data : undefined, error: e.message })),
     )
   }, [path, version])
   return { data: path ? state.data : undefined, error: state.error }

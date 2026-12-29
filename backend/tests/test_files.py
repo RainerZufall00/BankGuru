@@ -4,7 +4,8 @@ import zipfile
 
 import pytest
 
-from bankguru.importers import files
+from bankguru.importers import actual, files
+from bankguru.ingest import Booking
 
 DKB = """"Girokonto";"DE02120300000000202051"
 "Zeitraum:";"01.12.2026 - 20.12.2026"
@@ -170,3 +171,33 @@ def test_the_log_never_quotes_a_statement(caplog, capfd):
         files.read(MT940.replace(":61:26", ":61:x6", 1).encode())
     err = capfd.readouterr().err
     assert "no match" not in caplog.text + err and "NONREF" not in caplog.text + err
+
+
+@pytest.mark.parametrize("name", ["a.xml", "db.sqlite"])
+@pytest.mark.parametrize("method", [zipfile.ZIP_DEFLATED, zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA])
+def test_zip_with_damaged_content(name, method):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", method) as z:
+        z.writestr(name, "hello world" * 500)
+    for at in range(30 + len(name), 90, 3):
+        data = bytearray(out.getvalue())
+        data[at] ^= 0xFF
+        with pytest.raises(files.FileError):
+            files.read(bytes(data))
+        with pytest.raises(actual.ActualError):
+            actual.preview(bytes(data))
+
+
+@pytest.mark.parametrize("newest_first", [True, False])
+def test_balance_after_booking(newest_first):
+    lines = ["01.12.2026;A;-1,00;99,00", "02.12.2026;B;-2,00;97,00", "02.12.2026;C;-3,00;94,00"]
+    lines = lines[::-1] if newest_first else lines
+    s = one("\n".join(["Buchungstag;Name Zahlungsbeteiligter;Betrag;Saldo nach Buchung", *lines]))
+    assert (s.balance, s.balance_at) == (9400, "2026-12-02")
+
+
+def test_days_that_cannot_be():
+    with pytest.raises(files.FileError, match="kein lesbares Datum"):
+        one("Buchungstag;Name;Betrag;Zweck\n31.12.9999;A;-1,00;x")
+    with pytest.raises(ValueError, match="not a day"):
+        Booking("9999-12-31", 1)

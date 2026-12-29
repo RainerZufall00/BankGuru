@@ -16,6 +16,7 @@ from ..ingest import set_balance
 from ..texts import language, pick, tr
 from .deps import (
     Conn,
+    Day,
     User,
     chosen_spaces,
     missing,
@@ -106,13 +107,14 @@ def _items(conn, user, ids: list[int], spaces: list[int] | None = None) -> list[
             FROM transactions t JOIN accounts a ON a.id = t.account_id
             LEFT JOIN categories c ON c.id = t.category_id
             LEFT JOIN accounts ta ON ta.id = t.transfer_account_id
+              AND ta.space_id IN (SELECT space_id FROM members WHERE user_id = ?) -- private accounts of others stay nameless
             LEFT JOIN transactions d ON d.id = t.dup_of
             LEFT JOIN shares sh ON sh.transaction_id = t.id AND t.flow = 'normal'
             LEFT JOIN spaces ss ON ss.id = sh.space_id
             LEFT JOIN categories sc ON sc.id = sh.category_id
             LEFT JOIN users su ON su.id = sh.user_id
             WHERE t.id IN ({marks})""",
-        (user["id"], *ids),
+        (user["id"], user["id"], *ids),
     ).fetchall()
     splits: dict[int, list] = {}
     for s in conn.execute(
@@ -207,7 +209,7 @@ def transactions(
     category: int | None = None,
     month: Month | None = None,
     offset: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=200)] = 60,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 60,
 ):
     spaces = chosen_spaces(conn, user, space)
     if not spaces:
@@ -250,7 +252,7 @@ def transactions(
         args += [*[like] * (len(parts) - 1), *spaces, like]
         number = word.translate(str.maketrans(",.", ".,")) if language() == "en" else word
         number = re.sub(r"^(-?\d+)\.(\d{1,2})$", r"\1,\2", number)  # "12.5" is never a thousand
-        if re.fullmatch(r"-?[\d.]+(,\d{1,2})?", number):  # "54,23" finds the amount
+        if len(number) < 16 and re.fullmatch(r"-?[\d.]+(,\d{1,2})?", number):  # "54,23" finds the amount
             parts.append("abs(t.amount) = ?" if "," in number else "abs(t.amount) / 100 = ?")
             euros, _, cents = number.lstrip("-").replace(".", "").partition(",")
             args.append(int(euros or 0) * 100 + int(cents.ljust(2, "0")) if cents else int(euros or 0))
@@ -306,13 +308,11 @@ def change_transaction(tx_id: int, body: TxChange, conn: Conn, user: User):
     sent = body.model_fields_set
     with tx(conn):
         t = own_transaction(conn, user, tx_id)
+        if body.duplicate:
+            _remove(conn, tx_id)
+            return {"deleted": True}
         if "duplicate" in sent:
-            conn.execute(
-                "UPDATE transactions SET dup_of = NULL, deleted = ? WHERE id = ?",
-                (int(bool(body.duplicate)), tx_id),
-            )
-            if body.duplicate:
-                return {"deleted": True}
+            conn.execute("UPDATE transactions SET dup_of = NULL WHERE id = ?", (tx_id,))
         if body.payee is not None:
             conn.execute("UPDATE transactions SET payee = ? WHERE id = ?", (body.payee, tx_id))
         if body.notes is not None:
@@ -376,8 +376,9 @@ def share(tx_id: int, body: Share, conn: Conn, user: User):
             raise HTTPException(400, "Umbuchungen lassen sich nicht freigeben.")
         own_category(conn, user, body.category_id, body.space_id)
         conn.execute(
-            """INSERT INTO shares VALUES (?, ?, ?, ?) ON CONFLICT (transaction_id)
-               DO UPDATE SET space_id = excluded.space_id, category_id = excluded.category_id""",
+            """INSERT INTO shares (transaction_id, space_id, category_id, user_id) VALUES (?, ?, ?, ?)
+               ON CONFLICT (transaction_id) DO UPDATE
+               SET space_id = excluded.space_id, category_id = excluded.category_id, for_tag = 0""",
             (tx_id, body.space_id, body.category_id, user["id"]),
         )
         tags.tidy(conn, tx_id)
@@ -451,7 +452,7 @@ def _drop_same_condition(conn, space_id: int, conditions: list) -> None:
 
 class NewTx(BaseModel):
     account_id: int
-    date: date
+    date: Day
     amount: Cents
     payee: Name
     notes: Text = ""
@@ -482,9 +483,14 @@ def add_transaction(body: NewTx, conn: Conn, user: User):
 def delete_transaction(tx_id: int, conn: Conn, user: User):
     with tx(conn):
         own_transaction(conn, user, tx_id)
-        _clear(conn, tx_id)
-        conn.execute("UPDATE transactions SET deleted = 1, dup_of = NULL WHERE id = ?", (tx_id,))
+        _remove(conn, tx_id)
     return {"ok": True}
+
+
+def _remove(conn, tx_id: int) -> None:
+    """Only hidden, otherwise the bank would bring it again."""
+    _clear(conn, tx_id)
+    conn.execute("UPDATE transactions SET deleted = 1, dup_of = NULL WHERE id = ?", (tx_id,))
 
 
 # --- categories ----------------------------------------------------------------------------
@@ -580,11 +586,13 @@ def delete_category(category_id: int, conn: Conn, user: User, move_to: int | Non
             conn.execute("UPDATE splits SET category_id = ? WHERE category_id = ?", (move_to, category_id))
             conn.execute("UPDATE shares SET category_id = ? WHERE category_id = ?", (move_to, category_id))
         else:
+            parts = "SELECT transaction_id FROM splits WHERE category_id = ?"
             conn.execute(
-                """UPDATE transactions SET category_id = NULL, cat_source = NULL, cat_reason = '', rule_id = NULL
-                   WHERE category_id = ?""",
-                (category_id,),
+                f"""UPDATE transactions SET category_id = NULL, cat_source = NULL, cat_reason = '', rule_id = NULL
+                    WHERE category_id = ? OR id IN ({parts})""",
+                (category_id, category_id),
             )
+            conn.execute(f"DELETE FROM splits WHERE transaction_id IN ({parts})", (category_id,))
         for r in conn.execute("SELECT * FROM rules WHERE space_id = ?", (old["space_id"],)).fetchall():
             actions = json.loads(r["actions"])
             if not any(a.get("field") == "category" and a["value"] == category_id for a in actions):
@@ -675,7 +683,7 @@ def change_rule(rule_id: int, body: RuleBody, conn: Conn, user: User):
     with tx(conn):
         space_id = own_rule(conn, user, rule_id)["space_id"]
         _store_rule(conn, space_id, body.model_dump(), rule_id)
-        return {"id": rule_id, "changed": engine.recategorize_open(conn, space_id)}
+        return {"id": rule_id, "changed": engine.recategorize_open(conn, space_id, rule_id)}
 
 
 class RuleSwitch(BaseModel):
@@ -687,15 +695,17 @@ def switch_rule(rule_id: int, body: RuleSwitch, conn: Conn, user: User):
     with tx(conn):
         space_id = own_rule(conn, user, rule_id)["space_id"]
         conn.execute("UPDATE rules SET enabled = ? WHERE id = ?", (int(body.enabled), rule_id))
-        return {"changed": engine.recategorize_open(conn, space_id)}
+        return {"changed": engine.recategorize_open(conn, space_id, rule_id)}
 
 
 @router.delete("/rules/{rule_id}")
 def delete_rule(rule_id: int, conn: Conn, user: User):
     with tx(conn):
         space_id = own_rule(conn, user, rule_id)["space_id"]
+        conn.execute("UPDATE rules SET enabled = 0 WHERE id = ?", (rule_id,))
+        changed = engine.recategorize_open(conn, space_id, rule_id)
         conn.execute("DELETE FROM rules WHERE id = ?", (rule_id,))
-        return {"changed": engine.recategorize_open(conn, space_id)}
+        return {"changed": changed}
 
 
 # --- accounts ------------------------------------------------------------------------------

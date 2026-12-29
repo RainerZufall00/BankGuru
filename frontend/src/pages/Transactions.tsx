@@ -9,6 +9,8 @@ import { TagLine } from './Trips'
 
 interface Page { items: Tx[]; total: number; sum: number; open: number }
 type Show = 'all' | 'open' | 'income'
+const MOST = 1000 // as many as the server sends at once
+const when = (iso: string) => (iso.slice(0, 4) === today().slice(0, 4) ? day(iso) : fullDay(iso))
 
 export function Transactions({ query }: { query: URLSearchParams }) {
   const { space } = useView()
@@ -63,8 +65,8 @@ export function Transactions({ query }: { query: URLSearchParams }) {
           <tbody>
             {data?.items.map((t) => (
               <tr key={t.id} className={t.id === current ? 'on' : ''} onClick={() => setPicked(t.id)}>
-                <td className="muted">{day(t.date)}</td>
-                <th scope="row"><button type="button" onClick={() => setPicked(t.id)}>{title(t)}<small>{phone && `${day(t.date)} · `}{t.shared ? tr('von {0} freigegeben', t.shared.by ?? tr('jemandem')) : t.account}{t.share && ' ' + tr('· für {0}', t.share.space)}{t.tags.map((g) => ` · ${g.name}`)}</small></button></th>
+                <td className="muted">{when(t.date)}</td>
+                <th scope="row"><button type="button" onClick={() => setPicked(t.id)}>{title(t)}<small>{phone && `${when(t.date)} · `}{t.shared ? tr('von {0} freigegeben', t.shared.by ?? tr('jemandem')) : t.account}{t.share && ' ' + tr('· für {0}', t.share.space)}{t.tags.map((g) => ` · ${g.name}`)}</small></button></th>
                 <td><Tag t={t} /></td>
                 <td className={`right num ${t.amount > 0 ? 'plus' : ''}`}>{signed(t.amount)}{phone && <small><Tag t={t} /></small>}</td>
               </tr>
@@ -74,7 +76,7 @@ export function Transactions({ query }: { query: URLSearchParams }) {
         {data && !data.items.length && (
           <p>{show === 'open' && !q ? tr('Alles eingeordnet, hier ist nichts zu tun.') : tr('Keine Umsätze gefunden. Passe die Suche oder den Filter an.')}</p>
         )}
-        {data && data.items.length < data.total && <Button onClick={() => setLimit(limit + 100)} disabled={limit >= 200}>{limit >= 200 ? tr('Grenze die Suche ein, um ältere zu sehen') : tr('Mehr laden')}</Button>}
+        {data && data.items.length < data.total && <Button onClick={() => setLimit(Math.min(limit + 200, MOST))} disabled={limit >= MOST}>{limit >= MOST ? tr('Grenze die Suche ein, um ältere zu sehen') : tr('Mehr laden')}</Button>}
       </div>
       {current && (phone
         ? <Dialog title={tr('Umsatz')} onClose={() => setPicked(null)}><div className="detail-body"><Detail id={current} close={() => setPicked(null)} /></div></Dialog>
@@ -96,7 +98,7 @@ function categoryText(t: Tx): string {
 const Tag = ({ t }: { t: Tx }) => <span className={`tag ${t.open ? 'open' : ''}`}>{categoryText(t)}</span>
 
 const SOURCES: Record<string, string> = {
-  manual: tr('Von dir gewählt'), import: tr('Aus Actual übernommen'), rule: tr('Deine Regel'), merchant: tr('Bekannter Händler'), model: tr('Vom Modell gelernt'),
+  manual: tr('Von dir gewählt'), import: tr('Beim Import übernommen'), rule: tr('Deine Regel'), merchant: tr('Bekannter Händler'), model: tr('Vom Modell gelernt'),
 }
 
 function Detail({ id, close }: { id: number; close: () => void }) {
@@ -127,7 +129,7 @@ function Detail({ id, close }: { id: number; close: () => void }) {
         <div className="amount">{signed(t.amount)}</div>
         <div className="muted">{fullDay(t.date)}, {t.account}</div>
       </div>
-      {t.duplicate && <div className="box warn"><DuplicateChoice tx={t} /></div>}
+      {t.duplicate && <div className="box warn"><DuplicateChoice tx={t} onRemoved={close} /></div>}
       {t.flow !== 'opening' && (
         <Field label={tr('Kategorie')}>
           {(fid) => (
@@ -135,7 +137,7 @@ function Detail({ id, close }: { id: number; close: () => void }) {
               onChange={(e) => (e.target.value === 'transfer' ? setDialog('transfer') : decide(t, Number(e.target.value)))}>
               {t.category_id === null && t.flow === 'normal' && !t.splits.length && <option value="">{tr('Bitte wählen')}</option>}
               {t.splits.length > 0 && <option value="split">{tr('Aufgeteilt')}</option>}
-              <CategoryOptions categories={categories} amount={t.amount} />
+              <CategoryOptions categories={categories} amount={t.amount} chosen={t.category_id} />
               <optgroup label={tr('Zählt nicht mit')}><option value="transfer">{tr('Umbuchung')}</option></optgroup>
             </select>
           )}
@@ -211,7 +213,7 @@ function SplitDialog({ t, categories, onClose }: { t: Tx; categories: Category[]
             <legend>{tr('Teil {0}', i + 1)}</legend>
             <select aria-label={tr('Kategorie')} value={p.category} onChange={(e) => set(i, { category: e.target.value })}>
               <option value="">{tr('Kategorie wählen')}</option>
-              <CategoryOptions categories={categories} amount={t.amount} />
+              <CategoryOptions categories={categories} amount={t.amount} chosen={Number(p.category)} />
             </select>
             <input aria-label={tr('Betrag in Euro')} inputMode="decimal" placeholder={empty === 1 && rest > 0 ? euroInput(rest) : euroInput(0)} value={p.amount} onChange={(e) => set(i, { amount: e.target.value })} />
             {parts.length > 2 && <button type="button" className="text-button" onClick={() => setParts(parts.filter((_, n) => n !== i))}>{tr('Entfernen')}</button>}
@@ -235,7 +237,7 @@ function SharedDetail({ t, categories }: { t: Tx; categories: Category[] }) {
         {(id) => (
           <select id={id} value={t.category_id ?? ''} disabled={busy} onChange={(e) => run(() => change('PATCH', `/shares/${t.id}`, { category_id: Number(e.target.value) }))}>
             {t.category_id === null && <option value="">{tr('Bitte wählen')}</option>}
-            <CategoryOptions categories={categories} amount={t.amount} />
+            <CategoryOptions categories={categories} amount={t.amount} chosen={t.category_id} />
           </select>
         )}
       </Field>
@@ -258,7 +260,7 @@ function ShareDialog({ t, all, onClose }: { t: Tx; all: Category[]; onClose: () 
       <Form onSubmit={() => run(async () => { await change('PUT', `/transactions/${t.id}/share`, { space_id: target, category_id: category!.id }); onClose() })}>
         <p>{tr('Der Umsatz zählt dann in dem anderen Bereich mit. Wer dazugehört, sieht Name, Tag und Betrag, aber weder dein Konto noch Verwendungszweck oder Notiz.')}</p>
         <Field label={tr('Bereich')}>{(id) => <select id={id} value={target} onChange={(e) => setTarget(Number(e.target.value))}>{others.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>}</Field>
-        <Field label={tr('Kategorie dort')}>{(id) => <select id={id} value={category?.id ?? ''} onChange={(e) => setChosen(Number(e.target.value))}><option value="" disabled>{tr('Bitte wählen')}</option><CategoryOptions categories={categories} amount={t.amount} /></select>}</Field>
+        <Field label={tr('Kategorie dort')}>{(id) => <select id={id} value={category?.id ?? ''} onChange={(e) => setChosen(Number(e.target.value))}><option value="" disabled>{tr('Bitte wählen')}</option><CategoryOptions categories={categories} amount={t.amount} chosen={category?.id} /></select>}</Field>
         <Button look="main" type="submit" disabled={busy || !category}>{tr('Freigeben')}</Button>
       </Form>
     </Dialog>

@@ -6,7 +6,7 @@ Transactions are dicts with the keys in FIELDS; account and category hold ids.
 """
 
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import regex
 
@@ -40,20 +40,34 @@ class RuleError(ValueError):
 
 def _day(value) -> date:
     try:
-        return date.fromisoformat(value)
+        if len(value) == 10:  # "2026-W01-1" and "20260101" would be dates, too
+            return datetime.strptime(value, "%Y-%m-%d").date()
     except (TypeError, ValueError):
-        raise RuleError("Das Datum in der Bedingung ist ungültig.") from None
+        pass
+    raise RuleError("Das Datum in der Bedingung ist ungültig.")
+
+
+def _is_amount(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and abs(value) <= 10**12
+
+
+def _is_id(value) -> bool:
+    # Rules from Actual still carry its own ids, which are texts.
+    return value is None or isinstance(value, str) or _is_amount(value)
 
 
 def _check_condition(cond: dict) -> None:
     field, op, value = cond.get("field"), cond.get("op"), cond.get("value")
-    kind = FIELDS.get(field)
+    kind = FIELDS.get(field) if isinstance(field, str) else None
     if kind is None:
         raise RuleError(f"Das Feld „{field}“ gibt es in BankGuru nicht.")
-    if op not in OPS[kind]:
+    if not isinstance(op, str) or op not in OPS[kind]:
         raise RuleError(f"Der Vergleich „{op}“ geht bei „{field}“ nicht.")
+    if not isinstance(cond.get("options") or {}, dict):
+        raise RuleError("Die Regel ist unvollständig.")
     if op in ("oneOf", "notOneOf"):
-        if not isinstance(value, list) or not value:
+        fits = _is_id if kind == "id" else lambda v: isinstance(v, str)
+        if not isinstance(value, list) or not value or not all(map(fits, value)):
             raise RuleError("Diese Bedingung braucht mindestens einen Wert.")
     elif op == "isbetween":
         if not isinstance(value, dict) or value.get("num1") is None or value.get("num2") is None:
@@ -61,9 +75,9 @@ def _check_condition(cond: dict) -> None:
         for bound in (value["num1"], value["num2"]):
             if kind == "date":
                 _day(bound)
-            elif not isinstance(bound, int):
+            elif not _is_amount(bound):
                 raise RuleError("Diese Bedingung braucht zwei Beträge.")
-    elif kind == "number" and (not isinstance(value, int) or isinstance(value, bool)):
+    elif kind == "number" and not _is_amount(value):
         raise RuleError("Der Betrag in der Bedingung fehlt.")
     elif kind == "date":
         if not isinstance(value, str):
@@ -74,30 +88,41 @@ def _check_condition(cond: dict) -> None:
             raise RuleError("Das Datum in der Bedingung ist ungültig.")
     elif kind == "text" and (not isinstance(value, str) or (not value and op not in ("is", "isNot"))):
         raise RuleError("Der Text in der Bedingung fehlt.")
+    elif kind == "id" and not _is_id(value):
+        raise RuleError("Diese Bedingung braucht mindestens einen Wert.")
     if op == "matches":
         try:
             regex.compile(value)
         except regex.error:
             raise RuleError(f"Das Suchmuster „{value}“ ist ungültig.") from None
+    elif op in ("hasTags", "hasAnyTag") and not _tags(value):
+        raise RuleError("Der Text in der Bedingung fehlt.")
 
 
 def _check_action(action: dict) -> None:
-    op, options = action.get("op"), action.get("options") or {}
+    op, value, options = action.get("op"), action.get("value"), action.get("options") or {}
+    if not isinstance(options, dict):
+        raise RuleError("Die Regel ist unvollständig.")
     if options.get("template") or options.get("formula") or options.get("method") == "formula":
         raise RuleError("Formeln und Vorlagen unterstützt BankGuru nicht.")
+    part = options.get("splitIndex") or 0
+    if not _is_amount(part) or part < 0:
+        raise RuleError("Diese Aufteilung kennt BankGuru nicht.")
     if op == "set":
         if action.get("field") not in ("category", "payee", "notes"):
             raise RuleError(f"Eine Regel kann „{action.get('field')}“ nicht setzen.")
-        if action.get("value") is None:
+        if value is None or not (_is_id if action["field"] == "category" else lambda v: isinstance(v, str))(value):
             raise RuleError("Bei einer Aktion fehlt der Wert.")
     elif op in ("append-notes", "prepend-notes"):
-        if not isinstance(action.get("value"), str):
+        if not isinstance(value, str):
             raise RuleError("Bei einer Aktion fehlt der Text.")
     elif op == "set-split-amount":
         method = options.get("method")
-        if method not in ("fixed-amount", "fixed-percent", "remainder") or not options.get("splitIndex"):
+        if method not in ("fixed-amount", "fixed-percent", "remainder") or not part:
             raise RuleError("Diese Aufteilung kennt BankGuru nicht.")
-        if method != "remainder" and not isinstance(action.get("value"), (int, float)):
+        limit = 100 if method == "fixed-percent" else 10**12
+        number = isinstance(value, (int, float)) and not isinstance(value, bool)
+        if method != "remainder" and not (number and abs(value) <= limit):  # also refuses infinity and NaN
             raise RuleError("Bei der Aufteilung fehlt der Betrag.")
     else:
         raise RuleError(f"Die Aktion „{op}“ gibt es in BankGuru nicht.")
@@ -115,6 +140,10 @@ def check(rule: dict) -> None:
         _check_condition(cond)
     for action in rule["actions"]:
         _check_action(action)
+
+
+def _tags(text: str) -> list[str]:
+    return re.findall(r"#[^\s#]+", text)
 
 
 def _has_tag(text: str, tag: str) -> bool:
@@ -142,7 +171,7 @@ def _match(cond: dict, tx: dict) -> bool:
     if kind == "text":
         have = (have or "").lower()
         if isinstance(want, list):
-            want = [str(w).lower() for w in want]
+            want = [w.lower() for w in want]
         elif op == "matches":
             return _matches(want, have)
         else:
@@ -177,9 +206,9 @@ def _match(cond: dict, tx: dict) -> bool:
         case "doesNotContain":
             return want not in have
         case "hasTags":
-            return all(_has_tag(have, t) for t in re.findall(r"#[^\s#]+", want))
+            return all(_has_tag(have, t) for t in _tags(want))
         case "hasAnyTag":
-            return any(_has_tag(have, t) for t in re.findall(r"#[^\s#]+", want))
+            return any(_has_tag(have, t) for t in _tags(want))
         case "gt":
             return have > want
         case "gte":

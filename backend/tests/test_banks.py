@@ -2,6 +2,7 @@
 
 import base64
 import json
+import sqlite3
 import time
 from datetime import date, timedelta
 
@@ -187,6 +188,20 @@ def test_fints_cancel_and_unreachable(conn, world, bank):
     job = service.start(cid, world.anna)
     drive(job)
     assert "nicht erreichbar" in job.message
+
+
+def test_a_fetch_always_ends(conn, world, bank, monkeypatch):
+    """Even when the database cannot be reached; else no other fetch would ever start."""
+    cid = fints(conn, world, bank)
+
+    def broken():
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(service, "connect", broken)
+    job = service.start(cid, world.anna, pin="9876")
+    drive(job)
+    assert job.state == "error" and "Unerwarteter" in job.message
+    assert job.finished_at and job.pin is None and service.running_job(cid) is None
 
 
 def test_fints_links_existing_account_and_ignores_others(conn, world, bank):

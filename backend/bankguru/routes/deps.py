@@ -1,11 +1,14 @@
+from datetime import date
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
+from pydantic import Field
 
 from .. import security
 from ..db import connect, placeholders
 
 COOKIE = "bankguru"
+Day = Annotated[date, Field(ge=date(1900, 1, 1), le=date(2100, 12, 31))]
 
 
 def get_conn():
@@ -52,7 +55,7 @@ def chosen_spaces(conn, user, space: str) -> list[int]:
     mine = space_ids(conn, user)
     if space == "all":
         return mine
-    if not space.isdigit() or int(space) not in mine:
+    if space not in map(str, mine):
         raise missing("Diesen Bereich")
     return [int(space)]
 

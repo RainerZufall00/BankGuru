@@ -10,8 +10,8 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from ..depots import Trade
-from ..ingest import Booking, cents, tidy_iban
-from . import broken_files_as, broker
+from ..ingest import Booking, cents, is_day, tidy_iban
+from . import BAD_ZIP, broken_files_as, broker
 
 MAX_XML_BYTES = 50 * 1024 * 1024
 
@@ -65,7 +65,7 @@ def _read_zip(data: bytes) -> list[Statement]:
             if sum(i.file_size for i in entries) > MAX_XML_BYTES:
                 raise FileError("Die ZIP-Datei ist zu groß.")
             parts = [s for i in entries for s in read(z.read(i), packed=True)]
-    except (zipfile.BadZipFile, RuntimeError):
+    except BAD_ZIP:
         raise FileError("Das ist keine lesbare ZIP-Datei.") from None
     merged: dict[tuple, Statement] = {}
     for s in parts:
@@ -88,7 +88,6 @@ def _read_zip(data: bytes) -> list[Statement]:
 _COLUMNS = {
     "date": ("buchungsdatum", "buchungstag", "datum", "buchung", "belegdatum", "date", "booking date",
              "transaction date", "posting date", "posted date", "started date"),
-    "valuta": ("wertstellung", "wertstellung (valuta)", "valutadatum", "valuta"),
     "amount": ("betrag (€)", "betrag", "betrag (eur)", "umsatz in eur", "umsatz", "amount", "betrag in eur",
                "amount (eur)", "transaction amount"),
     "debit": ("soll", "ausgang", "belastung", "outflow", "debit", "withdrawal", "money out", "paid out"),
@@ -148,9 +147,10 @@ def _parse_date(text: str, american: bool = False) -> str | None:
     slashes = "%m/%d/%Y" if american else "%d/%m/%Y"
     for form in ("%d.%m.%Y", "%d.%m.%y", "%Y-%m-%d", slashes, "%Y/%m/%d"):
         try:
-            return datetime.strptime(text, form).date().isoformat()
+            day = datetime.strptime(text, form).date().isoformat()
         except ValueError:
             continue
+        return day if is_day(day) else None
     return None
 
 
@@ -225,6 +225,7 @@ def _read_csv(data: bytes) -> list[Statement]:
     american = _is_american([r[columns["date"]] for r in rows[header + 1 :] if len(r) > columns["date"]])
 
     unreadable = 0
+    rising: set[int] = set()  # statements with the oldest booking on top: there the last balance of a day counts
     for row in rows[header + 1 :]:
         if not any(c.strip() for c in row):
             if source == "csv-comdirect":
@@ -266,7 +267,10 @@ def _read_csv(data: bytes) -> list[Statement]:
         if any((more.category, more.notes, more.transfer, more.flow in ("transfer", "opening"))):
             result.extras[len(result.bookings) - 1] = more
         result.iban = result.iban or tidy_iban(cell("own_iban"))
-        if cell("balance") and (result.balance_at is None or day > result.balance_at):
+        at = result.balance_at
+        if cell("balance") and (at is None or day > at or (day == at and id(result) in rising)):
+            if at and day > at:
+                rising.add(id(result))
             result.balance, result.balance_at = parse_amount(cell("balance")), day
     if unreadable:
         raise FileError(f"{unreadable} Zeilen haben kein lesbares Datum oder keinen lesbaren Betrag.")
