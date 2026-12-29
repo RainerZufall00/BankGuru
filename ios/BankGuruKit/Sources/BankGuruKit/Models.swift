@@ -170,7 +170,7 @@ public struct Holding: Codable, Sendable, Hashable {
 
 public struct Account: Codable, Sendable, Identifiable {
     public let id: Int
-    public let name, kind: String
+    public let name, kind, space: String
     public let spaceId: Int
     public let balance: Int
     public let balanceAt, lastSync, newest: String?

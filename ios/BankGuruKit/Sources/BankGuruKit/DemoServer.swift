@@ -354,7 +354,7 @@ private struct DemoData {
             isin: "XX0000000001", name: tr("Weltweit Aktien ETF"), quantity: String(shares), value: value,
             cost: months.indices.reduce(0) { $0 + 4 * price($1) }, asOf: today)]
         return Account(
-            id: p.id, name: p.name, kind: p.kind, spaceId: p.space,
+            id: p.id, name: p.name, kind: p.kind, space: spaces[p.space - 1].name, spaceId: p.space,
             balance: p.kind == "depot" ? value : own.reduce(0) { $0 + $1.amount }, balanceAt: today, lastSync: nil,
             newest: own.map(\.date).max(), closed: false, holdings: p.kind == "depot" ? depot : [])
     }
