@@ -32,6 +32,8 @@ _BINDING = {
     "loans",
     "education",
     "salary",
+    "pension",
+    "rental_income",
     "child_benefit",
 }
 
@@ -52,7 +54,7 @@ def _rows(conn, spaces: list[int]) -> list:
         return []
     return conn.execute(
         f"""SELECT t.id, t.date, t.amount, t.payee, t.creditor_id, t.account_id, a.space_id, a.name AS account,
-               shown_name(c.key, c.name) AS category, c.key, x.transaction_id AS chosen, x.name AS own_name, x.months, x.hidden,
+               shown_name(c.key, c.name) AS category, c.key, x.transaction_id AS chosen, x.name AS own_name, x.months, x.hidden, x.spread,
                (SELECT max(date) FROM transactions n WHERE n.account_id = a.id AND n.deleted = 0) AS newest
             FROM transactions t JOIN accounts a ON a.id = t.account_id
             LEFT JOIN categories c ON c.id = t.category_id
@@ -206,12 +208,31 @@ def describe(c: Contract, today: date | None = None) -> dict:
         "change": change,
         "ended": ended,
         "hidden": bool(choice.get("hidden")),
+        "spread": None if choice.get("spread") is None else bool(choice["spread"]),
         "payments": [{"date": r["date"], "amount": r["amount"]} for r in c.rows[-12:]],
     }
 
 
 def listing(conn, spaces: list[int]) -> list[dict]:
     return sorted((describe(c) for c in find(conn, spaces)), key=lambda c: (c["next"] or "9", c["name"]))
+
+
+def spread(conn, spaces: list[int]) -> None:
+    """Every payment of a contract that the user spreads over its months gets marked, new ones, too."""
+    own = f"account_id IN (SELECT id FROM accounts WHERE space_id IN ({placeholders(spaces)}))"
+    if not conn.execute(
+        f"""SELECT 1 FROM transactions t LEFT JOIN contract_choices x ON x.transaction_id = t.id
+            WHERE {own} AND (t.spread IS NOT NULL OR x.spread = 1) LIMIT 1""",
+        spaces,
+    ).fetchone():
+        return
+    since = str(date.today() - timedelta(days=LOOK_BACK_DAYS))  # nothing is known about older ones
+    conn.execute(f"UPDATE transactions SET spread = NULL WHERE {own} AND date >= ?", (*spaces, since))
+    for c in find(conn, spaces):
+        if c.choice and c.choice["spread"] and c.months > 1:
+            conn.executemany(
+                "UPDATE transactions SET spread = ? WHERE id = ?", [(c.months, r["id"]) for r in c.rows]
+            )
 
 
 def coming(conn, spaces: list[int]) -> list[dict]:

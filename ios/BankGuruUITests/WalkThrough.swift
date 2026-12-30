@@ -21,6 +21,11 @@ final class WalkThrough: XCTestCase {
         wait(for: [sorted], timeout: 10)
         app.swipeUp()
         shot("22-demo-unten")
+        let left = app.staticTexts["Was übrig blieb"]
+        for _ in 0..<5 where !(left.exists && left.isHittable) { app.swipeUp() }
+        app.swipeUp()
+        find(left)
+        shot("27-demo-was-uebrig-blieb")
         app.tabBars.buttons["Umsätze"].tap()
         find(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Marktstand'")).firstMatch)
         shot("23-demo-umsaetze")
@@ -36,7 +41,7 @@ final class WalkThrough: XCTestCase {
         find(app.staticTexts["Davor oder danach gebucht"])
         shot("26-demo-urlaub")
         app.tabBars.buttons["Übersicht"].tap()
-        app.swipeDown()
+        for _ in 0..<8 where !(app.buttons["Beenden"].exists && app.buttons["Beenden"].isHittable) { app.swipeDown() }
         find(app.buttons["Beenden"]).tap()
         find(app.staticTexts["Adresse deines Servers"])
     }

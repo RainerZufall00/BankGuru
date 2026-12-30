@@ -12,7 +12,7 @@ import uuid
 from contextlib import closing, contextmanager
 from datetime import UTC, date, datetime, timedelta
 
-from .. import autobackup, depots, security
+from .. import autobackup, depots, security, spaces
 from ..db import connect, tx
 from ..ingest import ingest, set_balance
 from ..texts import tr
@@ -267,7 +267,7 @@ def _sync(conn, job: Job) -> None:
     product_id = conn.execute("SELECT value FROM settings WHERE key = 'fints_product_id'").fetchone()
     config = json.loads(row["config"]) | {"product_id": product_id["value"] if product_id else ""}
     job.save_state = save_state
-    summary = {"new": 0, "known": 0, "unsure": 0, "depots": 0, "accounts": []}
+    summary = {"new": 0, "known": 0, "unsure": 0, "depots": 0, "accounts": [], "spaces": []}
     try:
         with PROVIDERS[row["provider"]](config, secrets, state, job) as bank:
             job.status("Lese die Konten")
@@ -292,6 +292,11 @@ def _sync(conn, job: Job) -> None:
                 summary["known"] += result.known
                 summary["unsure"] += result.unsure
                 summary["accounts"].append(account.name)
+                home = conn.execute("SELECT space_id FROM accounts WHERE id = ?", (account_id,)).fetchone()[
+                    "space_id"
+                ]
+                if home not in summary["spaces"]:
+                    summary["spaces"].append(home)
     finally:
         save_state()
     job.result = summary
@@ -382,7 +387,7 @@ def _link_accounts(conn, job: Job, row, accounts: list[BankAccount]) -> dict[str
             "existing": [dict(u) for u in usable],
         }
     )
-    spaces = {
+    mine = {
         r["space_id"] for r in conn.execute("SELECT space_id FROM members WHERE user_id = ?", (row["user_id"],))
     }
     allowed = {u["id"] for u in usable}
@@ -395,11 +400,11 @@ def _link_accounts(conn, job: Job, row, accounts: list[BankAccount]) -> dict[str
                 allowed.discard(account_id)
                 conn.execute("UPDATE bank_accounts SET account_id = NULL WHERE account_id = ?", (account_id,))
                 conn.execute("UPDATE accounts SET iban = coalesce(iban, ?) WHERE id = ?", (a.iban, account_id))
-            elif choice.get("action") == "create" and choice.get("space_id") in spaces:
+            elif choice.get("action") == "create" and (home := _home(conn, row["user_id"], choice, mine)):
                 name = str(choice.get("name") or a.name).strip()[:80]
                 account_id = conn.execute(
                     "INSERT INTO accounts (space_id, name, kind, iban, in_stats) VALUES (?, ?, ?, ?, ?)",
-                    (choice["space_id"], name, a.kind, a.iban, int(a.kind != "depot")),
+                    (home, name, a.kind, a.iban, int(a.kind != "depot")),
                 ).lastrowid
             conn.execute(
                 "INSERT INTO bank_accounts VALUES (?, ?, ?, ?, ?, ?)",
@@ -407,6 +412,17 @@ def _link_accounts(conn, job: Job, row, accounts: list[BankAccount]) -> dict[str
             )
             known[a.external_id] = account_id
     return known
+
+
+def _home(conn, user_id: int, choice: dict, mine: set[int]) -> int | None:
+    """The chosen space, or the one of the people that the user wants to share the account with."""
+    if not isinstance(choice.get("people"), list):
+        return choice.get("space_id") if choice.get("space_id") in mine else None
+    known = {r["id"] for r in conn.execute("SELECT id FROM users")}
+    wanted = {p for p in choice["people"] if isinstance(p, int)} | {user_id}
+    if not wanted <= known:
+        return None
+    return spaces.of_people(conn, wanted, str(choice.get("space_name") or "").strip()[:60])
 
 
 # --- automatic fetches ----------------------------------------------------------------------

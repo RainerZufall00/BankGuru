@@ -57,7 +57,10 @@ private struct DemoData {
     }
 
     private static let names: [(kind: String, names: [String])] = [
-        ("income", [tr("Gehalt"), tr("Zinsen & Dividenden"), tr("Erstattungen"), tr("Sonstige Einnahmen")]),
+        ("income", [
+            tr("Gehalt"), tr("Nebeneinkünfte"), tr("Rente & Sozialleistungen"), tr("Kindergeld & Elterngeld"), tr("Zinsen & Dividenden"), tr("Mieteinnahmen"),
+            tr("Verkäufe"), tr("Geldgeschenke"), tr("Von Familie & Freunden"), tr("Erstattungen"), tr("Steuererstattung"), tr("Sonstige Einnahmen"),
+        ]),
         ("expense", [
             tr("Miete & Wohnen"), tr("Strom, Gas & Wasser"), tr("Lebensmittel"), tr("Restaurant & Lieferdienst"), tr("Drogerie"), tr("Auto & Tanken"),
             tr("Bahn & ÖPNV"), tr("Internet & Handy"), tr("Versicherungen"), tr("Gesundheit"), tr("Abos & Streaming"), tr("Kleidung"),
@@ -83,7 +86,7 @@ private struct DemoData {
         (tr("Großmarkt"), tr("Lebensmittel"), 7000, 14_000, 2, 4), (tr("Möbelhaus"), tr("Haushalt & Möbel"), 3000, 11_000, 1, 4),
     ]
     private static let toOther = tr("Übertrag in anderen Bereich"), fromOther = tr("Übertrag aus anderem Bereich")
-    private static let open = tr("Noch offen"), openIncome = tr("Sonstige Eingänge")
+    private static let open = tr("Noch offen"), openIncome = tr("Noch offene Eingänge")
 
     private let spaces = [Space(id: 1, name: tr("Privat")), Space(id: 2, name: tr("Family"))]
     private let places = [
@@ -141,6 +144,9 @@ private struct DemoData {
                 }
             }
         }
+        // Reserves only change the account, not the month.
+        add("\(months[6])-01", -120_000, tr("Tagesgeld"), tr("Rücklagen"), 1, flow: "transfer", other: 2)
+        add("\(months[6])-01", 120_000, tr("Girokonto"), tr("Rücklagen"), 2, flow: "transfer", other: 1)
         let before = Format.shift(month: away, by: -1)
         let holiday: [(String, Int, Int, String, String, String)] = [
             (before, 6, -11_800, tr("Fernbahn"), tr("Fahrkarten"), tr("Bahn & ÖPNV")), (away, 8, -48_000, tr("Ferienwohnung Seeblick"), tr("Restzahlung"), tr("Urlaub & Reisen")),
@@ -289,7 +295,7 @@ private struct DemoData {
             now.filter { $0.value != 0 && wanted($0.key, $0.value) }.map { key, sum in
                 let amount = abs(sum)
                 let normal = before.count >= 2 && key.tag == nil ? Self.median(before.map { abs($0[key] ?? 0) }) : nil
-                let isOpen = key.name == Self.open && key.tag == nil
+                let isOpen = [Self.open, Self.openIncome].contains(key.name) && key.tag == nil
                 let above = sum < 0 && !key.isSaving && !isOpen && normal.map { amount > max($0 * 5 / 4, $0 + 2000) } == true
                 return Slice(name: key.name, amount: amount, normal: normal, above: above, open: isOpen, tag: key.tag)
             }
@@ -297,10 +303,21 @@ private struct DemoData {
         }
         let income = side { !$0.isSaving && $1 > 0 }, expense = side { !$0.isSaving && $1 < 0 }, saving = side { key, _ in key.isSaving }
         let (earned, spent, saved) = (Self.sum(income), Self.sum(expense), Self.sum(saving))
+        let result = Self.settle(earned, spent, saved)
+        let history = months.indices.filter { months[$0] <= month }.map { n in
+            let sums = totals(months[n], seen)
+            func sum(_ wanted: (Key, Int) -> Bool) -> Int { abs(sums.filter { wanted($0.key, $0.value) }.reduce(0) { $0 + $1.value }) }
+            let saved = sum { key, _ in key.isSaving }
+            let (left, missing) = Self.settle(sum { !$0.isSaving && $1 > 0 }, sum { !$0.isSaving && $1 < 0 }, saved)
+            return Overview.Past(month: months[n], left: left > 0 ? left : -missing, saved: saved, balance: everyday(seen, n))
+        }
+        let moved = newest.filter { e in
+            e.date.hasPrefix(month) && e.flow == "transfer" && e.amount < 0 && seen.contains(e.account) && e.other.map { seen.contains($0) && place($0).kind != "giro" } == true
+        }
         let review = newest.filter { seen.contains($0.account) && isOpen($0) }
         return Overview(
             month: month, income: income, expense: expense, saving: saving, earned: earned, spent: spent, saved: saved,
-            left: earned - spent - saved,
+            left: result.left,
             limits: limits.filter { space == nil || $0.0 == space }.map { home, name, limit in
                 Limit(spaceId: home, categoryId: category(name, home)?.id, name: name, limit: limit, spent: max(0, -(totals(month, visible(home))[Key(name: name)] ?? 0)))
             },
@@ -311,7 +328,20 @@ private struct DemoData {
                 let (during, around) = suggested(t)
                 return during.isEmpty && around.isEmpty ? nil : Waiting(id: t.id, name: t.name, count: during.count + around.count)
             },
-            firstMonth: months[0], lastMonth: months[6], review: review.prefix(5).map(booking), reviewCount: review.count)
+            firstMonth: months[0], lastMonth: months[6], review: review.prefix(5).map(booking), reviewCount: review.count,
+            fromSavings: 0, fromBalance: result.missing, returned: 0, balance: history.last?.balance, balanceBefore: history.dropLast().last?.balance,
+            history: history, shifted: moved.map(booking))
+    }
+
+    /// Whoever saves or spends more than is left takes it from the balance.
+    private static func settle(_ earned: Int, _ spent: Int, _ saved: Int) -> (left: Int, missing: Int) {
+        let missing = saved + spent - earned
+        return missing < 0 ? (-missing, 0) : (-min(missing, max(spent - earned, 0)), missing)
+    }
+
+    /// What was on the accounts for everyday money at the end of a month
+    private func everyday(_ seen: Set<Int>, _ month: Int) -> Int {
+        entries.filter { seen.contains($0.account) && place($0.account).kind == "giro" && $0.date.prefix(7) <= months[month] }.reduce(0) { $0 + $1.amount }
     }
 
     private static func sum(_ slices: [Slice]) -> Int { slices.reduce(0) { $0 + $1.amount } }

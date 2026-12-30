@@ -9,6 +9,13 @@ DEFAULTS = [
     ("child_benefit", "Kindergeld & Elterngeld", "Child & parental benefit", "income", "kindergeld elterngeld"),
     ("interest", "Zinsen & Dividenden", "Interest & dividends", "income", "zinsen dividenden interest"),
     ("refund", "Erstattungen", "Refunds", "income", "erstattung refunds"),
+    ("side_income", "Nebeneinkünfte", "Side income", "income", "nebenjob honorar freelance"),
+    ("pension", "Rente & Sozialleistungen", "Pension & benefits", "income", "rente pension sozialleistungen"),
+    ("tax_refund", "Steuererstattung", "Tax refund", "income", "steuerrueckzahlung"),
+    ("rental_income", "Mieteinnahmen", "Rental income", "income", ""),
+    ("sales", "Verkäufe", "Sales", "income", "verkauf kleinanzeigen"),
+    ("money_gifts", "Geldgeschenke", "Money gifts", "income", "geschenke gifts"),
+    ("friends", "Von Familie & Freunden", "From family & friends", "income", "familie freunde"),
     ("other_income", "Sonstige Einnahmen", "Other income", "income", ""),
     ("housing", "Miete & Wohnen", "Rent & housing", "expense", "miete wohnen rent housing wohnung"),
     (

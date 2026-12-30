@@ -145,7 +145,7 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 
 ## Phasen
 
-**Stand 28.12.2026:** Phase 1 bis 7 sind gebaut und gegen nachgebaute Banken und einen selbst erzeugten Actual-Export getestet. Der Test mit echten Konten (Phase 0) steht aus und entscheidet, was noch angepasst werden muss.
+**Stand 30.12.2026:** Phase 1 bis 8 sind gebaut und gegen nachgebaute Banken und einen selbst erzeugten Actual-Export getestet. Der Test mit echten Konten (Phase 0) steht aus und entscheidet, was noch angepasst werden muss.
 
 **0. Machbarkeit klären** (offen)
 - FinTS-Produkt-ID beantragen und comdirect-API freischalten
@@ -199,6 +199,13 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - Export als CSV und JSON, Import von CSV-Dateien anderer Finanz-Apps
 - Noch offen: Export anderer Apps mit echten Dateien prüfen
 - Mögliche Erweiterungen: Zugang nur zum Lesen für Home Assistant oder Grafana, OFX und QIF
+
+**8. Rückmeldungen aus dem ersten Test** (gebaut, Test mit echten Konten offen)
+- Konten direkt mit einzelnen Personen teilen
+- Rücklagen umschichten, ohne dass es den Monat verändert, dazu Kontostand und was in den letzten Monaten übrig blieb
+- Jahreskosten auf Wunsch auf ihre Monate verteilen, nur in der Auswertung
+- Eingänge mit eigenen Kategorien, anklickbar wie die Ausgaben
+- Geführtes Verbinden von Banken mit Vor- und Nachteilen, dunkle Ansicht
 
 ## Gibt es das schon?
 

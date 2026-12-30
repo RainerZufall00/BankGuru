@@ -11,8 +11,10 @@ from . import db, depots, security, tags
 from .categorize import defaults, engine
 from .depots import Trade
 from .ingest import Booking, cents, ingest
+from .spaces import give_everyone_one
 
 USER, PASSWORD = "demo", "demo-passwort"
+PARTNER = "mia"  # shares "Family"; the same password, to look at it from the other side
 MONTHLY = [
     (1, -6300, "Deutschlandticket Abo", "DB Vertrieb GmbH"),
     (1, -7750, "Haftpflicht und Hausrat", "HUK-COBURG"),
@@ -21,7 +23,7 @@ MONTHLY = [
     (4, -9501, "Abschlag Strom", "Stadtwerke Musterstadt"),
     (7, -4499, "Festnetz und Internet", "Telekom Deutschland GmbH"),
     (7, -1999, "", "Netflix International B.V."),
-    (15, -7140, "Kfz-Versicherung", "ADAC Autoversicherung AG"),
+    (15, -7140, "Berufsunfähigkeit", "Allianz Lebensversicherungs-AG"),
     (22, -1299, "Spotify Premium", "Spotify AB"),
 ]
 OFTEN = [
@@ -42,6 +44,7 @@ TRIP = [
     (12, -11800, "Noleggio Barche//GARDA/IT"),
     (14, -5480, "Mercato Coperto//VERONA/IT"),
 ]
+YEARLY = "Kfz-Versicherung Jahresbeitrag"
 LEFT_OPEN = "Mercato Coperto//VERONA/IT"
 
 
@@ -56,6 +59,10 @@ def fill(today: date | None = None) -> None:
             "INSERT INTO users (username, display_name, pw_hash, is_admin) VALUES (?, ?, ?, 1)",
             (USER, USER, security.hash_password(PASSWORD)),
         ).lastrowid
+        partner = conn.execute(
+            "INSERT INTO users (username, display_name, pw_hash) VALUES (?, ?, ?)",
+            (PARTNER, PARTNER, security.hash_password(PASSWORD)),
+        ).lastrowid
         spaces = {}
         for name, shared in (("Privat", 0), ("Family", 1)):
             spaces[name] = conn.execute(
@@ -63,6 +70,8 @@ def fill(today: date | None = None) -> None:
             ).lastrowid
             conn.execute("INSERT INTO members VALUES (?, ?)", (spaces[name], user))
             defaults.create_for(conn, spaces[name])
+        conn.execute("INSERT INTO members VALUES (?, ?)", (spaces["Family"], partner))
+        give_everyone_one(conn)
 
         def account(space, name, kind, iban, start):
             new = conn.execute(
@@ -105,6 +114,13 @@ def fill(today: date | None = None) -> None:
             shared.append(Booking(on(5), 60000, "Demo", "Haushaltsgeld", "DE02120300000000202051"))
             shared.append(Booking(on(9), -rnd.randint(9000, 16000), "KAUFLAND//BERLIN/DE", "Kartenzahlung"))
             shared.append(Booking(on(19), -rnd.randint(12000, 21000), "IKEA DEUTSCHLAND", "Kartenzahlung"))
+            # Paid once a year; whether it counts in monthly parts is asked on the contracts page.
+            if start == months[2]:
+                own.append(Booking(on(6), -58800, "HUK-COBURG", YEARLY, booking_text="Lastschrift"))
+            # Reserves: far more than a month leaves over, so they do not count as saved in it.
+            if start == months[0]:
+                own.append(Booking(on(12), -150000, "Demo", "Rücklagen", "DE02500105170137075030"))
+                saved.append(Booking(on(12), 150000, "Demo", "Rücklagen", "DE02120300000000202051"))
             # A holiday last month; the train was paid long before.
             if start == months[3]:
                 own.append(Booking(on(16), -23980, "DB Vertrieb GmbH", "Fahrkarte Berlin Verona"))
@@ -172,6 +188,10 @@ def fill(today: date | None = None) -> None:
             """INSERT INTO shares SELECT t.id, c.space_id, c.id, ?, 0 FROM transactions t, categories c
                WHERE t.payee LIKE 'Spielwaren%' AND c.space_id = ? AND c.key = 'gifts'""",
             (user, spaces["Family"]),
+        )
+        conn.execute(
+            "INSERT INTO contract_choices (transaction_id, name, months) SELECT id, 'Autoversicherung', 12 FROM transactions WHERE purpose = ?",
+            (YEARLY,),
         )
         for space in spaces.values():
             engine.recategorize_open(conn, space)

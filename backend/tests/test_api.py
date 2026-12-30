@@ -407,6 +407,34 @@ def test_fints_over_the_api(anna, ben):
         bank.close()
 
 
+def test_new_bank_account_shared_with_a_person(anna, ben, monkeypatch):
+    fake = FakeEnable()
+    monkeypatch.setattr(enablebanking.requests, "request", fake)
+    anna.ok("PUT", "/enablebanking", json=APP)
+    anna.ok(
+        "POST", "/enablebanking/start", json={"bank": "DKB", "max_seconds": 15552000, "redirect_url": "https://x/eb"}
+    )
+    state = next(b for m, p, b in fake.calls if p == "/auth")["state"]
+    job = anna.ok("POST", "/enablebanking/finish", json={"code": "c1", "state": state})
+    other = next(u["id"] for u in anna.ok("GET", "/users") if u["username"] == "Ben")
+    make = lambda p: {
+        a["external_id"]: {"action": "create", "people": [other], "space_name": "Wir beide", "name": "Haushalt"}
+        for a in p["accounts"]
+    }
+    result = play(anna, job, {"accounts": make})["result"]
+    (seen,) = ben.ok("GET", "/accounts")
+    assert (seen["name"], seen["space"], seen["fetched_by"]) == ("Haushalt", "Wir beide", "Anna")
+    assert result["spaces"] == [seen["space_id"]] and result["new"] == 2
+    assert len(ben.ok("GET", "/transactions")["items"]) == 2
+    assert ben.ok("GET", "/me")["start"] == seen["space_id"]  # Ben's own space is empty
+    # Ben can work with it, but not take it away from the person who fetches it.
+    mine = ben.ok("GET", "/me")["spaces"][0]["id"]
+    body = {"name": "Haushalt", "kind": "giro", "space_id": mine}
+    assert "Anna" in ben.fails("PUT", f"/accounts/{seen['id']}", json=body)
+    # The bank login stays Anna's.
+    assert ben.ok("GET", "/connections") == []
+
+
 def test_product_id(anna, ben):
     settings.fints_product_id = ""
     body = {"provider": "fints", "name": "DKB", "login": "x", "pin": "x", "blz": "12030000", "url": "https://x"}
@@ -439,7 +467,7 @@ def test_enable_banking_over_the_api(anna, ben, monkeypatch):
     anna.ok("POST", "/enablebanking/start", json=start | {"connection_id": c["id"]})
     sent = [b for m, p, b in fake.calls if p == "/auth"][-1]
     job = anna.ok("POST", "/enablebanking/finish", json={"code": "c2", "state": sent["state"]})
-    assert play(anna, job, {})["result"] == {"new": 0, "known": 2, "unsure": 0, "depots": 0, "accounts": ["Girokonto"]}
+    assert play(anna, job, {})["result"] == {"new": 0, "known": 2, "unsure": 0, "depots": 0, "accounts": ["Girokonto"], "spaces": [1]}
     assert len(anna.ok("GET", "/connections")) == 1
 
 

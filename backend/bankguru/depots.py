@@ -177,7 +177,7 @@ def _depot_value(conn, account, trades: list, days: list[str]) -> list[int]:
     if not trades:
         if told:
             return [_at(told, day) for day in days]
-        return _account_value(conn, account, days)
+        return account_value(conn, account, days)
     prices, fed, result = _prices(conn, account["id"], trades), fetched(conn, account["id"]), []
     for day in days:
         if told and fed and told[0][0] <= day:  # from then on the bank knows better than the files
@@ -193,22 +193,22 @@ def _depot_value(conn, account, trades: list, days: list[str]) -> list[int]:
     return result
 
 
-def _account_value(conn, account, days: list[str]) -> list[int]:
-    """Counts back from today's balance. Before the first booking nothing is known, so it stays level."""
+def account_value(conn, account, days: list[str]) -> list[int]:
+    """Counts back from today's balance. The opening balance was there before every booking."""
     rows = conn.execute(
         """SELECT date, amount, flow FROM transactions WHERE account_id = ? AND deleted = 0
-           AND (? IS NULL OR date <= ?) ORDER BY date, flow != 'opening'""",
+           AND (? IS NULL OR date <= ?) ORDER BY date""",
         (account["id"], account["balance_at"], account["balance_at"]),
     ).fetchall()
-    total = sum(r["amount"] for r in rows)
-    start = 0 if account["balance"] is None else account["balance"] - total
-    opening = sum(r["amount"] for r in rows if r["flow"] == "opening")
-    result, position, value = [], 0, start
+    booked = [r for r in rows if r["flow"] != "opening"]
+    balance = sum(r["amount"] for r in rows) if account["balance"] is None else account["balance"]
+    value = balance - sum(r["amount"] for r in booked)
+    result, position = [], 0
     for day in days:
-        while position < len(rows) and rows[position]["date"] <= day:
-            value += rows[position]["amount"]
+        while position < len(booked) and booked[position]["date"] <= day:
+            value += booked[position]["amount"]
             position += 1
-        result.append(value if position else start + opening)
+        result.append(value)
     return result
 
 
@@ -235,7 +235,7 @@ def wealth(conn, spaces: list[int], months: int | None = 24, today: date | None 
     sums = {"accounts": [0] * len(shown), "depots": [0] * len(shown)}
     for a in accounts:
         depot = a["kind"] == "depot"
-        values = _depot_value(conn, a, trades[a["id"]], shown) if depot else _account_value(conn, a, shown)
+        values = _depot_value(conn, a, trades[a["id"]], shown) if depot else account_value(conn, a, shown)
         side = sums["depots" if depot else "accounts"]
         for i, v in enumerate(values):
             side[i] += v

@@ -144,5 +144,60 @@
    "name": "Urlaub Gardasee",
    "count": 2
   }
+ ],
+ "from_savings": 0,
+ "from_balance": 0,
+ "returned": 0,
+ "balance": 149682,
+ "balance_before": 289659,
+ "shifted": [
+  {
+   "id": 230,
+   "date": "2026-12-12",
+   "amount": -150000,
+   "payee": "Demo",
+   "raw_payee": "Demo",
+   "purpose": "Rücklagen",
+   "notes": "",
+   "counter_iban": "DE02500105170137075030",
+   "booking_text": null,
+   "source": "demo",
+   "account_id": 1,
+   "account": "DKB",
+   "space_id": 1,
+   "category_id": null,
+   "category": null,
+   "cat_source": null,
+   "cat_reason": "Umbuchung zwischen eigenen Konten",
+   "flow": "transfer",
+   "transfer_account": "Tagesgeld",
+   "spread": null,
+   "open": false,
+   "splits": [],
+   "shared": null,
+   "share": null,
+   "suggestions": [],
+   "tags": []
+  }
+ ],
+ "history": [
+  {
+   "month": "2026-10",
+   "saved": 40000,
+   "balance": 282901,
+   "left": -18763
+  },
+  {
+   "month": "2026-11",
+   "saved": 40000,
+   "balance": 289659,
+   "left": 6758
+  },
+  {
+   "month": "2026-12",
+   "saved": 40000,
+   "balance": 149682,
+   "left": 10023
+  }
  ]
 }

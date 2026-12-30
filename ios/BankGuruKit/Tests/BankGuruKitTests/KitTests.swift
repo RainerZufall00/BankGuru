@@ -15,6 +15,12 @@ final class KitTests: XCTestCase {
         let o: Overview = try fixture("overview")
         XCTAssertEqual(o.review.first?.suggestions.count, 3)
         XCTAssertEqual(o.limits.map(\.isOver), [true, false])
+        XCTAssertEqual(o.history?.map(\.left), [-18763, 6758, 10023])
+        XCTAssertEqual(o.shifted?.first?.transferAccount, "Tagesgeld")
+        if Texts.isGerman {
+            let day = Date(timeIntervalSince1970: 1_798_200_000)
+            XCTAssertEqual(Format.balance(o, now: day), "Auf deinen Alltagskonten sind jetzt 1.497\u{a0}€, 1.400\u{a0}€ weniger als am Monatsanfang.")
+        }
         XCTAssertEqual(try fixture("transactions", BookingPage.self).items.count, 4)
         XCTAssertNotNil(try fixture("group", [Booking].self)[0].shownAmount)
         XCTAssertEqual(try fixture("accounts", [Account].self).filter(\.isDepot).first?.holdings.count, 2)
@@ -131,7 +137,10 @@ final class ServerTests: XCTestCase {
             let demo = Server(demoOn: now)
             for space in [nil, 1, 2] {
                 let o = try await demo.overview(space: space, month: Format.month(of: now))
-                XCTAssertEqual(o.left, o.earned - o.spent - o.saved, today)
+                XCTAssertEqual(o.history?.last?.left, o.earned - o.spent - o.saved, today)
+                XCTAssertEqual(max(o.left, 0) - (o.fromBalance ?? 0), o.earned - o.spent - o.saved, today)
+                XCTAssertEqual(o.history?.last?.balance, o.balance, today)
+                XCTAssertEqual(o.shifted?.count, space == 2 ? 0 : 1, today)
                 XCTAssertFalse(o.income.isEmpty && space != 2, today)
                 for (side, slices) in [("income", o.income), ("expense", o.expense), ("saving", o.saving)] {
                     for slice in slices {

@@ -40,7 +40,7 @@ final class Store {
         server = Server(address: address, token: token)
         notice = ""
         await start()
-        space = me?.spaces.first?.id
+        space = me?.start ?? me?.spaces.first?.id
     }
 
     /// Invented data from inside the app. It is gone when the app is closed.
@@ -50,7 +50,7 @@ final class Store {
         notice = ""
         month = Format.month(of: Date())
         await start()
-        space = me?.spaces.first?.id
+        space = me?.start ?? me?.spaces.first?.id
     }
 
     func leave(_ why: String = "") async {

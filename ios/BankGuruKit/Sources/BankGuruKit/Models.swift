@@ -16,6 +16,8 @@ public struct Space: Codable, Sendable, Identifiable, Hashable {
 public struct Me: Codable, Sendable {
     public let username: String
     public let spaces: [Space]
+    /// The space to show first; older servers do not send it.
+    public var start: Int?
 }
 
 public struct Slice: Codable, Sendable, Identifiable, Hashable {
@@ -83,6 +85,14 @@ public struct TripDetail: Codable, Sendable {
 }
 
 public struct Overview: Codable, Sendable {
+    /// What a month left over, and where the accounts stood after it.
+    public struct Past: Codable, Sendable, Identifiable {
+        public let month: String
+        public let left, saved: Int
+        public let balance: Int?
+        public var id: String { month }
+    }
+
     public let month: String
     public let income, expense, saving: [Slice]
     public let earned, spent, saved, left: Int
@@ -92,6 +102,14 @@ public struct Overview: Codable, Sendable {
     public let firstMonth, lastMonth: String?
     public let review: [Booking]
     public let reviewCount: Int
+    // Older servers do not send these.
+    public var fromSavings, fromBalance, returned, balance, balanceBefore: Int?
+    public var history: [Past]?
+    /// Reserves that moved between accounts, without counting in the month
+    public var shifted: [Booking]?
+
+    /// More was spent and saved than came in.
+    public var missing: Int { left == 0 ? fromBalance ?? 0 : 0 }
 }
 
 public struct Named: Codable, Sendable, Identifiable, Hashable {
@@ -135,6 +153,8 @@ public struct Booking: Codable, Sendable, Identifiable, Hashable {
     public let suggestions: [Named]
     public let shownAmount: Int?
     public let duplicate: Twin?
+    /// Counts in monthly parts, over this many months
+    public var spread: Int?
 
     public var title: String { [payee, purpose].first { !$0.isEmpty } ?? tr("Ohne Namen") }
     /// Bookings that others have shared can be seen, not changed; the same goes for divided ones and transfers.

@@ -16,6 +16,20 @@ export function CategoryOptions({ categories, amount, chosen }: { categories: Ca
   ))
 }
 
+/** The category of a booking in a list, to change it right there. */
+export function CategorySelect({ t, all }: { t: Tx; all: Category[] }) {
+  const { busy, decide } = useDecide()
+  const { busy: sharing, run } = useAction()
+  if (t.flow !== 'normal' || t.splits.length) return <span className="tag">{t.flow === 'transfer' ? tr('Umbuchung') : tr('Aufgeteilt')}</span>
+  const choose = (id: number) => (t.shared ? run(() => change('PATCH', `/shares/${t.id}`, { category_id: id })) : decide(t, id))
+  return (
+    <select aria-label={tr('Kategorie für {0}', t.payee || t.purpose)} value={t.category_id ?? ''} disabled={busy || sharing} onChange={(e) => choose(Number(e.target.value))}>
+      {t.category_id === null && <option value="">{tr('Bitte wählen')}</option>}
+      <CategoryOptions categories={all.filter((c) => c.space_id === t.space_id)} amount={t.amount} chosen={t.category_id} />
+    </select>
+  )
+}
+
 /** Puts a transaction into a category and offers the way back and the way ahead. */
 export function useDecide() {
   const toast = useToast()

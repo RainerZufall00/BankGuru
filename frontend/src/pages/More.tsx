@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { api, change, refresh, type Account, type Category, type Condition, type Rule, type Side, type Status, useApi } from '../api'
 import { eur, euroInput, parseEuro, plural, sides } from '../format'
 import { tr } from '../i18n'
-import { DataPage, LanguageField } from '../backup'
+import { DataPage, LanguageField, ThemeField } from '../backup'
 import { CategoryOptions } from '../review'
 import { Button, Check, Chevron, Confirm, Dialog, Field, Form, Link, Problem, useAction, usePhone, useToast } from '../ui'
 import { useView } from '../view'
@@ -336,7 +336,7 @@ function MyAccess({ signOut }: { signOut: () => void }) {
   return (
     <>
       <p>{tr('Angemeldet als {0}.', me.username)}</p>
-      <LanguageField />
+      <div className="pair"><LanguageField /><ThemeField /></div>
       {me.has_password && status?.password_login && <Form onSubmit={() => run(async () => { await api('POST', '/password', { old, new: fresh }); setOld(''); setFresh(''); toast({ text: tr('Passwort geändert. Andere Geräte sind jetzt abgemeldet.') }) })}>
         <Field label={tr('Altes Passwort')}>{(id) => <input id={id} type="password" autoComplete="current-password" value={old} onChange={(e) => setOld(e.target.value)} />}</Field>
         <Field label={tr('Neues Passwort')} hint={tr('Mindestens 10 Zeichen.')}>{(id) => <input id={id} type="password" autoComplete="new-password" value={fresh} onChange={(e) => setFresh(e.target.value)} />}</Field>
