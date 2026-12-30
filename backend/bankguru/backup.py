@@ -151,6 +151,8 @@ def restore(data: bytes, password: str) -> None:
                 with closing(sqlite3.connect(path)) as new:
                     new.backup(live)  # one transaction: others see either the old or the new state
             security.replace_key(key)
+            with closing(db.connect()) as live:
+                security.renew(live)
 
 
 def _keep_old(live) -> None:

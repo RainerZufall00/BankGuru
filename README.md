@@ -192,7 +192,7 @@ GitHub builds a new image after every change in `main` that passed all tests, an
 
 ## Security
 
-- BankGuru only stores PINs if you want it to, and then encrypted. The key lies apart from the database. Whoever has full access to the server can still get at both.
+- BankGuru only stores PINs if you want it to, and then encrypted with AES-256. The key lies apart from the database. Whoever has full access to the server can still get at both.
 - Transactions are not encrypted in the database. Protect the server, and best encrypt its disk.
 - Whoever shares a single transaction with another space shows name, day and amount there, nothing else.
 - BankGuru only connects to the banks and services you set up.

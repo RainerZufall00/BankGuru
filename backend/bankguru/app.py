@@ -3,7 +3,7 @@
 Must run as a single process, because running bank fetches live in memory.
 """
 
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -40,6 +40,8 @@ HEADERS = {
 @asynccontextmanager
 async def lifespan(_app):
     db.init()
+    with closing(db.connect()) as conn:
+        security.renew(conn)
     scheduler = Scheduler()
     if settings.scheduler:
         scheduler.start()

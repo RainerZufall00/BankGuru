@@ -198,7 +198,7 @@ def test_trouble_later_on(anna, ben, clock, conn, blocked, monkeypatch):  # noqa
 def test_lost_key(anna, clock):  # noqa: F811
     anna.ok("PUT", "/backup/auto", json=ON)
     security.key_path().unlink()
-    security._fernet.cache_clear()
+    security._boxes.cache_clear()
     clock("2026-12-31T03:00")
     assert "Passwort" in anna.ok("GET", "/backup/auto")["failed"]["text"]
     assert anna.ok("PUT", "/backup/auto", json=ON)["failed"] is None

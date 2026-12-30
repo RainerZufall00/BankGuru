@@ -28,7 +28,7 @@ def restore(c, data, password=SECRET):
 def move_house(tmp_path):
     """A new, empty server."""
     settings.data_dir, settings.config_dir = tmp_path / "data2", tmp_path / "config2"
-    security._fernet.cache_clear()
+    security._boxes.cache_clear()
     db.init()
 
 
@@ -53,13 +53,13 @@ def rebuilt(data, change):
         conn.close()
         old = settings.data_dir, settings.config_dir
         settings.data_dir, settings.config_dir = Path(folder), Path(folder)
-        security._fernet.cache_clear()
+        security._boxes.cache_clear()
         (Path(folder) / "bankguru.key").write_bytes(key)
         try:
             return backup.create(SECRET)
         finally:
             settings.data_dir, settings.config_dir = old
-            security._fernet.cache_clear()
+            security._boxes.cache_clear()
 
 
 def test_to_a_new_server(anna, conn, tmp_path):  # noqa: F811
