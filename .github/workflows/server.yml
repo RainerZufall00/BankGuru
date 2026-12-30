@@ -49,7 +49,9 @@ jobs:
       - name: Bekannte Lücken in den Paketen
         run: |
           pip install -q pip-audit
-          pip-audit -r backend/requirements.txt --no-deps --disable-pip
+          # The one exception: slow in bleach.linkify(parse_email=True), which nobody calls here; fints only uses
+          # bleach.clean. There is no fixed version yet. Take it out as soon as Dependabot brings one.
+          pip-audit -r backend/requirements.txt --no-deps --disable-pip --ignore-vuln GHSA-g75f-g53v-794x
           cd frontend && npm audit --omit=dev
 
   browser:
