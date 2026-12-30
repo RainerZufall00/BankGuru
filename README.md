@@ -30,7 +30,7 @@ curl -O https://raw.githubusercontent.com/RainerZufall00/BankGuru/main/docker-co
 docker compose up -d
 ```
 
-**In Dockhand, Portainer or Dockge:** create a new stack named `bankguru`, paste the content of that file and start it. It runs without any changes. Everything in `${...}` is optional and can be set as a variable of the stack, for example `HOST_PORT` if port 8000 is taken.
+**In Dockhand, Portainer or Dockge:** create a new stack named `bankguru`, paste the content of that file and start it. It runs without any changes. To set something, for example another port, paste [.env.example](.env.example) into the environment variables of the stack and fill in what you need. On the command line, save it as `.env` next to `docker-compose.yml`.
 
 Open `http://<address-of-the-server>:8000`. The first account you create there manages BankGuru.
 
@@ -120,7 +120,7 @@ These files are not encrypted. The fields are described in [docs/export.md](docs
 BankGuru works with Authentik, Keycloak, Pocket ID, Authelia and other providers of OpenID Connect. The provider has to be reachable through https.
 
 1. Create an application there with the redirect address `https://<your-address>/api/oidc/callback`.
-2. Put the values into a file `.env` next to `docker-compose.yml`, or into the variables of the stack, and restart with `docker compose up -d`:
+2. Put the values into the environment variables of the stack or into the file `.env` (see [.env.example](.env.example)), and restart with `docker compose up -d`:
 
 ```sh
 BANKGURU_PUBLIC_URL=https://bankguru.example.com
