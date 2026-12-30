@@ -14,14 +14,19 @@ const groupPath = (space: string, month: string, g: Item) =>
   `/overview/group?space=${space}&month=${month}&side=${g.side}&name=${encodeURIComponent(g.name)}${g.tag ? `&tag=${g.tag}` : ''}`
 
 export function Overview() {
-  const { space, month } = useView()
+  const { me, space, month } = useView()
   const { data, error } = useApi<Data>(`/overview?space=${space}&month=${month}`)
   const { data: accounts } = useApi<Account[]>('/accounts')
   const phone = usePhone()
   if (!data || !accounts) return <main className="page"><Problem text={error} /></main>
   if (!accounts.length) return <Welcome />
   const mine = accounts.filter((a) => !a.closed && (space === 'all' || String(a.space_id) === space))
-  return phone ? <Small data={data} accounts={mine} /> : <Large data={data} accounts={mine} />
+  return (
+    <>
+      {me.backup_failed && <p className="problem banner">{tr('Die automatische Sicherung klappt gerade nicht.')} <Link to="/mehr/daten">{tr('Ansehen')}</Link></p>}
+      {phone ? <Small data={data} accounts={mine} /> : <Large data={data} accounts={mine} />}
+    </>
+  )
 }
 
 function Welcome() {

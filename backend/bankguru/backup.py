@@ -17,6 +17,7 @@ import re
 import sqlite3
 import sys
 import tempfile
+import threading
 import zipfile
 from contextlib import closing
 from pathlib import Path
@@ -32,6 +33,7 @@ MAGIC = b"BANKGURU BACKUP 1\n"
 DATABASE, KEY = "bankguru.sqlite", "bankguru.key"
 MAX_DATABASE = 2 * 1024**3
 MIN_PASSWORD = 10
+_one_at_a_time = threading.Lock()  # database and key belong together
 
 
 class BackupError(ValueError):
@@ -41,22 +43,37 @@ class BackupError(ValueError):
 def create(password: str) -> bytes:
     if len(password) < MIN_PASSWORD:
         raise BackupError("Das Passwort braucht mindestens 10 Zeichen.")
-    with tempfile.TemporaryDirectory() as folder:
+    salt = os.urandom(16)
+    return create_with(salt, security.file_key(password, salt))
+
+
+def create_with(salt: bytes, key: bytes) -> bytes:
+    """With the key that file_key() has made from a password and this salt."""
+    with tempfile.TemporaryDirectory() as folder, _one_at_a_time:
         copy = Path(folder) / DATABASE
         _copy_database(copy)
         packed = io.BytesIO()
         with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as z:
             z.write(copy, DATABASE)
             z.writestr(KEY, security.read_key())
-    salt, nonce = os.urandom(16), os.urandom(12)
-    box = AESGCM(security.file_key(password, salt))
-    return MAGIC + salt + nonce + box.encrypt(nonce, packed.getvalue(), MAGIC)
+    nonce = os.urandom(12)
+    return MAGIC + salt + nonce + AESGCM(key).encrypt(nonce, packed.getvalue(), MAGIC)
 
 
 def _copy_database(target: Path) -> None:
     """A consistent copy, even while somebody is writing. Nobody stays logged in with it."""
     with closing(db.connect()) as live, closing(sqlite3.connect(target, isolation_level=None)) as copy:
-        live.backup(copy)
+        try:
+            live.backup(copy)
+            sound = copy.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        except sqlite3.DatabaseError as e:
+            if getattr(e, "sqlite_errorcode", 0) & 0xFF not in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
+                raise
+            sound = False
+        if not sound:  # must not take the place of an earlier, sound backup
+            raise BackupError(
+                "Die Datenbank auf dem Server ist beschädigt. Stelle eine frühere Sicherung wieder her."
+            )
         copy.execute("PRAGMA journal_mode = DELETE")
         copy.execute("DELETE FROM sessions")
         copy.execute("VACUUM")
@@ -127,12 +144,13 @@ def restore(data: bytes, password: str) -> None:
     with tempfile.TemporaryDirectory() as folder:
         path, key = unpack(data, password, Path(folder))
         _check(path)
-        with closing(db.connect()) as live:
-            if live.execute("SELECT 1 FROM users").fetchone():
-                _keep_old(live)
-            with closing(sqlite3.connect(path)) as new:
-                new.backup(live)  # one transaction: others see either the old or the new state
-        security.replace_key(key)
+        with _one_at_a_time:
+            with closing(db.connect()) as live:
+                if live.execute("SELECT 1 FROM users").fetchone():
+                    _keep_old(live)
+                with closing(sqlite3.connect(path)) as new:
+                    new.backup(live)  # one transaction: others see either the old or the new state
+            security.replace_key(key)
 
 
 def _keep_old(live) -> None:
@@ -147,10 +165,12 @@ def _keep_old(live) -> None:
         f.write(security.read_key())
 
 
-def _write(path: Path, data: bytes) -> None:
+def write(path: Path, data: bytes) -> None:
     """Only the owner may read it."""
     with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
         f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def main() -> None:
@@ -174,11 +194,11 @@ def main() -> None:
             if args.file == "-":
                 sys.stdout.buffer.write(data)
             else:
-                _write(Path(args.file), data)
+                write(Path(args.file), data)
         else:
             args.folder.mkdir(parents=True, exist_ok=True)
             _, key = unpack(Path(args.file).read_bytes(), password, args.folder)
-            _write(args.folder / KEY, key)
+            write(args.folder / KEY, key)
     except (BackupError, OSError) as e:
         sys.exit(texts.tr(str(e)))
 

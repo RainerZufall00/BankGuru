@@ -16,7 +16,7 @@ COPY --from=web /src/backend/bankguru/static ./bankguru/static
 RUN pip install --no-cache-dir --disable-pip-version-check --no-deps . \
  && rm -rf /src/* \
  && useradd --uid 1000 --no-create-home bankguru \
- && install -d -o bankguru -g bankguru -m 700 /data /config
+ && install -d -o bankguru -g bankguru -m 700 /data /config /backups
 ENV BANKGURU_DATA_DIR=/data BANKGURU_CONFIG_DIR=/config PYTHONUNBUFFERED=1
 WORKDIR /data
 USER bankguru

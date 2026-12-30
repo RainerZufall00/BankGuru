@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, StringConstraints
 
-from .. import __version__, oidc, security
+from .. import __version__, autobackup, oidc, security
 from ..categorize import defaults
 from ..config import settings
 from ..db import tx
@@ -193,6 +193,7 @@ def me(conn: Conn, user: User):
         "id": user["id"],
         "username": user["username"],
         "is_admin": bool(user["is_admin"]),
+        "backup_failed": bool(user["is_admin"] and (autobackup.load(conn) or {}).get("failed")),
         "has_password": bool(user["has_password"]),
         "oidc_linked": conn.execute("SELECT 1 FROM oidc_links WHERE user_id = ?", (user["id"],)).fetchone()
         is not None,

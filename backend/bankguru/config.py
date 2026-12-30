@@ -16,6 +16,8 @@ class Settings:
     config_dir: Path = field(default_factory=lambda: Path(_env("CONFIG_DIR", "./config")))
     fints_product_id: str = field(default_factory=lambda: _env("FINTS_PRODUCT_ID"))
     public_url: str = field(default_factory=lambda: _env("PUBLIC_URL").rstrip("/"))
+    # Where automatic backups go, best on another disk. Empty: next to the database.
+    own_backup_dir: str = field(default_factory=lambda: _env("BACKUP_DIR").strip())
     scheduler: bool = field(default_factory=lambda: _env("SCHEDULER", "1") != "0")
     # Login through an identity provider; needs PUBLIC_URL, too.
     oidc_issuer: str = field(default_factory=lambda: _env("OIDC_ISSUER").strip())
@@ -36,6 +38,10 @@ class Settings:
     @property
     def upload_dir(self) -> Path:
         return self.data_dir / "uploads"
+
+    @property
+    def backup_dir(self) -> Path:
+        return Path(self.own_backup_dir) if self.own_backup_dir else self.data_dir / "backups"
 
 
 settings = Settings()

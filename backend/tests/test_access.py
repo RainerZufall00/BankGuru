@@ -105,6 +105,10 @@ def test_nothing_of_other_people(anna, ben, conn):  # noqa: F811
         ("PUT", "/limits", None, {"space_id": bens, "category_id": category, "amount": 1}),
         ("PUT", "/settings/fints-product-id", None, {"value": "x"}),
         ("POST", "/backup", None, {"password": PASSWORD}),
+        ("GET", "/backup/auto", None, None),
+        ("PUT", "/backup/auto", None, {"every": 1, "keep": 1, "password": PASSWORD}),
+        ("DELETE", "/backup/auto", None, None),
+        ("GET", "/backup/files/{name}", "bankguru-2026-01-01-000000.backup", None),
         ("POST", "/users", None, {"username": "x", "password": PASSWORD}),
         *[
             ("GET", f"{path}{'&' if '?' in path else '?'}space={space}", None, None)
