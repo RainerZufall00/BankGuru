@@ -4,7 +4,7 @@ import { lang, tr } from './i18n'
 export type Kind = 'giro' | 'savings' | 'card' | 'depot' | 'cash'
 export type Side = 'income' | 'expense' | 'saving'
 interface Space { id: number; name: string; shared: number; month_limit: number | null; members: { id: number; username: string }[] }
-export interface Me { id: number; username: string; is_admin: boolean; has_password: boolean; oidc_linked: boolean; spaces: Space[] }
+export interface Me { id: number; username: string; is_admin: boolean; backup_failed: boolean; has_password: boolean; oidc_linked: boolean; spaces: Space[] }
 export interface Status { ready: boolean; version: string; oidc: string | null; oidc_create: boolean; password_login: boolean }
 export interface Group { name: string; amount: number; normal: number | null; above: boolean; open: boolean; tag: number | null }
 interface Split { category_id: number | null; category?: string | null; amount: number; note: string }
@@ -44,6 +44,10 @@ export interface Account {
   newest: string | null; balance: number; balance_at: string | null; in_stats: boolean; closed: boolean
   connection_id: number | null; connected: boolean; from_file: boolean
   holdings: { isin: string; name: string; quantity: string; value: number; cost: number | null; as_of: string | null }[]
+}
+export interface AutoBackup {
+  on: boolean; every: 1 | 7; keep: number; failed: { at: string; text: string } | null; next: string | null; folder: string
+  files: { name: string; at: string; size: number }[]
 }
 export interface Category { id: number; space_id: number; name: string; kind: Side; hidden: number; used: number; month_limit: number | null }
 export interface Condition { field: string; op: string; value: unknown; options?: unknown }

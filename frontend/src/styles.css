@@ -40,7 +40,7 @@ small { display: block; font-size: 14px; font-weight: 400; color: var(--muted); 
 .line:has(> .ellipsis) { flex-wrap: nowrap; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 .stack.wide { gap: 34px; }
-.hint { color: var(--muted); font-size: 15px; }
+.hint { color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
 
 /* page frame */
 .page { padding: 30px var(--side) 48px; }
@@ -111,7 +111,8 @@ legend { padding: 0; font-weight: 500; }
 .card { padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; }
 .box { padding: 14px 16px; border-radius: 12px; background: var(--soft); }
 .box.warn { background: var(--warn); }
-.problem { padding: 12px 14px; border-radius: 10px; background: #fde4dc; color: #6e1f0c; }
+.problem { padding: 12px 14px; border-radius: 10px; background: #fde4dc; color: #6e1f0c; overflow-wrap: anywhere; }
+.problem.banner { padding: max(12px, env(safe-area-inset-top)) var(--side) 12px; border-radius: 0; }
 .rows { border-top: 1px solid var(--ink); }
 .rows > div:not(.holdings) { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; min-height: 52px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .rows .grow { flex: 1 1 110px; }

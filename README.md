@@ -14,7 +14,7 @@ Fetches, recognises and sorts your income and expenses by itself. Free, open sou
 - **Moving from Actual Budget** with accounts, categories, rules and history, and import of CSV, CAMT and MT940
 - **Several people and spaces:** for example "Private" for each person and "Family" for all, with monthly limits and sharing of single private transactions
 - **Trips and projects** with their total cost, kept apart from the normal month, and free tags
-- **Backup and open export:** everything in one encrypted file, or as CSV and JSON for other programs
+- **Backup and open export:** everything in one encrypted file, also every night by itself, or as CSV and JSON for other programs
 - **iPhone app** with suggestions from Apple's AI model, which runs on the iPhone itself
 - **Sign-in** with a password or through your own identity provider (OIDC)
 
@@ -89,13 +89,15 @@ Export all transactions from the broker as a CSV file, if possible for the whole
 
 **Restoring:** at the same place, or on the first page of an empty installation. The backup replaces everything that is there. The previous state stays on the server as `before-restore.sqlite` in `/data` and `before-restore.key` in `/config` until the next restore. Everyone has to sign in again.
 
-**Every night by itself:** write the password to a file that only you can read, here `~/.bankguru-backup`, and add this line with `crontab -e` on the server:
+**By itself:** switch on "Automatic backup" at the same place. You choose every night or once a week, how many files to keep, and a password. The first backup is made at once, the others at 3 am; if the server was off, BankGuru catches up. BankGuru does not keep the password, only a key made from it. If a backup fails, the overview says so, and the older files stay.
 
-```
-0 3 * * * BANKGURU_BACKUP_PASSWORD="$(cat ~/.bankguru-backup)" docker exec -e BANKGURU_BACKUP_PASSWORD bankguru python -m bankguru.backup create - > ~/bankguru-$(date +\%u).backup
-```
+With `docker-compose.yml` the files go to the volume `backups`. That does not help when the disk breaks, so better use another disk or a network drive: set `BACKUP_FOLDER=/mnt/nas/bankguru` in `.env` or as a variable of the stack. The user with the number 1000 needs to be able to write there (`sudo chown 1000 /mnt/nas/bankguru`). Try restoring a backup now and then.
 
-This keeps one file for each day of the week. Copy the files to a second place, and try restoring one now and then.
+**With your own script:** this writes a backup to a file. The password comes from the environment.
+
+```sh
+docker exec -e BANKGURU_BACKUP_PASSWORD bankguru python -m bankguru.backup create - > bankguru.backup
+```
 
 **Without BankGuru:** `python -m bankguru.backup unpack FILE FOLDER` turns a backup into a plain SQLite database.
 
@@ -196,7 +198,7 @@ GitHub builds a new image after every change in `main` that passed all tests, an
 - BankGuru only connects to the banks and services you set up.
 - Do not put BankGuru on the open internet. Use a VPN from outside, for example WireGuard or Tailscale. On a rented server, set `BIND_ADDRESS=127.0.0.1`, because Docker otherwise opens the port past the firewall.
 - Create the first account right after starting. Until then, anyone who reaches the address can do it.
-- The container runs without special rights and can only write to `/data` and `/config`.
+- The container runs without special rights and can only write to `/data`, `/config` and `/backups`.
 - Dependabot proposes new versions of the packages once a week. Small updates are merged by themselves once all tests pass, except for the packages that talk to banks. They reach your server when you update it as described above.
 - Found a hole? Please report it as described in [SECURITY.md](SECURITY.md), not in a public issue.
 

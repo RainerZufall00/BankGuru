@@ -96,6 +96,7 @@ jobs:
         run: |
           docker compose up -d --build --wait --wait-timeout 90
           docker exec bankguru python -m bankguru.demo
+          docker exec bankguru test -w /backups
           curl -fs http://127.0.0.1:8000/api/status
       - if: failure()
         run: docker logs bankguru

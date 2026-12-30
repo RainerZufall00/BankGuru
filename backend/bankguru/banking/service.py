@@ -12,7 +12,7 @@ import uuid
 from contextlib import closing, contextmanager
 from datetime import UTC, date, datetime, timedelta
 
-from .. import depots, security
+from .. import autobackup, depots, security
 from ..db import connect, tx
 from ..ingest import ingest, set_balance
 from ..texts import tr
@@ -455,7 +455,8 @@ class Scheduler:
 
     def _loop(self) -> None:
         while not self._stop.wait(300):
-            try:
-                run_due()
-            except Exception as e:  # noqa: BLE001
-                log.error("scheduler: %s", type(e).__name__)
+            for work in (run_due, autobackup.run_due):
+                try:
+                    work()
+                except Exception as e:  # noqa: BLE001
+                    log.error("scheduler: %s", type(e).__name__)

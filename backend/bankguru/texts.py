@@ -31,6 +31,7 @@ ENGLISH = {
     "Diesen Bankzugang": "This bank connection",
     "Diesen Abruf": "This update",
     "Diesen Import": "This import",
+    "Diese Sicherung": "This backup",
     "Bitte melde dich an.": "Please sign in.",
     "Das darf nur, wer BankGuru verwaltet.": "Only those who manage BankGuru may do this.",
     "Die Kategorie gehört zu einem anderen Bereich.": "The category belongs to another space.",
@@ -41,6 +42,9 @@ ENGLISH = {
     "Die Datenbank in der Sicherung ist zu groß.": "The database in the backup is too large.",
     "Die Sicherung stammt von einer neueren Version. Aktualisiere zuerst BankGuru.": "The backup comes from a newer version. Update BankGuru first.",
     "Die Datenbank in der Sicherung ist beschädigt.": "The database in the backup is damaged.",
+    "Die Datenbank auf dem Server ist beschädigt. Stelle eine frühere Sicherung wieder her.": "The database on the server is damaged. Restore an earlier backup.",
+    "Die Sicherung ließ sich nicht schreiben. Ist genug Platz frei, und darf BankGuru in den Ordner {} schreiben?": "The backup could not be written. Is there enough free space, and may BankGuru write to the folder {}?",
+    "Bitte leg das Passwort für die automatische Sicherung neu fest.": "Please set the password for the automatic backup again.",
     "In der Sicherung ist niemand, der BankGuru verwaltet.": "Nobody in the backup manages BankGuru.",
     # fetching from banks
     "Melde mich bei comdirect an": "Signing in at comdirect",

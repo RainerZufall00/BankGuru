@@ -22,6 +22,7 @@ services:
       BANKGURU_OIDC_NAME: ${BANKGURU_OIDC_NAME:-}
       BANKGURU_OIDC_AUTO_CREATE: ${BANKGURU_OIDC_AUTO_CREATE:-0}
       BANKGURU_PASSWORD_LOGIN: ${BANKGURU_PASSWORD_LOGIN:-1}
+      BANKGURU_BACKUP_DIR: /backups
       # Only if Trade Republic rejects the version, see README.
       BANKGURU_TR_APP_VERSION: ${BANKGURU_TR_APP_VERSION:-}
     volumes:
@@ -29,6 +30,9 @@ services:
       - data:/data
       # Holds the key for the stored bank logins.
       - config:/config
+      # Automatic backups, to be switched on in the app. Better on another disk: set BACKUP_FOLDER
+      # to a folder on this machine where the user with the number 1000 may write.
+      - ${BACKUP_FOLDER:-backups}:/backups
     read_only: true
     pids_limit: 200
     security_opt:
@@ -39,3 +43,4 @@ services:
 volumes:
   data:
   config:
+  backups:

@@ -36,6 +36,9 @@ const months = [tr('Januar'), tr('Februar'), tr('März'), tr('April'), tr('Mai')
 export const day = (iso: string) =>
   lang === 'de' ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : `${Number(iso.slice(8, 10))} ${months[Number(iso.slice(5, 7)) - 1].slice(0, 3)}`
 export const fullDay = (iso: string) => `${day(iso)}${lang === 'de' ? '' : ' '}${iso.slice(0, 4)}`
+/** In the time of the server: "2026-12-31T03:00" */
+export const moment = (iso: string) => `${fullDay(iso)}, ${iso.slice(11, 16)}`
+export const megabytes = (bytes: number) => `${count(Math.max(bytes / 1e6, 0.1), bytes < 1e7 ? 1 : 0)} MB`
 export const monthName = (m: string) => `${months[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`
 export function shiftMonth(m: string, by: number): string {
   const n = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + by
