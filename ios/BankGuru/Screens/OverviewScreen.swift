@@ -232,7 +232,7 @@ private struct WhatWasLeft: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(Format.month(past.month))
                             if let text = past.month == Format.month(of: Date()) ? tr("bisher") : past.balance.map({ tr("Konten danach \(Format.euro($0, whole: true))") }) {
-                                Text(text).font(.footnote).foregroundStyle(.secondary)
+                                Text(text).font(.footnote).foregroundStyle(Color.secondary)
                             }
                         }
                     }
