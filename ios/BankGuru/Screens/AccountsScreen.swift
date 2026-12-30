@@ -21,7 +21,7 @@ struct AccountsScreen: View {
                 async let connections = server.connections()
                 return Content(accounts: try await accounts, wealth: try await wealth.points, connections: try await connections)
             } content: { c in
-                let open = c.accounts.filter { !$0.closed && (space == nil || $0.space == store.spaceName(space!)) }
+                let open = c.accounts.filter { !$0.closed && (space == nil || $0.spaceId == space) }
                 List {
                     if let last = c.wealth.last, !open.isEmpty { WealthSection(points: c.wealth, last: last) }
                     section(tr("Bankkonten"), open.filter { !$0.isDepot })

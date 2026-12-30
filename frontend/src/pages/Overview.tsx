@@ -55,7 +55,7 @@ function compare(g: Item): string {
   return tr('{0} {1} als in einem normalen Monat', eur(Math.abs(diff), true), diff > 0 ? tr('mehr') : tr('weniger'))
 }
 
-export function MonthPicker({ first, last }: { first: string; last: string }) {
+function MonthPicker({ first, last }: { first: string; last: string }) {
   const { month, setMonth } = useView()
   return (
     <div className="months">
@@ -182,7 +182,7 @@ function Flow({ data, items, selected, all, pick }: { data: Data; items: Item[];
     // Small categories would only be hairlines: fold them into one entry.
     const expenses = items.filter((i) => i.side === 'expense')
     const others = items.filter((i) => i.side !== 'expense')
-    const keep = MANY - 1 - others.length
+    const keep = Math.max(MANY - 1 - others.length, 0)
     const rest = expenses.slice(keep)
     const sum = rest.reduce((n, g) => n + g.amount, 0)
     shown = [...expenses.slice(0, keep), { name: REST, amount: sum, normal: null, above: false, open: false, tag: null, side: 'expense' }, ...others]

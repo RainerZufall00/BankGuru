@@ -51,6 +51,11 @@ def test_trade_republic():
     ]  # fmt: skip
 
 
+def test_trade_republic_with_an_impossible_day():
+    with pytest.raises(files.FileError, match="1 Zeilen"):
+        files.read(tr_file(ROWS[1].replace("2026-05-03", "2026-02-31")))
+
+
 def test_trade_republic_sign_of_a_purchase_does_not_matter():
     [s] = files.read(tr_file(ROWS[1].replace('"4.0000000000"', '"-4.0000000000"')))
     assert s.trades[0].shares == 4

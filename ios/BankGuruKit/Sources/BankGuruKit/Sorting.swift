@@ -26,7 +26,7 @@ public struct SortingQuestion: Sendable {
             $0.spaceId == t.spaceId && $0.hidden == 0 && (income ? $0.kind == "income" : $0.kind != "income")
         }
         let text = [t.rawPayee.isEmpty ? t.payee : t.rawPayee, t.purpose].filter { !$0.isEmpty }
-        guard t.canSort, !categories.isEmpty, !text.isEmpty else { return nil }
+        guard t.canSort, t.duplicate == nil, !categories.isEmpty, !text.isEmpty else { return nil }
         choices = categories.map(\.name) + [Self.unsure]
         let kind = t.bookingText?.prefix(80)
         prompt = Texts.isGerman ? """

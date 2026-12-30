@@ -478,7 +478,7 @@ export const english: Record<string, string> = {
   'Ohne Kategorie': 'No category',
   'Bitte prüfen': 'Please check',
   'Von dir gewählt': 'Chosen by you',
-  'Aus Actual übernommen': 'Taken from Actual',
+  'Beim Import übernommen': 'Taken over by the import',
   'Deine Regel': 'Your rule',
   'Bekannter Händler': 'Known merchant',
   'Vom Modell gelernt': 'Learned by the model',
@@ -576,4 +576,7 @@ export const english: Record<string, string> = {
   'Wählst du etwas aus einem anderen Bereich, wird der Umsatz dafür freigegeben. Zu sehen sind dort Name, Tag und Betrag.': 'If you choose something from another space, the transaction is shared with it. Only the name, day and amount can be seen there.',
   '{0} ausblenden': 'Hide {0}',
   '{0} zeigen': 'Show {0}',
+  'Da ist etwas schiefgelaufen': 'Something went wrong',
+  'Diese Seite lässt sich gerade nicht anzeigen. Deine Daten sind davon nicht betroffen.': 'This page cannot be shown right now. Your data is not affected.',
+  'Neu laden': 'Reload',
 }

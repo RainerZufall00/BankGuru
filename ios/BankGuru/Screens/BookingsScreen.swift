@@ -80,9 +80,14 @@ struct BookingScreen: View {
     @State var booking: Booking
     @State private var choosing = false
     @State private var problem: String?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         List {
+            if let twin = booking.duplicate {
+                Section { TwinQuestion(booking: booking, twin: twin) { isSame in if isSame { dismiss() } else { reload() } } }
+                    .listRowBackground(Color.peach)
+            }
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Format.signed(booking.amount)).font(.largeTitle.weight(.semibold)).monospacedDigit()
@@ -125,6 +130,13 @@ struct BookingScreen: View {
                 Text(name).font(.footnote).foregroundStyle(.secondary)
                 Text(value).textSelection(.enabled)
             }
+        }
+    }
+
+    private func reload() {
+        guard let server = store.server else { return }
+        Task {
+            do { booking = try await server.transaction(booking.id) } catch { problem = store.check(error) }
         }
     }
 

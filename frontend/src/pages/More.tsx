@@ -96,7 +96,7 @@ const toRow = (c: Condition): Row => ({ what: `${c.field}_${c.op}`, value: c.fie
 
 /** Can the simple form show this rule without losing anything? */
 const simple = (r: Rule) =>
-  r.stage === null && r.actions.length === 1 && r.actions[0].op === 'set' && r.actions[0].field === 'category' &&
+  r.stage === null && r.actions.length === 1 && r.actions[0].op === 'set' && r.actions[0].field === 'category' && r.actions[0].value !== null &&
   r.conditions.every((c) => `${c.field}_${c.op}` in WHATS && !(c.options && Object.keys(c.options).length))
 
 function RuleDialog({ spaceId, rule, onClose }: { spaceId: number; rule?: Rule; onClose: () => void }) {
@@ -135,7 +135,7 @@ function RuleDialog({ spaceId, rule, onClose }: { spaceId: number; rule?: Rule; 
         ))}
         <button type="button" className="text-button" onClick={() => setRows([...rows, { what: 'notes_contains', value: '' }])}>{tr('Weitere Bedingung')}</button>
         {rows.length > 1 && <Field label={tr('Es müssen zutreffen')}>{(id) => <select id={id} value={op} onChange={(e) => setOp(e.target.value as 'and' | 'or')}><option value="and">{tr('alle Bedingungen')}</option><option value="or">{tr('mindestens eine')}</option></select>}</Field>}
-        <Field label={tr('Dann ist es')}>{(id) => <select id={id} value={category} onChange={(e) => setCategory(e.target.value)}><option value="">{tr('Kategorie wählen')}</option><CategoryOptions categories={(all ?? []).filter((c) => c.space_id === spaceId)} amount={-1} /></select>}</Field>
+        <Field label={tr('Dann ist es')}>{(id) => <select id={id} value={category} onChange={(e) => setCategory(e.target.value)}><option value="">{tr('Kategorie wählen')}</option><CategoryOptions categories={(all ?? []).filter((c) => c.space_id === spaceId)} amount={-1} chosen={Number(category)} /></select>}</Field>
         <Button look="main" type="submit" disabled={busy || !category || conditions.includes(null)}>{tr('Speichern')}</Button>
       </Form>
     </Dialog>

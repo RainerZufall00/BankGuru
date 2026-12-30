@@ -27,14 +27,14 @@ export function WealthChart() {
   const box = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
   const [at, setAt] = useState<number | null>(null)
-  const ready = !!data
+  const ready = !!data?.points.length
   useEffect(() => {
     if (!box.current) return
     const watch = new ResizeObserver(([e]) => setWidth(e.contentRect.width))
     watch.observe(box.current)
     return () => watch.disconnect()
   }, [ready])
-  if (!data) return null
+  if (!data?.points.length) return null
   const points = data.points
   const last = points[points.length - 1]
   const lines = ticks(Math.min(...points.map((p) => p.total)), Math.max(...points.map((p) => p.total)))

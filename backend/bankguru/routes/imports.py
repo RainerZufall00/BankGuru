@@ -23,11 +23,14 @@ router = APIRouter(prefix="/api")
 
 MAX_BYTES = 100 * 1024 * 1024
 KEEP_SECONDS = 3600
+KEEP_FILES = 5  # per person
 _uploads: dict[str, dict] = {}
 
 
 def _keep(user, kind: str, filename: str, data: bytes) -> str:
-    for token in [t for t, u in _uploads.items() if u["until"] < time.monotonic()]:
+    kept = list(_uploads.items())  # several people may upload at the same time
+    own = [t for t, u in kept if u["user"] == user["id"]]
+    for token in {t for t, u in kept if u["until"] < time.monotonic()} | {*own[: -KEEP_FILES + 1]}:
         _forget(token)
     token = secrets.token_hex(16)
     path = settings.upload_dir / token
@@ -297,6 +300,13 @@ def undo_import(import_id: int, conn: Conn, user: User):
                AND id IN (SELECT transaction_id FROM tx_keys)""",
             (import_id,),
         )
+        # Their other sides count again, except where the user has called them a transfer.
+        gone = "SELECT id FROM transactions WHERE import_id = ?1"
+        single = conn.execute(
+            f"""SELECT id FROM transactions WHERE flow = 'transfer' AND cat_source IS NULL AND id NOT IN ({gone})
+                AND (transfer_id IN ({gone}) OR transfer_account_id IN (SELECT id FROM accounts WHERE import_id = ?1))""",
+            (import_id,),
+        ).fetchall()
         removed = conn.execute("DELETE FROM transactions WHERE import_id = ?", (import_id,)).rowcount
         conn.execute("DELETE FROM rules WHERE import_id = ?", (import_id,))
         conn.execute("DELETE FROM balance_history WHERE import_id = ?", (import_id,))
@@ -307,7 +317,9 @@ def undo_import(import_id: int, conn: Conn, user: User):
         for r in filled:
             depots.rebuild(conn, r["account_id"])
         conn.execute(
-            """UPDATE accounts SET balance = NULL, balance_at = NULL, balance_import_id = NULL
+            """UPDATE accounts SET (balance, balance_at, balance_import_id) =
+                 (SELECT balance, date, import_id FROM balance_history h WHERE h.account_id = accounts.id
+                  ORDER BY date DESC LIMIT 1)
                WHERE balance_import_id = ?""",
             (import_id,),
         )
@@ -317,10 +329,14 @@ def undo_import(import_id: int, conn: Conn, user: User):
                AND id NOT IN (SELECT account_id FROM trades)""",
             (import_id,),
         )
+        engine.categorize(conn, [r["id"] for r in single])
         conn.execute(
             """DELETE FROM categories WHERE import_id = ?
                AND id NOT IN (SELECT category_id FROM transactions WHERE category_id IS NOT NULL)
-               AND id NOT IN (SELECT category_id FROM splits WHERE category_id IS NOT NULL)""",
+               AND id NOT IN (SELECT category_id FROM splits WHERE category_id IS NOT NULL)
+               AND id NOT IN (SELECT category_id FROM shares WHERE category_id IS NOT NULL)
+               AND id NOT IN (SELECT a.value ->> 'value' FROM rules, json_each(actions) a
+                              WHERE a.value ->> 'field' = 'category' AND a.value ->> 'value' IS NOT NULL)""",
             (import_id,),
         )
         conn.execute("UPDATE imports SET undone_at = CURRENT_TIMESTAMP WHERE id = ?", (import_id,))

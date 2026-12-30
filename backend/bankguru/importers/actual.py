@@ -14,12 +14,12 @@ from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 
-from ..categorize import defaults, rules
+from ..categorize import defaults, engine, rules
 from ..categorize.text import strip_masked_iban
 from ..db import tx
-from ..ingest import Booking, same_from_other_source
+from ..ingest import Booking, is_day, same_from_other_source
 from ..texts import tr
-from . import broken_files_as, extras
+from . import BAD_ZIP, broken_files_as, extras
 
 MAX_DB_BYTES = 500 * 1024 * 1024
 # The database stores rule fields under internal names.
@@ -41,7 +41,7 @@ def open_export(data: bytes):
             if entry.file_size > MAX_DB_BYTES:
                 raise ActualError("Der Export ist zu groß.")
             content = z.read(entry)
-    except (zipfile.BadZipFile, RuntimeError):
+    except BAD_ZIP:
         raise ActualError("Das ist keine lesbare ZIP-Datei.") from None
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "db.sqlite"
@@ -67,7 +67,10 @@ def _rows(conn, table: str) -> list[dict]:
 
 
 def _day(number: int) -> str:
-    return f"{number // 10000:04}-{number // 100 % 100:02}-{number % 100:02}"
+    day = f"{number // 10000:04}-{number // 100 % 100:02}-{number % 100:02}"
+    if not is_day(day):
+        raise ValueError("not a day")
+    return day
 
 
 class Export:
@@ -408,15 +411,18 @@ def _transfers(conn, export: Export, new_ids, account_ids, chosen, categories) -
             continue
         # A category on a transfer means: the user wants it counted as spending (money to a depot).
         counted = categories[chosen[t["acct"]]["space_id"]].get(export.category(t.get("category")))
-        conn.execute(
-            """UPDATE transactions SET flow = ?, transfer_account_id = ?, transfer_id = ?,
-                 cat_reason = CASE WHEN ? THEN cat_reason ELSE 'Umbuchung zwischen eigenen Konten' END
-               WHERE id = ?""",
-            (
-                "normal" if counted else "transfer", account_ids.get(target), new_ids.get(t["transferred_id"]),
-                bool(counted), new_ids[t["id"]],
-            ),
-        )  # fmt: skip
+        other = (account_ids.get(target), new_ids.get(t["transferred_id"]))
+        # Joining an account that exists already: what the user has decided here stays.
+        mine = conn.execute("SELECT cat_source FROM transactions WHERE id = ?", (new_ids[t["id"]],)).fetchone()
+        if mine["cat_source"] == "manual":
+            continue
+        if counted:
+            conn.execute(
+                "UPDATE transactions SET transfer_account_id = ?, transfer_id = ? WHERE id = ?",
+                (*other, new_ids[t["id"]]),
+            )
+        else:
+            engine.link_transfer(conn, new_ids[t["id"]], *other)
         count += t["amount"] < 0
     return count
 

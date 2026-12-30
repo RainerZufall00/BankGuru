@@ -38,20 +38,24 @@ private struct ReviewButtons: View {
             if !booking.purpose.isEmpty, booking.purpose != booking.title {
                 Text(booking.purpose).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
             }
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(buttons(idea: idea, server: booking.suggestions)) { c in
-                    Button { sort(c.id) } label: {
-                        if c.id == idea?.id {
-                            Label(c.name, systemImage: "apple.intelligence").accessibilityHint(tr("Vorschlag deines iPhones"))
-                        } else {
-                            Text(c.name)
+            if let twin = booking.duplicate {
+                TwinQuestion(booking: booking, twin: twin)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(buttons(idea: idea, server: booking.suggestions)) { c in
+                        Button { sort(c.id) } label: {
+                            if c.id == idea?.id {
+                                Label(c.name, systemImage: "apple.intelligence").accessibilityHint(tr("Vorschlag deines iPhones"))
+                            } else {
+                                Text(c.name)
+                            }
                         }
                     }
+                    Button(tr("Andere …")) { choosing = true }
                 }
-                Button(tr("Andere …")) { choosing = true }
+                .buttonStyle(ChoiceStyle())
+                .disabled(busy)
             }
-            .buttonStyle(ChoiceStyle())
-            .disabled(busy)
             if let problem { Text(problem).font(.footnote).foregroundStyle(.red) }
         }
         .sheet(isPresented: $choosing) { CategoryPicker(booking: booking) { sort($0) } }
@@ -64,6 +68,42 @@ private struct ReviewButtons: View {
             defer { busy = false }
             do {
                 _ = try await server.sort(booking.id, into: category)
+                store.refresh()
+            } catch {
+                problem = store.check(error)
+            }
+        }
+    }
+}
+
+/// The bank and an import may have brought the same booking: only the user can tell.
+struct TwinQuestion: View {
+    let booking: Booking
+    let twin: Booking.Twin
+    var done: (_ isSame: Bool) -> Void = { _ in }
+    @Environment(Store.self) private var store
+    @State private var busy = false
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(tr("Das könnte derselbe Umsatz sein wie „\(twin.title)“ vom \(Format.fullDay(twin.date)).")).font(.footnote)
+            Button(tr("Ist doppelt")) { answer(true) }
+            Button(tr("Sind zwei")) { answer(false) }
+            if let problem { Text(problem).font(.footnote).foregroundStyle(.red) }
+        }
+        .buttonStyle(ChoiceStyle())
+        .disabled(busy)
+    }
+
+    private func answer(_ isSame: Bool) {
+        guard let server = store.server else { return }
+        Task {
+            busy = true
+            defer { busy = false }
+            do {
+                try await server.answer(duplicate: booking.id, isSame: isSame)
+                done(isSame)
                 store.refresh()
             } catch {
                 problem = store.check(error)

@@ -432,6 +432,60 @@ async function main() {
     await p.getByText('Trade Republic').first().waitFor()
     step('Eigene Datei wieder einlesen, Sicherung zurückspielen')
 
+    // Two purchases a day
+    const rows = Array.from({ length: 460 }, (_, i) => `${new Date(Date.UTC(2024, 0, 1 + (i >> 1))).toISOString().slice(0, 10)},Vereinskasse,Laden Nummer ${i},-${i + 1}.00`)
+    const load = async (name, lines) => {
+      await p.goto(base + '/mehr/import')
+      await p.locator('input[type=file]').nth(3).setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(['date,account,payee,amount', ...lines].join('\n')) })
+      await p.getByText(/Ums[aä]tze? vom/).first().waitFor()
+      await button('Importieren').click()
+      await p.getByText('Import fertig').waitFor()
+    }
+    await load('viele.csv', [...rows, '2024-01-01,Vereinskasse,Clownschule Pinsel,-8.00', '2024-01-01,Vereinskasse,Clownschule Farbe,-9.00'])
+    await p.goto(base + '/umsaetze')
+    await p.getByLabel('Umsätze durchsuchen').fill('Laden Nummer')
+    await p.getByText(/^460 Umsätze, zusammen/).waitFor()
+    for (const shown of [60, 260]) {
+      await p.locator(`.tx tbody tr:nth-child(${shown})`).waitFor()
+      assert.equal(await p.locator('.tx tbody tr').count(), shown)
+      await button('Mehr laden').click()
+    }
+    await p.locator('.tx tbody tr:nth-child(460)').waitFor()
+    assert.equal(await button('Mehr laden').count(), 0)
+    assert.match(await p.locator('.tx tbody tr').first().innerText(), /2024/)
+    step('Lange Liste nachladen')
+
+    await p.getByLabel('Umsätze durchsuchen').fill('Clownschule')
+    await p.locator('.tx tbody tr', { hasText: 'Pinsel' }).click()
+    await p.locator('.detail h2', { hasText: 'Pinsel' }).waitFor()
+    const chosen = p.locator('.detail').getByLabel('Kategorie')
+    await chosen.selectOption({ label: 'Kinder' }).catch(async () => { throw new Error('Kategorien: ' + (await chosen.innerText())) })
+    await p.getByText('Clownschule Pinsel: Kinder').waitFor()
+    await p.goto(base + '/mehr/kategorien')
+    await p.getByRole('button', { name: /^Kinder/ }).first().click()
+    await dialog.getByText('Nicht mehr zur Auswahl anbieten').click()
+    await button('Speichern', dialog).click()
+    await dialog.waitFor({ state: 'detached' })
+    await p.goto(base + '/umsaetze')
+    await p.getByLabel('Umsätze durchsuchen').fill('Clownschule')
+    await p.locator('.tx tbody tr', { hasText: 'Pinsel' }).click()
+    await p.locator('.detail h2', { hasText: 'Pinsel' }).waitFor()
+    assert.equal(await chosen.locator('option:checked').innerText(), 'Kinder')
+    await p.locator('.tx tbody tr', { hasText: 'Farbe' }).click()
+    await p.locator('.detail h2', { hasText: 'Farbe' }).waitFor()
+    assert(!(await chosen.locator('option').allInnerTexts()).includes('Kinder'))
+    step('Ausgeblendete Kategorie bleibt am Umsatz stehen')
+
+    await p.route(/api\/contracts/, (route) => route.fulfill({ json: [null] }))
+    assert.deepEqual(problems, [])
+    await p.goto(base + '/vertraege')
+    await p.getByText('Da ist etwas schiefgelaufen').waitFor()
+    await p.unroute(/api\/contracts/)
+    problems.length = 0 // the browser logs what went wrong
+    await p.getByRole('link', { name: 'Konten' }).first().click()
+    await p.getByText('Bankzugänge').waitFor()
+    step('Ein Fehler auf einer Seite lässt die anderen heil')
+
     assert.deepEqual(problems, [])
   } catch (e) {
     for (const context of browser?.contexts() ?? []) for (const page of context.pages()) {

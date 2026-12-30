@@ -13,6 +13,7 @@ def categories(conn, wanted: list[tuple], space_id: int, import_id: int, rename:
     have = [dict(r) for r in conn.execute("SELECT * FROM categories WHERE space_id = ?", (space_id,))]
     result: dict = {}
     used: set[int] = set()
+    made: dict[tuple[str, str], int] = {}
     for cid, name, kind in wanted:  # same names first, they must not lose their place to a lookalike
         same = next(
             (
@@ -32,11 +33,13 @@ def categories(conn, wanted: list[tuple], space_id: int, import_id: int, rename:
         like = next((h for h in have if key and h["key"] == key and h["id"] not in used), None)
         if like and not rename:
             result[cid] = like["id"]
+        elif twin := made.get((name.lower(), kind)):
+            result[cid] = twin  # Actual allows the same name in two groups
         elif like and like["import_id"] is None and not _in_use(conn, like["id"]):
             conn.execute("UPDATE categories SET name = ? WHERE id = ?", (name, like["id"]))
-            result[cid] = like["id"]
+            made[name.lower(), kind] = result[cid] = like["id"]
         else:
-            result[cid] = conn.execute(
+            made[name.lower(), kind] = result[cid] = conn.execute(
                 """INSERT INTO categories (space_id, name, kind, sort, import_id)
                    VALUES (?, ?, ?, 100, ?)""",
                 (space_id, name, kind, import_id),

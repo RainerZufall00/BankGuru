@@ -10,7 +10,7 @@ from .config import settings
 # Later schema changes are appended here; the position is stored in PRAGMA user_version.
 MIGRATIONS = [
     (Path(__file__).parent / name).read_text()
-    for name in ("schema.sql", "schema2.sql", "schema3.sql", "schema4.sql")
+    for name in ("schema.sql", "schema2.sql", "schema3.sql", "schema4.sql", "schema5.sql")
 ]
 
 

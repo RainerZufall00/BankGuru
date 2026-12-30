@@ -142,7 +142,7 @@ def add(conn, tag, t, user_id: int) -> None:
         if share:
             raise ValueError("Dieser Umsatz ist schon für einen anderen Bereich freigegeben.")
         conn.execute(
-            "INSERT INTO shares VALUES (?, ?, ?, ?)",
+            "INSERT INTO shares (transaction_id, space_id, category_id, user_id, for_tag) VALUES (?, ?, ?, ?, 1)",
             (t["id"], tag["space_id"], _same_category(conn, t["category_id"], tag["space_id"]), user_id),
         )
     if tag["separate"]:
@@ -162,6 +162,16 @@ def _same_category(conn, category_id: int | None, space_id: int) -> int | None:
         (space_id, category_id),
     ).fetchone()
     return row and row["id"]
+
+
+def end_shares(conn, space_id: int) -> None:
+    """What was shared only for a holiday or tag is private again when it is not there any more."""
+    conn.execute(
+        """DELETE FROM shares WHERE space_id = ? AND for_tag = 1 AND NOT EXISTS (
+             SELECT 1 FROM tagged x JOIN tags g ON g.id = x.tag_id
+             WHERE x.transaction_id = shares.transaction_id AND x.skipped = 0 AND g.space_id = shares.space_id)""",
+        (space_id,),
+    )
 
 
 def tidy(conn, tx_id: int) -> None:

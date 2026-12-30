@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import { change, type Category, type Tx, useApi } from './api'
+import { api, change, refresh, type Category, type Tx, useApi } from './api'
 import { count as number, day, eur, fullDay, plural, signed } from './format'
 import { tr } from './i18n'
 import { Button, Link, useAction, useToast } from './ui'
 
-export function CategoryOptions({ categories, amount }: { categories: Category[]; amount: number }) {
+/** chosen: what is selected now; it is offered even when it is hidden, or the field would show another one. */
+export function CategoryOptions({ categories, amount, chosen }: { categories: Category[]; amount: number; chosen?: number | null }) {
   // The likelier side first.
   const sides = amount > 0 ? (['income', 'expense', 'saving'] as const) : (['expense', 'saving', 'income'] as const)
   const label = { expense: tr('Ausgaben'), income: tr('Einnahmen'), saving: tr('Sparen') }
   return sides.map((s) => (
     <optgroup key={s} label={label[s]}>
-      {categories.filter((c) => c.kind === s && !c.hidden).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      {categories.filter((c) => c.kind === s && (!c.hidden || c.id === chosen)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
     </optgroup>
   ))
 }
@@ -37,14 +38,14 @@ export function useDecide() {
   return { busy, decide, always }
 }
 
-export function DuplicateChoice({ tx }: { tx: Tx }) {
+export function DuplicateChoice({ tx, onRemoved }: { tx: Tx; onRemoved?: () => void }) {
   const { busy, run } = useAction()
   const other = tx.duplicate!
   return (
     <div>
       <p>{tr('Das könnte derselbe Umsatz sein wie „{0}“ vom {1}.', other.payee || other.purpose, fullDay(other.date))}</p>
       <div className="chips">
-        <Button look="main" disabled={busy} onClick={() => run(() => change('PATCH', `/transactions/${tx.id}`, { duplicate: true }))}>{tr('Ist doppelt')}</Button>
+        <Button look="main" disabled={busy} onClick={() => run(async () => { await api('PATCH', `/transactions/${tx.id}`, { duplicate: true }); onRemoved?.(); refresh() })}>{tr('Ist doppelt')}</Button>
         <Button disabled={busy} onClick={() => run(() => change('PATCH', `/transactions/${tx.id}`, { duplicate: false }))}>{tr('Sind zwei')}</Button>
       </div>
     </div>

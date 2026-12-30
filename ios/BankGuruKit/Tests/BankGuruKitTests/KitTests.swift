@@ -98,6 +98,21 @@ final class KitTests: XCTestCase {
         XCTAssertNil(SortingQuestion(t, categories: []))
     }
 
+    func testPossibleDuplicate() throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "categories", withExtension: "json", subdirectory: "Fixtures"))
+        let categories = try Server.decoder.decode([BookingCategory].self, from: Data(contentsOf: url))
+        let page = try XCTUnwrap(Bundle.module.url(forResource: "transactions", withExtension: "json", subdirectory: "Fixtures"))
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: page)) as? [String: Any])
+        var items = try XCTUnwrap(json["items"] as? [[String: Any]])
+        items[0]["duplicate"] = ["date": "2026-12-24", "payee": "", "purpose": "Kartenzahlung"]
+        json["items"] = items
+        let bookings = try Server.decoder.decode(BookingPage.self, from: JSONSerialization.data(withJSONObject: json)).items
+        XCTAssertEqual(bookings[0].duplicate?.title, "Kartenzahlung")
+        XCTAssertEqual(bookings[0].place, tr("Doppelt?"))
+        XCTAssertNil(SortingQuestion(bookings[0], categories: categories))
+        XCTAssertNil(bookings[1].duplicate)
+    }
+
     func testNoticesComeOnce() throws {
         let o: Overview = try fixture("overview")
         var notices = Notices()
@@ -127,7 +142,7 @@ final class ServerTests: XCTestCase {
                 let page = try await demo.transactions(space: space)
                 XCTAssertTrue(page.items.allSatisfy { $0.date <= today })
                 let wealth = try await demo.wealth(space: space).points
-                let accounts = try await demo.accounts().filter { space == nil || $0.space == [tr("Privat"), "Family"][space! - 1] }
+                let accounts = try await demo.accounts().filter { space == nil || $0.spaceId == space }
                 XCTAssertEqual(wealth.last?.total, accounts.reduce(0) { $0 + $1.balance }, today)
             }
         }

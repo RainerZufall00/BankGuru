@@ -41,10 +41,9 @@ export function shiftMonth(m: string, by: number): string {
   const n = Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1 + by
   return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`
 }
-export const today = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+const localDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+export const today = () => localDay(new Date())
 
 export function ago(iso: string | null): string {
   if (!iso) return tr('noch nie')
@@ -52,7 +51,7 @@ export function ago(iso: string | null): string {
   if (minutes < 2) return tr('gerade eben')
   if (minutes < 60) return tr('vor {0} Min.', minutes)
   if (minutes < 24 * 60) return tr('vor {0} Std.', Math.round(minutes / 60))
-  return tr('zuletzt {0}', day(new Date(iso).toISOString()))
+  return tr('zuletzt {0}', day(localDay(new Date(iso))))
 }
 
 /** English nouns lose the capital that they have on their own: "3 transactions". */

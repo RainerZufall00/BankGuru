@@ -1,6 +1,10 @@
 """Uses a real export, made with the official Actual package (see fixtures/make_actual_export.cjs)."""
 
+import io
 import json
+import sqlite3
+import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -137,6 +141,38 @@ def test_import_into_existing_account(conn, world):
     count = len(world.txs(giro))
     import_all(conn, world, **link)  # once more by mistake
     assert len(world.txs(giro)) == count
+
+
+def test_joining_an_account_respects_what_was_decided(conn, world):
+    """The transfer to the savings account was already there and sorted by hand."""
+    _, ids, _ = import_all(conn, world)
+    t = next(t for t in world.txs(ids["DKB Giro"]) if t["flow"] == "transfer")
+    giro = world.account(world.anna_space, "Bank")
+    ingest(conn, giro, [Booking(t["date"], t["amount"], t["raw_payee"] or t["payee"], t["purpose"])], "fints")
+    food = world.category(world.anna_space, "Lebensmittel")
+    conn.execute("UPDATE transactions SET category_id = ?, cat_source = 'manual' WHERE account_id = ?", (food, giro))
+    import_all(conn, world, **{"DKB Giro": {"action": "link", "account_id": giro}})
+    [same] = [x for x in world.txs(giro) if (x["date"], x["amount"]) == (t["date"], t["amount"])]
+    assert (same["flow"], same["category"]) == ("normal", "Lebensmittel")
+    assert not [x for x in world.txs() if x["flow"] == "transfer" and x["category_id"]]
+
+
+def test_same_category_name_in_two_groups(conn, world, monkeypatch, tmp_path):
+    with zipfile.ZipFile(io.BytesIO(EXPORT)) as z:
+        content = {i.filename: z.read(i) for i in z.infolist()}
+    path = tmp_path / "db.sqlite"
+    path.write_bytes(content["db.sqlite"])
+    with sqlite3.connect(path) as db:
+        living = "SELECT id FROM categories WHERE tombstone = 0 AND is_income = 0 LIMIT 3"
+        db.execute(f"UPDATE categories SET name = 'Extras' WHERE id IN ({living})")
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name, data in (content | {"db.sqlite": path.read_bytes()}).items():
+            z.writestr(name, data)
+    monkeypatch.setattr(sys.modules[__name__], "EXPORT", out.getvalue())
+    summary, _, _ = import_all(conn, world)
+    assert all(b["actual"] == b["bankguru"] for b in summary["balances"])
+    assert conn.execute("SELECT count(*) FROM categories WHERE name = 'Extras'").fetchone()[0] == 1
 
 
 def test_two_spaces(conn, world):

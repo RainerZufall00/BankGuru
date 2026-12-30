@@ -9,7 +9,7 @@ import logging
 import threading
 import time
 import uuid
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import UTC, date, datetime, timedelta
 
 from .. import depots, security
@@ -182,7 +182,24 @@ def start(connection_id: int, user_id: int, interactive: bool = True, pin: str |
 
 
 def _run(job: Job) -> None:
-    conn = connect()
+    """However it ends, the job is over afterwards; else no other fetch could ever start."""
+    error = "Unerwarteter Fehler beim Abruf."
+    try:
+        with closing(connect()) as conn:
+            error = _attempt(conn, job)
+            if error:
+                conn.execute("UPDATE connections SET last_error = ? WHERE id = ?", (error, job.connection_id))
+    except Exception as e:  # noqa: BLE001
+        log.error("sync failed: %s at %s", type(e).__name__, _where(e))
+    finally:
+        job.message = error or "Fertig"
+        job.prompt = job.pin = job._answer = None
+        job.state = "error" if error else "done"
+        job.finished_at = time.monotonic()
+
+
+def _attempt(conn, job: Job) -> str | None:
+    """Fetches, and returns what the user has to know when it did not work."""
     error = None
     try:
         conn.execute("UPDATE connections SET last_try = ? WHERE id = ?", (now(), job.connection_id))
@@ -192,7 +209,6 @@ def _run(job: Job) -> None:
                auto = CASE WHEN ? THEN 0 ELSE auto END WHERE id = ?""",
             (now(), int(job.approvals > 0), int(job.approvals > 0), job.connection_id),
         )
-        job.message = "Fertig"
     except Cancelled:
         error = "Der Abruf wurde abgebrochen."
     except NeedsUser:
@@ -210,14 +226,7 @@ def _run(job: Job) -> None:
         # Never log the message: it may contain account data.
         log.error("sync failed: %s at %s", type(e).__name__, _where(e))
         error = f"Unerwarteter Fehler beim Abruf ({type(e).__name__})."
-    finally:
-        if error:
-            conn.execute("UPDATE connections SET last_error = ? WHERE id = ?", (error, job.connection_id))
-            job.message = error
-        job.prompt = None
-        job.state = "error" if error else "done"
-        job.finished_at = time.monotonic()
-        conn.close()
+    return error
 
 
 def _where(error: BaseException) -> str:

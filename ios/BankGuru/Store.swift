@@ -35,6 +35,7 @@ final class Store {
     }
 
     func enter(address: URL, token: String) async {
+        ideas.forget()
         Saved(address: address, token: token).store()
         server = Server(address: address, token: token)
         notice = ""
@@ -44,6 +45,7 @@ final class Store {
 
     /// Invented data from inside the app. It is gone when the app is closed.
     func enterDemo() async {
+        ideas.forget()
         server = Server(demoOn: Date())
         notice = ""
         month = Format.month(of: Date())
@@ -56,6 +58,7 @@ final class Store {
         server = nil
         me = nil
         categories = []
+        ideas.forget()
         space = nil
         notice = why
         Saved.delete()

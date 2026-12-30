@@ -414,6 +414,7 @@ def change_space(space_id: int, body: SpaceBody, conn: Conn, user: User):
         )
         conn.execute("DELETE FROM members WHERE space_id = ?", (space_id,))
         conn.executemany("INSERT INTO members VALUES (?, ?)", [(space_id, u) for u in users])
+        _give_everyone_a_space(conn)
     return {"ok": True}
 
 
@@ -426,7 +427,14 @@ def delete_space(space_id: int, conn: Conn, user: User):
         if conn.execute("SELECT count(*) FROM members WHERE user_id = ?", (user["id"],)).fetchone()[0] < 2:
             raise HTTPException(400, "Das ist dein einziger Bereich.")
         conn.execute("DELETE FROM spaces WHERE id = ?", (space_id,))
+        _give_everyone_a_space(conn)
     return {"ok": True}
+
+
+def _give_everyone_a_space(conn) -> None:
+    """Whoever was taken out of their last space starts again with an empty one of their own."""
+    for r in conn.execute("SELECT id FROM users WHERE id NOT IN (SELECT user_id FROM members)").fetchall():
+        _create_space(conn, tr("Privat"), [r["id"]], shared=False)
 
 
 def _known_users(conn, wanted: set[int]) -> list[int]:

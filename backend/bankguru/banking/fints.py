@@ -41,7 +41,7 @@ class Fints(Provider):
         if not product:
             raise BankError(
                 "Für FinTS fehlt die Produkt-ID der Deutschen Kreditwirtschaft. "
-                "Trage sie unter Einstellungen → Bankzugänge ein."
+                "Trage sie ein, wenn du unter „Konten“ eine Bank verbindest."
             )
         if not self.config["url"].startswith("https://") and not settings.allow_insecure_banks:
             raise BankError("Die FinTS-Adresse muss mit https:// beginnen.")

@@ -262,3 +262,47 @@ def test_a_slow_pattern_does_not_stop_everything():
     start = time.monotonic()
     assert not any(rules._match(cond, {"payee": "a" * 40 + "!"}) for _ in range(1000))
     assert time.monotonic() - start < 2
+
+
+NONSENSE = (None, True, 5, -1, 10**400, 1.5, float("nan"), float("inf"), "", "x", "#", "2026-13-01", "2026-W01-1",
+            [], [1], ["x"], [None], [{"a": 1}], {}, {"a": 1}, {"num1": "a", "num2": 3}, {"num1": True, "num2": 3})  # fmt: skip
+
+
+def test_nonsense_is_refused_or_harmless():
+    """Whatever check() lets through must work everywhere afterwards."""
+    fine = {"field": "payee", "op": "contains", "value": "rewe"}
+    set_it = {"op": "set", "field": "category", "value": 1}
+    fields = (*rules.FIELDS, "x", None, ["payee"], {})
+    ops = (*sorted(set().union(*rules.OPS.values())), "x", None, ["is"], {})
+    candidates = [([{"field": f, "op": o, "value": v}], [set_it]) for f in fields for o in ops for v in NONSENSE]
+    candidates += [([fine | {"options": v}], [set_it]) for v in NONSENSE]
+    for op in ("set", "append-notes", "prepend-notes", "set-split-amount", "x", None, {}):
+        for v in NONSENSE:
+            candidates += [([fine], [{"op": op, "field": f, "value": v}]) for f in ("category", "payee", "notes", v)]
+            candidates.append(([fine], [set_it | {"options": v}]))
+            for part in NONSENSE:
+                for method in ("fixed-amount", "fixed-percent", "remainder", part):
+                    options = {"method": method, "splitIndex": part}
+                    candidates.append(([fine], [{"op": op, "field": "category", "value": v, "options": options}]))
+    passed = 0
+    for conditions, actions in candidates:
+        try:
+            r = rule(conditions, actions)
+        except rules.RuleError:
+            continue
+        passed += 1
+        done = rules.apply([r], TX)
+        assert isinstance(done["payee"], str) and isinstance(done["notes"], str)
+        assert all(isinstance(p["amount"], int) for p in done["splits"])
+        assert isinstance(rules.describe(r, {}) + rules.effect(r, {}), str)
+    assert 100 < passed < len(candidates) / 2
+
+
+def test_transfers_are_found_by_their_amount(conn):
+    """Without this index, the import of ten years takes half a minute instead of a second."""
+    seen = []
+    conn.set_trace_callback(seen.append)
+    engine._counterpart(conn, {"id": 1, "amount": -5, "date": "2026-12-01"}, [1, 2])
+    conn.set_trace_callback(None)
+    plan = " ".join(r["detail"] for r in conn.execute("EXPLAIN QUERY PLAN " + seen[-1]))
+    assert "tx_by_amount (account_id=? AND amount=?)" in plan

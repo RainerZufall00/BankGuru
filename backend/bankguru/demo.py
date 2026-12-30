@@ -169,7 +169,7 @@ def fill(today: date | None = None) -> None:
             )
         # Paid with the private card, but meant for the family.
         conn.execute(
-            """INSERT INTO shares SELECT t.id, c.space_id, c.id, ? FROM transactions t, categories c
+            """INSERT INTO shares SELECT t.id, c.space_id, c.id, ?, 0 FROM transactions t, categories c
                WHERE t.payee LIKE 'Spielwaren%' AND c.space_id = ? AND c.key = 'gifts'""",
             (user, spaces["Family"]),
         )
