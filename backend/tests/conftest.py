@@ -12,7 +12,7 @@ def fresh_home(tmp_path):
     settings.scheduler = False
     settings.fints_product_id = "TEST"
     settings.allow_insecure_banks = True
-    security._fernet.cache_clear()
+    security._boxes.cache_clear()
     engine._models.clear()
     db.init()
 

@@ -10,7 +10,11 @@ import threading
 import time
 from functools import cache
 
+from cryptography.exceptions import InvalidTag
 from cryptography.fernet import Fernet, InvalidToken
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.hashes import SHA256
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from .config import settings
 
@@ -77,18 +81,25 @@ def key_path():
     return settings.config_dir / "bankguru.key"
 
 
+AES256 = "2:"  # how it starts; anything else is Fernet (AES-128) from earlier versions
+
+
 @cache
-def _fernet() -> Fernet:
+def _boxes() -> tuple[AESGCM, Fernet]:
+    """Both from the 32 random bytes in the key file, so that it stays valid."""
     path = key_path()
     if not path.exists():
         settings.config_dir.mkdir(parents=True, exist_ok=True)
         with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
             f.write(Fernet.generate_key())
-    return Fernet(path.read_bytes().strip())
+    stored = path.read_bytes().strip()
+    earlier = Fernet(stored)  # checks the length, too
+    key = HKDF(SHA256(), 32, salt=None, info=b"bankguru secrets").derive(base64.urlsafe_b64decode(stored))
+    return AESGCM(key), earlier
 
 
 def read_key() -> bytes:
-    _fernet()  # creates it, if nothing was encrypted yet
+    _boxes()  # creates it, if nothing was encrypted yet
     return key_path().read_bytes().strip()
 
 
@@ -99,20 +110,45 @@ def replace_key(key: bytes) -> None:
     with os.fdopen(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
         f.write(key)
     new.replace(key_path())
-    _fernet.cache_clear()
+    _boxes.cache_clear()
 
 
 def encrypt(value) -> str:
-    return _fernet().encrypt(json.dumps(value).encode()).decode()
+    nonce = os.urandom(12)
+    return AES256 + base64.b64encode(nonce + _boxes()[0].encrypt(nonce, json.dumps(value).encode(), None)).decode()
 
 
 def decrypt(blob: str | None):
     if not blob:
         return None
     try:
-        return json.loads(_fernet().decrypt(blob.encode()))
-    except InvalidToken:
+        box, earlier = _boxes()
+        if not blob.startswith(AES256):
+            return json.loads(earlier.decrypt(blob.encode()))
+        raw = base64.b64decode(blob.removeprefix(AES256))
+        return json.loads(box.decrypt(raw[:12], raw[12:], None))
+    except (InvalidToken, InvalidTag, ValueError):
         raise ValueError(
             "Die gespeicherten Zugangsdaten passen nicht zum Schlüssel in config/bankguru.key. "
             "Stelle den alten Schlüssel wieder her oder gib die Zugangsdaten neu ein."
         ) from None
+
+
+def _renewed(blob: str | None) -> str | None:
+    if not blob or blob.startswith(AES256):
+        return blob
+    try:
+        return encrypt(decrypt(blob))
+    except ValueError:  # the key is lost; whoever uses the login is told
+        return blob
+
+
+def renew(conn) -> None:
+    """Encrypts again what comes from an earlier version."""
+    conn.create_function("renewed", 1, _renewed)
+    conn.execute("UPDATE connections SET secrets = renewed(secrets), state = renewed(state)")
+    conn.execute("UPDATE user_secrets SET value = renewed(value)")
+    conn.execute(
+        """UPDATE settings SET value = json_set(value, '$.secret', renewed(json_extract(value, '$.secret')))
+           WHERE key = 'auto_backup'"""
+    )
