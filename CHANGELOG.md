@@ -6,6 +6,10 @@ Every version says whether it changes the database. If it does, you can only go 
 
 ## [Unreleased]
 
+## [0.4.0] – 2026-12-31
+
+The overview in the browser of a phone. The database does not change, and nothing has to be done when updating. Bank connections are still only tested with imitated banks.
+
 ### Added
 
 - **Months on the phone:** arrows beside the month, or a swipe across the top of the overview, go one month back or forward. A tap on the month still lists all of them.
