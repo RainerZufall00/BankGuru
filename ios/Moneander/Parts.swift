@@ -116,7 +116,14 @@ struct Bar: View {
 
 extension View {
     /// On an iPad a list stays narrow enough for the eye to get from the name to the amount.
-    func readable() -> some View { modifier(Readable()) }
+    /// A large title would then stand at the edge, away from the list.
+    @ViewBuilder func readable() -> some View {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            modifier(Readable()).toolbarTitleDisplayMode(.inline)
+        } else {
+            modifier(Readable())
+        }
+    }
 }
 
 private struct Readable: ViewModifier {

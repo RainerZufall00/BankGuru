@@ -30,9 +30,9 @@ public enum Format {
         tr("Dezember"),
     ]
 
-    public static func month(_ m: String) -> String {
+    public static func month(_ m: String, short: Bool = false) -> String {
         guard let number = Int(m.dropFirst(5).prefix(2)), (1...12).contains(number) else { return m }
-        return "\(months[number - 1]) \(m.prefix(4))"
+        return "\(months[number - 1].prefix(short ? 3 : 20)) \(m.prefix(4))"
     }
 
     public static func shift(month m: String, by: Int) -> String {

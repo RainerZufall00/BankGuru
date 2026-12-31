@@ -88,7 +88,7 @@ final class WalkThrough: XCTestCase {
     @MainActor
     func testPad() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
-        continueAfterFailure = false
+        continueAfterFailure = true  // so that one run shows everything that is wrong
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         XCUIDevice.shared.orientation = .landscapeLeft
         app.launch()
@@ -130,11 +130,11 @@ final class WalkThrough: XCTestCase {
         XCUIDevice.shared.appearance = .light
     }
 
-    /// On an iPad the tabs are at the top, and not every version of iOS calls that a tab bar.
+    /// On an iPad the tabs are at the top when it is held upright, otherwise they are the lines of a sidebar.
     @MainActor
     private func tab(_ name: String) {
-        let there = app.tabBars.buttons[name].firstMatch
-        (there.exists ? there : app.buttons[name].firstMatch).tap()
+        let line = app.cells.matching(NSPredicate(format: "label == %@", name)).firstMatch
+        (line.waitForExistence(timeout: 5) ? line : app.buttons[name].firstMatch).tap()
     }
 
     @MainActor

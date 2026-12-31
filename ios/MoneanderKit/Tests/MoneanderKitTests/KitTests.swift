@@ -91,6 +91,7 @@ final class KitTests: XCTestCase {
         }
         XCTAssertEqual(Format.fullDay("2026-12-04"), "04.12.2026")
         XCTAssertEqual(Format.month("2026-03"), "März 2026")
+        XCTAssertEqual(Format.month("2026-12", short: true), "Dez 2026")
         XCTAssertEqual(Format.shift(month: "2026-01", by: -1), "2025-12")
         XCTAssertEqual(Format.shift(month: "2026-12", by: 1), "2027-01")
     }

@@ -21,7 +21,7 @@ struct OverviewScreen: View {
                     }
                 }
                 .ideas(for: o.review)
-                .toolbar { MonthMenu(first: o.firstMonth, last: o.lastMonth) }
+                .toolbar { MonthMenu(first: o.firstMonth, last: o.lastMonth, short: width == .regular) }
             }
             .toolbar { SpaceMenu() }
             .navigationBarTitleDisplayMode(.inline)
@@ -97,6 +97,7 @@ struct Side: Hashable {
 
 private struct MonthMenu: ToolbarContent {
     let first, last: String?
+    let short: Bool  // On an iPad held upright the tabs are in the same line
     @Environment(Store.self) private var store
 
     private var months: [String] {
@@ -114,7 +115,7 @@ private struct MonthMenu: ToolbarContent {
                     ForEach(months, id: \.self) { Text(Format.month($0)).tag($0) }
                 }
             } label: {
-                MenuTitle(text: Format.month(store.month))
+                MenuTitle(text: Format.month(store.month, short: short))
             }
         }
     }
