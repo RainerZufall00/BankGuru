@@ -134,7 +134,7 @@ function Question({ prompt, answer }: { prompt: Prompt; answer: (value: unknown)
 function ChooseAccounts({ prompt, send }: { prompt: Prompt; send: (v: unknown) => void }) {
   const homes = useHomes()
   const [target, setTarget] = useState<Record<string, string>>(() =>
-    Object.fromEntries(prompt.accounts!.map((a) => [a.external_id, { link: `link:${a.match}`, create: 'new', skip: 'skip' }[a.suggestion]])))
+    Object.fromEntries(prompt.accounts!.map((a) => [a.external_id, { ask: '', link: `link:${a.match}`, create: 'new', skip: 'skip' }[a.suggestion]])))
   const [names, setNames] = useState<Record<string, string>>({})
   const [places, setPlaces] = useState<Record<string, Home>>({})
   const submit = () =>
@@ -150,11 +150,13 @@ function ChooseAccounts({ prompt, send }: { prompt: Prompt; send: (v: unknown) =
       {prompt.accounts!.map((a) => (
         <fieldset key={a.external_id} className="card">
           <legend>{a.name}{a.iban && <span className="muted"> …{a.iban.slice(-4)}</span>}</legend>
-          <select aria-label={tr('Ziel für {0}', a.name)} value={target[a.external_id]} onChange={(e) => setTarget({ ...target, [a.external_id]: e.target.value })}>
+          <select required aria-label={tr('Ziel für {0}', a.name)} value={target[a.external_id]} onChange={(e) => setTarget({ ...target, [a.external_id]: e.target.value })}>
+            {a.suggestion === 'ask' && <option value="" disabled>{tr('Bitte wählen')}</option>}
             <option value="new">{tr('Als neues Konto übernehmen')}</option>
             <KnownAccounts existing={prompt.existing!} />
             <option value="skip">{tr('Nicht übernehmen')}</option>
           </select>
+          {a.suggestion === 'ask' && <p className="hint">{tr('Hast du dieses Konto schon importiert, zum Beispiel aus Actual? Dann wähle es hier aus. Als neues Konto wären die Umsätze doppelt.')}</p>}
           {a.suggestion === 'skip' && <p className="hint">{tr('Dieses Konto rufst du schon über „{0}“ ab.', prompt.existing!.find((e) => e.id === a.match)?.source)}</p>}
           {target[a.external_id] === 'new' && (
             <>

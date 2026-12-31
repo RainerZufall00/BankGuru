@@ -69,7 +69,7 @@ export interface Connection {
 export interface Prompt {
   id: string; kind: 'pin' | 'tan' | 'text' | 'approve' | 'choose' | 'accounts'; text: string; image?: string | null
   options?: { value: string; label: string }[]
-  accounts?: { external_id: string; name: string; kind: Kind; iban: string | null; suggestion: 'create' | 'link' | 'skip'; match: number | null }[]
+  accounts?: { external_id: string; name: string; kind: Kind; iban: string | null; suggestion: 'ask' | 'create' | 'link' | 'skip'; match: number | null }[]
   existing?: { id: number; name: string; space: string; source: string | null }[]
 }
 export interface Job {

@@ -8,7 +8,7 @@ Every version says whether it changes the database. If it does, you can only go 
 
 ## [0.2.0] – 2026-12-31
 
-The first release. It is an early version: **no bank connection has been tested with a real account yet**, only with imitated banks and invented data.
+The first release. It is an early version: moving from Actual Budget has worked with a real export, but **no bank connection has been tested with a real account yet**, only with imitated banks.
 
 ### What it does
 
@@ -24,7 +24,7 @@ The first release. It is an early version: **no bank connection has been tested 
 ### Not tested yet
 
 - Real accounts at DKB, comdirect, Volksbank, Trade Republic and Enable Banking
-- A real export from Actual Budget and real files from the brokers
+- Real files from Trade Republic and finanzen.net zero
 - The image for ARM, for example on a Raspberry Pi: it is built, but has never been started
 
 ### Updating

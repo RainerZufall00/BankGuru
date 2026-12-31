@@ -605,6 +605,7 @@ export const english: Record<string, string> = {
   'Alle Umsätze ziehen mit um.': 'All transactions move along.',
   'Kategorie für {0}': 'Category for {0}',
   'Als neues Konto übernehmen': 'Add as a new account',
+  'Hast du dieses Konto schon importiert, zum Beispiel aus Actual? Dann wähle es hier aus. Als neues Konto wären die Umsätze doppelt.': 'Have you already imported this account, for example from Actual? Then choose it here. As a new account, its transactions would be there twice.',
   'über {0}': 'through {0}',
   '{0} ruft dieses Konto bei der Bank ab und bestimmt, wer es sieht.': '{0} fetches this account from the bank and decides who sees it.',
   'Girokonto, Kreditkarte und Depot': 'Current account, credit card and portfolio',

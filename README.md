@@ -54,6 +54,8 @@ docker exec bankguru python -m bankguru.demo
 
 BankGuru then compares the account balances with Actual. Every import can be undone. Budgets and scheduled transactions are not taken over.
 
+**Connecting the bank afterwards:** when BankGuru asks where the accounts of the bank should go, choose the one from Actual, not a new one. It then only fetches the last week before the end of the import and everything after it. What is already there is recognised by amount, day and text and keeps its category.
+
 ## Connecting a bank
 
 Under "Accounts" → "Connect a bank". BankGuru guides you through it step by step, with the advantages and disadvantages of each way for your bank. If a bank wants your approval for every update, BankGuru only updates at the push of a button, otherwise several times a day by itself.

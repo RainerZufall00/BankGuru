@@ -14,6 +14,7 @@ from fakefints import GIRO, SAVE, FakeBank
 
 from bankguru import security
 from bankguru.banking import comdirect, enablebanking, service
+from bankguru.ingest import Booking, ingest
 
 D1, D2 = (date.today() - timedelta(days=n) for n in (5, 3))
 
@@ -226,6 +227,35 @@ def test_fints_links_existing_account_and_ignores_others(conn, world, bank):
     drive(job, [("choose", "900"), ("accounts", answer)])
     assert job.state == "done" and len(world.txs(mine)) == 3 and world.txs(foreign) == []
     assert drive(service.start(cid, world.anna)) == []  # the ignored ones are not asked again
+
+
+def test_fints_continues_an_account_from_actual(conn, world, bank):
+    """What Actual brought stays as it is, and only what is missing comes from the bank."""
+    mine = world.account(world.anna_space, "DKB Giro")
+    fun = world.category(world.anna_space, "Freizeit & Sport")
+    old = [
+        Booking(str(D1 - timedelta(days=40)), -4000, "Tankstelle", ""),
+        Booking(str(D1 - timedelta(days=1)), -5423, "Rewe", ""),  # typed in by hand, a day earlier
+        Booking(str(D2), -700, "Kiosk", "Eis"),
+    ]
+    ingest(conn, mine, old, "actual")
+    conn.execute("UPDATE transactions SET category_id = ?, cat_source = 'import'", (fun,))
+    conn.execute("UPDATE accounts SET sync_from = ? WHERE id = ?", (str(D2 - timedelta(days=7)), mine))
+    cid = fints(conn, world, bank)
+
+    def answer(prompt):
+        assert [a["suggestion"] for a in prompt["accounts"]] == ["ask", "ask", "create"]  # the last is the depot
+        return {prompt["accounts"][0]["external_id"]: {"action": "link", "account_id": mine}}
+
+    job = service.start(cid, world.anna)
+    drive(job, [("choose", "900"), ("accounts", answer)])
+    assert (job.result["new"], job.result["known"], job.result["unsure"]) == (1, 2, 0)
+    assert bank.ranges[0][1] == f"{D2 - timedelta(days=7):%Y%m%d}"  # not the whole three months
+    assert [(t["amount"], t["category"]) for t in world.txs(mine)] == [
+        (-4000, "Freizeit & Sport"), (-5423, "Freizeit & Sport"), (-700, "Freizeit & Sport"), (350600, "Gehalt"),
+    ]  # fmt: skip
+    assert conn.execute("SELECT iban, balance FROM accounts WHERE id = ?", (mine,)).fetchone()[:] == (GIRO, 123456)
+    assert drive(service.start(cid, world.anna)) == [] and len(world.txs(mine)) == 4
 
 
 # --- comdirect ----------------------------------------------------------------------------
