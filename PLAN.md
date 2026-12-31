@@ -145,16 +145,16 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 
 ## Phasen
 
-**Stand 30.12.2026:** Phase 1 bis 8 sind gebaut und gegen nachgebaute Banken und einen selbst erzeugten Actual-Export getestet. Der Test mit echten Konten (Phase 0) steht aus und entscheidet, was noch angepasst werden muss.
+**Stand 31.12.2026:** Phase 1 bis 8 sind gebaut und gegen nachgebaute Banken getestet. Der Umzug aus Actual hat mit echten Daten geklappt. Der Test mit echten Bankzugängen (Phase 0) steht aus und entscheidet, was noch angepasst werden muss.
 
 **0. Machbarkeit klären** (offen)
 - FinTS-Produkt-ID beantragen und comdirect-API freischalten
 - Enable Banking einrichten und mit DKB, comdirect und Volksbank testen, auch die Rückleitung zu einem Server im Heimnetz
 - Direkte Wege mit den echten Konten testen: DKB (auch Kreditkarte und Depot), comdirect, Volksbank
-- CSV-Exporte von Trade Republic und Zero sowie einen Actual-Export ansehen
+- CSV-Exporte von Trade Republic und Zero ansehen
 - *Fertig, wenn* für jedes Konto feststeht, welcher Weg funktioniert
 
-**1. Nutzbarer Kern** (gebaut, Abgleich mit deinen echten Daten offen)
+**1. Nutzbarer Kern** (gebaut, Actual-Import mit echten Daten bestätigt)
 - Docker-Container, Login, Bereiche im Datenmodell
 - **Actual-Import** mit Regeln und Historie
 - CSV- und CAMT-Import für DKB, comdirect und Volksbank
@@ -206,6 +206,11 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - Jahreskosten auf Wunsch auf ihre Monate verteilen, nur in der Auswertung
 - Eingänge mit eigenen Kategorien, anklickbar wie die Ausgaben
 - Geführtes Verbinden von Banken mit Vor- und Nachteilen, dunkle Ansicht
+
+**9. Vorausschau** (geplant für Version 0.3.0)
+- **Wirklich verfügbar bis Monatsende:** „Noch übrig“ zieht die erkannten Abbuchungen ab, die in diesem Monat noch kommen. Bisher stehen sie nur daneben.
+- **Kündigungsfristen:** Laufzeit und Frist am Vertrag eintragen, rechtzeitig vorher eine Erinnerung im Browser und auf dem iPhone. Aus den Umsätzen lassen sich beide nicht erkennen.
+- **Hinweis bei gestörtem Abruf:** Läuft eine Freigabe ab oder schlägt der automatische Abruf fehl, steht das bisher nur unter „Konten“. Es gehört auf die Übersicht und als Mitteilung aufs iPhone, damit nicht unbemerkt wochenlang Umsätze fehlen.
 
 ## Gibt es das schon?
 
