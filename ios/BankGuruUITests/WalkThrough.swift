@@ -19,6 +19,12 @@ final class WalkThrough: XCTestCase {
         app.buttons["Restaurant & Lieferdienst"].firstMatch.tap()
         let sorted = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Marktstand"])
         wait(for: [sorted], timeout: 10)
+        let goesOn = app.buttons["Weiterlaufen lassen"]
+        for _ in 0..<4 where !(goesOn.exists && goesOn.isHittable) { app.swipeUp() }
+        shot("28-demo-kuendigungsfrist")
+        find(goesOn).tap()
+        let decided = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: goesOn)
+        wait(for: [decided], timeout: 10)
         app.swipeUp()
         shot("22-demo-unten")
         let left = app.staticTexts["Was übrig blieb"]

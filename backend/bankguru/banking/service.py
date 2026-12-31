@@ -32,6 +32,8 @@ PROVIDERS: dict[str, type[Provider]] = {
 }
 ANSWER_SECONDS = 300
 AUTO_EVERY = timedelta(hours=8)  # banks allow about four unattended fetches a day
+EXPIRING_DAYS = 14  # before the end of a permission the user hears about it
+FORGOTTEN_DAYS = 14  # so long without a fetch where only the user can start one
 FIRST_FETCH_DAYS = 89  # beyond 90 days banks usually want an extra approval
 OVERLAP_DAYS = 10
 
@@ -460,6 +462,33 @@ def run_due() -> list[Job]:
         return jobs
     finally:
         conn.close()
+
+
+def problems(conn, user_id: int) -> list[dict]:
+    """What keeps bookings from coming in, before the user notices that weeks are missing.
+
+    kind: expired | expiring | failing | forgotten; days: until it expires or since the last fetch.
+    """
+    result = []
+    for r in conn.execute(
+        """SELECT c.*, max(a.kind != 'depot') AS daily FROM connections c JOIN bank_accounts b ON b.connection_id = c.id
+           JOIN accounts a ON a.id = b.account_id AND a.closed = 0 WHERE c.user_id = ? GROUP BY c.id ORDER BY c.id""",
+        (user_id,),
+    ):
+        # created_at comes from SQLite, without a time zone
+        since = datetime.fromisoformat(r["last_sync"] or r["created_at"] + "+00:00")
+        days = (datetime.now(UTC) - since).days
+        left = (date.fromisoformat(r["valid_until"][:10]) - date.today()).days if r["valid_until"] else None
+        if left is not None and left < EXPIRING_DAYS:
+            kind, days = ("expiring", left) if left >= 0 else ("expired", -left)
+        elif r["auto"] and r["last_error"] and days >= 1:
+            kind = "failing"
+        elif not r["auto"] and r["daily"] and days >= FORGOTTEN_DAYS:
+            kind = "forgotten"
+        else:
+            continue
+        result.append({"id": r["id"], "name": r["name"], "kind": kind, "days": days})
+    return result
 
 
 class Scheduler:

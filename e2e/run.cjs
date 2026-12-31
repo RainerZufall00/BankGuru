@@ -236,6 +236,10 @@ async function main() {
     await shot('spaces')
     step('Regeln, Kategorien, gemeinsamer Bereich')
 
+    const changed = (address, extra) => p.route(address, async (route) => {
+      const answer = await route.fetch()
+      await route.fulfill({ response: answer, json: { ...(await answer.json()), ...extra } })
+    })
     await p.goto(base)
     await p.getByText('Konten und Depots').waitFor()
     await shot('overview')
@@ -269,7 +273,46 @@ async function main() {
     await button('Verteilen').click()
     await p.locator('.contracts button', { hasText: 'verteilt' }).click()
     assert(await dialog.getByLabel(/^Auf die Monate verteilen/).isChecked())
+    const until = new Date()
+    until.setDate(until.getDate() + 40)
+    await dialog.getByLabel(/^Läuft bis/).fill([until.getFullYear(), until.getMonth() + 1, until.getDate()].map((n) => String(n).padStart(2, '0')).join('-'))
+    await dialog.getByLabel(/^Danach/).selectOption({ label: 'verlängert sich um 1 Jahr' })
+    await dialog.getByLabel('Kündigungsfrist').selectOption({ label: '1 Monat' })
+    await shot('term')
     await button('Speichern', dialog).click()
+    await dialog.waitFor({ state: 'detached' })
+    await p.locator('.contracts button', { hasText: 'kündbar bis' }).waitFor()
+    await p.goto(base)
+    const attention = p.locator('.attention')
+    await attention.getByText('Musik').waitFor()
+    await shot('deadline')
+    await button('Weiterlaufen lassen').click()
+    await attention.waitFor({ state: 'detached' })
+    await p.goto(base + '/vertraege')
+    await p.locator('.contracts button', { hasText: 'kündbar bis' }).click()
+    await dialog.getByLabel('Ist schon gekündigt').check()
+    await button('Speichern', dialog).click()
+    await p.locator('.contracts button', { hasText: 'gekündigt zum' }).waitFor()
+    step('Laufzeit eintragen, an die Kündigung erinnert werden, entscheiden')
+
+    // On the last day of a month nothing is still to come, so the answer is made up.
+    const due = { steady: true, transfer: false, next: '2026-12-28' }
+    await changed('**/api/overview*', {
+      earned: 300000, spent: 100000, saved: 0, left: 200000, from_balance: 0,
+      coming: [{ ...due, id: 1, name: 'Hausverwaltung', amount: -90000, counts: -90000 }, { ...due, id: 2, name: 'Tagesgeld', amount: -20000, counts: -20000, transfer: true }],
+      forecast: { now: 200000, income: 0, costs: 110000, free: 90000 },
+      banks: [{ id: 1, name: 'DKB', kind: 'expiring', days: 8 }, { id: 2, name: 'comdirect', kind: 'forgotten', days: 21 }],
+    })
+    await p.goto(base)
+    await p.getByRole('heading', { name: 'Bis Monatsende sind noch 900 € frei' }).waitFor()
+    await p.getByText('Stand heute 2.000 €, es gehen noch etwa 1.100 € ab.').waitFor()
+    await attention.getByText('Die Erlaubnis bei „DKB“ endet in 8 Tagen.').waitFor()
+    await attention.getByText('„comdirect“ wurde seit 21 Tagen nicht abgerufen.').waitFor()
+    await p.locator('.flow-right button', { hasText: 'Geht noch ab' }).click()
+    await p.locator('.columns').getByText('Übertrag: Tagesgeld').first().waitFor()
+    await shot('forecast')
+    await p.unroute('**/api/overview*')
+    step('Was bis Monatsende frei ist, Hinweise zu den Banken')
     await p.goto(base + '/umsaetze')
     await p.getByLabel('Umsätze durchsuchen').fill('spotify')
     await p.locator('.tx tbody tr', { hasText: 'Spotify' }).first().click()
@@ -504,10 +547,6 @@ async function main() {
     await button('Speichern', dialog).click()
     await p.getByText('BankGuru sichert einmal pro Woche.').waitFor()
     assert.equal(await p.getByRole('link', { name: /^Sicherung vom/ }).count(), 1)
-    const changed = (address, extra) => p.route(address, async (route) => {
-      const answer = await route.fetch()
-      await route.fulfill({ response: answer, json: { ...(await answer.json()), ...extra } })
-    })
     await changed('**/api/me', { backup_failed: true })
     await changed('**/api/backup/auto', { failed: { at: '2026-12-31T03:00:00', text: 'Der Ordner fehlt.' } })
     await p.goto(base)

@@ -32,6 +32,17 @@
  },
  {
   "id": 205,
+  "term": {
+   "until": "2027-02-20",
+   "end": "2027-02-20",
+   "deadline": "2027-01-20",
+   "renews": 12,
+   "notice": 1,
+   "unit": "months",
+   "stops": false,
+   "cancelled": false,
+   "remind": true
+  },
   "name": "Huk-coburg",
   "category": "Versicherungen",
   "account": "DKB",

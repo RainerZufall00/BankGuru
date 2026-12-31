@@ -16,6 +16,14 @@ struct OverviewScreen: View {
                         Section { ReviewCard(booking: first, count: o.reviewCount) }
                             .listRowBackground(Color.peach)
                     }
+                    ForEach(o.banks ?? []) { bank in
+                        Section { Label(Format.problem(bank), systemImage: "exclamationmark.triangle") }
+                            .listRowBackground(Color.peach)
+                    }
+                    ForEach(o.deadlines ?? []) { d in
+                        Section { DeadlineCard(deadline: d) }
+                            .listRowBackground(Color.peach)
+                    }
                     if !o.trips.isEmpty {
                         Section {
                             ForEach(o.trips) { t in
@@ -99,13 +107,14 @@ private struct Hero: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).foregroundStyle(.white.opacity(0.85))
-            Text(Format.euro(o.missing > 0 ? o.missing : abs(o.left), whole: true)).font(.system(.largeTitle, weight: .semibold)).monospacedDigit()
+            Text(Format.euro(o.forecast.map { abs($0.free) } ?? (o.missing > 0 ? o.missing : abs(o.left)), whole: true)).font(.system(.largeTitle, weight: .semibold)).monospacedDigit()
             GeometryReader { room in
                 let whole = Double(max(1, max(o.earned, o.spent + max(0, o.saved))))
                 HStack(spacing: 2) {
                     Capsule().fill(Color.mint).frame(width: room.size.width * Double(o.spent) / whole)
                     if o.saved > 0 { Capsule().fill(Color.teal).frame(width: room.size.width * Double(o.saved) / whole) }
-                    if o.left > 0 { Capsule().fill(.white) }
+                    if due > 0 { Capsule().fill(.white.opacity(0.5)).frame(width: room.size.width * Double(due) / whole) }
+                    if o.left > due { Capsule().fill(.white) }
                 }
             }
             .frame(height: 12)
@@ -115,6 +124,7 @@ private struct Hero: View {
                 VStack(alignment: .leading) { legend }
             }
             .font(.footnote)
+            if let f = o.forecast { Text(Format.forecast(f)).font(.footnote).foregroundStyle(.white.opacity(0.85)) }
             if let text = Format.balance(o) { Text(text).font(.footnote).foregroundStyle(.white.opacity(0.85)) }
         }
         .foregroundStyle(.white)
@@ -122,7 +132,11 @@ private struct Hero: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// Of what is left, the part that is still to be paid
+    private var due: Int { min(o.forecast?.costs ?? 0, max(o.left, 0)) }
+
     private var title: String {
+        if let f = o.forecast { return f.free < 0 ? tr("Bis Monatsende fehlen voraussichtlich") : tr("Noch frei bis Monatsende") }
         if o.left < 0 { return tr("Mehr ausgegeben, als hereinkam") }
         if o.missing > 0 { return tr("Mehr ausgegeben und gespart, als hereinkam") }
         return o.month == Format.month(of: Date()) ? tr("Noch übrig") : tr("Übrig geblieben")
@@ -133,6 +147,9 @@ private struct Hero: View {
         Spacer(minLength: 0)
         if o.saved > 0 {
             Label(tr("\(Format.euro(o.saved, whole: true)) gespart"), systemImage: "circle.fill").labelStyle(Dot(color: .teal))
+        }
+        if due > 0 {
+            Label(tr("\(Format.euro(due, whole: true)) gehen noch ab"), systemImage: "circle.fill").labelStyle(Dot(color: .white.opacity(0.5)))
         }
     }
 
@@ -253,11 +270,54 @@ private struct Coming: View {
 
     var body: some View {
         Section(tr("Kommt noch diesen Monat")) {
-            ForEach(due) { d in
-                Line(amount: d.steady ? Format.euro(-d.amount) : tr("etwa \(Format.euro(-d.amount))")) {
+            ForEach(due, id: \.self) { d in
+                Line(amount: d.steady ? Format.signed(d.amount) : tr("etwa \(Format.signed(d.amount))")) {
                     Text(Format.day(d.next)).foregroundStyle(.secondary)
-                    Text(d.name).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(d.title).lineLimit(1)
+                        if let part = d.counts, part != d.amount {
+                            Text(tr("zählt mit \(Format.euro(abs(part)))")).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                 }
+            }
+        }
+    }
+}
+
+/// Cancel in time, or let it go on: the answer ends the reminder.
+private struct DeadlineCard: View {
+    let deadline: Deadline
+    @Environment(Store.self) private var store
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(deadline.name).font(.headline)
+            Text(Format.deadline(deadline))
+            ViewThatFits {
+                HStack { answers }
+                VStack(alignment: .leading) { answers }
+            }
+            .buttonStyle(.bordered)
+            if let problem { Text(problem).foregroundStyle(.red) }
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder private var answers: some View {
+        Button(tr("Ich habe gekündigt")) { decide(true) }
+        Button(tr("Weiterlaufen lassen")) { decide(false) }
+    }
+
+    private func decide(_ cancelled: Bool) {
+        guard let server = store.server else { return }
+        Task {
+            do {
+                try await server.decide(contract: deadline.id, cancelled: cancelled)
+                store.refresh()
+            } catch {
+                problem = store.check(error)
             }
         }
     }

@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
-import { type Account, type Category, type Group, type Overview as Data, type Side, type TripDetail, type Tx, useApi } from '../api'
-import { ago, day, eur, fullDay, monthName, plural, shiftMonth, today } from '../format'
+import { type Account, type Category, change, type Group, type Overview as Data, type Side, type TripDetail, type Tx, useApi } from '../api'
+import { ago, day, eur, fullDay, monthName, plural, renewals, shiftMonth, signed, today } from '../format'
 import { tr } from '../i18n'
 import { CategorySelect, Review } from '../review'
-import { Button, Chevron, Link, Problem, usePhone } from '../ui'
+import { Button, Chevron, Link, Problem, useAction, usePhone } from '../ui'
 import { useView } from '../view'
 
-/** Besides the categories: what is left, and the money that did not come in this month. */
-interface Item extends Group { side: Side | 'left' | 'savings' | 'balance' }
+/** Besides the categories: what is left or still due, and the money that did not come in this month. */
+interface Item extends Group { side: Side | 'left' | 'due' | 'savings' | 'balance' }
 
 // A trip may be named like a category, and an income like an expense.
 const keyOf = (g: Item) => `${g.side}:${g.tag ?? g.name}`
@@ -63,6 +63,7 @@ function Welcome() {
 
 function headline(d: Data): string {
   const whole = (n: number) => eur(n, true)
+  if (d.forecast) return d.forecast.free < 0 ? tr('Bis Monatsende fehlen voraussichtlich {0}', whole(-d.forecast.free)) : tr('Bis Monatsende sind noch {0} frei', whole(d.forecast.free))
   if (!d.earned && !d.spent && !d.saved) return tr('Keine Umsätze im {0}', monthName(d.month))
   if (!d.earned) return tr('{0} ausgegeben, noch nichts eingenommen', whole(d.spent))
   if (d.from_savings) return tr('{0} ausgegeben, davon {1} vom Ersparten', whole(d.spent), whole(d.from_savings))
@@ -71,7 +72,17 @@ function headline(d: Data): string {
   return tr('Von {0} bleiben {1}{2}', whole(d.earned), d.saved > 0 ? tr('nach Sparplänen') + ' ' : '', whole(d.left))
 }
 
+/** How the forecast comes about. */
+function forecastText(d: Data): string {
+  if (!d.forecast) return ''
+  const { now, income, costs } = d.forecast
+  const [a, b, c] = [now, income, costs].map((n) => eur(n, true))
+  if (!income) return tr('Stand heute {0}, es gehen noch etwa {1} ab.', a, c)
+  return costs ? tr('Stand heute {0}, es kommen noch etwa {1} dazu und etwa {2} gehen ab.', a, b, c) : tr('Stand heute {0}, es kommen noch etwa {1} dazu.', a, b)
+}
+
 function compare(g: Item): string {
+  if (g.side === 'due') return tr('Verträge und Daueraufträge')
   if (g.side === 'left') return tr('nach Ausgaben und Sparen')
   if (g.side === 'savings') return tr('zurückgeholt, weil die Einnahmen nicht reichten')
   if (g.side === 'balance') return tr('war vorher schon auf dem Konto')
@@ -195,16 +206,64 @@ function Waiting({ data }: { data: Data }) {
   ))
 }
 
+function ComingRows({ items }: { items: Data['coming'] }) {
+  return (
+    <div className="rows small">
+      {items.map((c) => (
+        <div key={`${c.id}-${c.next}`}>
+          <span className="muted">{day(c.next)}</span>
+          <span className="grow ellipsis">{c.transfer ? tr('Übertrag: {0}', c.name) : c.name}</span>
+          <span className="right num">{!c.steady && tr('etwa') + ' '}{signed(c.amount)}{c.counts !== c.amount && <small>{tr('zählt mit {0}', eur(Math.abs(c.counts)))}</small>}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function Coming({ data }: { data: Data }) {
   if (!data.coming.length) return null
-  const sum = data.coming.reduce((n, c) => n + c.amount, 0)
   return (
     <section>
-      <div className="line"><h2>{tr('Kommt noch diesen Monat')}</h2><span className="muted">{data.coming.every((c) => c.steady) ? '' : tr('etwa') + ' '}{eur(-sum, true)}</span></div>
-      <div className="rows small">
-        {data.coming.map((c) => <div key={c.id}><span className="muted">{day(c.next)}</span><span className="grow ellipsis">{c.name}</span><span className="num">{!c.steady && tr('etwa') + ' '}{eur(-c.amount)}</span></div>)}
-      </div>
+      <h2>{tr('Kommt noch diesen Monat')}</h2>
+      <ComingRows items={data.coming} />
       <Link to="/vertraege">{tr('Alle Verträge')}</Link>
+    </section>
+  )
+}
+
+/** What the user should decide soon: contracts to cancel, and banks that do not deliver any more. */
+function Attention({ data }: { data: Data }) {
+  const { startSync } = useView()
+  const { busy, run } = useAction()
+  const decide = (id: number, cancelled: boolean) => run(() => change('POST', `/contracts/${id}/decision`, { cancelled }))
+  const bankText = (b: Data['banks'][number]) => {
+    const days = plural(b.days, tr('Tag'), tr('Tagen'))
+    if (b.kind === 'expired') return tr('Die Erlaubnis bei „{0}“ ist abgelaufen. Seitdem kommen keine neuen Umsätze.', b.name)
+    if (b.kind === 'expiring') return b.days ? tr('Die Erlaubnis bei „{0}“ endet in {1}. Danach kommen keine neuen Umsätze mehr.', b.name, days) : tr('Die Erlaubnis bei „{0}“ endet heute. Danach kommen keine neuen Umsätze mehr.', b.name)
+    if (b.kind === 'failing') return tr('Der automatische Abruf bei „{0}“ klappt seit {1} nicht.', b.name, days)
+    return tr('„{0}“ wurde seit {1} nicht abgerufen.', b.name, days)
+  }
+  if (!data.banks.length && !data.deadlines.length) return null
+  return (
+    <section className="box warn attention">
+      {data.banks.map((b) => (
+        <div key={`bank-${b.id}`}>
+          <p>{bankText(b)}</p>
+          {b.kind === 'forgotten' ? <div className="actions"><Button onClick={() => startSync(b.id)}>{tr('Jetzt abrufen')}</Button></div> : <p><Link to="/konten">{b.kind === 'failing' ? tr('Ansehen') : tr('Erneuern')}</Link></p>}
+        </div>
+      ))}
+      {data.deadlines.map((d) => (
+        <div key={d.id}>
+          <strong>{d.name}</strong>
+          <p>{d.renews === 1
+            ? tr('Bis {0} kannst du zum {1} kündigen. Danach läuft der Vertrag weiter und ist jeden Monat kündbar.', fullDay(d.deadline), fullDay(d.end))
+            : tr('Bis {0} kannst du kündigen, sonst verlängert sich der Vertrag am {1} um {2}.', fullDay(d.deadline), fullDay(d.end), renewals[d.renews])}</p>
+          <div className="actions">
+            <Button disabled={busy} onClick={() => decide(d.id, true)}>{tr('Ich habe gekündigt')}</Button>
+            <Button disabled={busy} onClick={() => decide(d.id, false)}>{tr('Weiterlaufen lassen')}</Button>
+          </div>
+        </div>
+      ))}
     </section>
   )
 }
@@ -223,7 +282,10 @@ function Large({ data, accounts }: { data: Data; accounts: Account[] }) {
     ...data.expense.map((g) => ({ ...g, side: 'expense' as const })),
     ...data.saving.filter((g) => g.amount > 0).map((g) => ({ ...g, side: 'saving' as const })),
   ]
-  if (data.left > 0) items.push(plain('left', tr('Noch übrig'), data.left))
+  // With an income still to come, what is left now says little about what is free.
+  const due = data.forecast && !data.forecast.income && data.forecast.costs <= data.left ? data.forecast.costs : 0
+  if (due) items.push(plain('due', tr('Geht noch ab'), due))
+  if (data.left > due) items.push(plain('left', due ? tr('Noch frei') : tr('Noch übrig'), data.left - due))
   const from = sources(data)
   const selected = [...items, ...from].find((i) => keyOf(i) === picked) ?? items[0] ?? from[0]
   const pick = (g: Item) => (g.name === REST || g.name === MORE ? setAll([...all, g.name]) : setPicked(keyOf(g)))
@@ -231,7 +293,7 @@ function Large({ data, accounts }: { data: Data; accounts: Account[] }) {
     <main>
       <div className="hero">
         <div className="hero-line">
-          <div><h1>{headline(data)}</h1><p className="hero-text">{balanceText(data)}</p></div>
+          <div><h1>{headline(data)}</h1>{data.forecast && <p className="hero-text">{forecastText(data)}</p>}<p className="hero-text">{balanceText(data)}</p></div>
           <MonthPicker first={data.first_month} last={data.last_month} />
         </div>
         {items.length > 0 && <Flow data={data} items={items} from={from} selected={keyOf(selected)} all={all} pick={pick} />}
@@ -240,10 +302,11 @@ function Large({ data, accounts }: { data: Data; accounts: Account[] }) {
         {selected && (
           <section>
             <div className="line"><h2>{selected.name}</h2><span className="muted">{compare(selected)}</span></div>
-            {selected.side === 'left' ? <p>{tr('Das ist im {0} noch nicht ausgegeben oder gespart.', monthName(month))}</p> : <GroupTable key={keyOf(selected)} group={selected} />}
+            {selected.side === 'due' ? <ComingRows items={data.coming} /> : selected.side === 'left' ? <p>{tr('Das ist im {0} noch nicht ausgegeben oder gespart.', monthName(month))}</p> : <GroupTable key={keyOf(selected)} group={selected} />}
           </section>
         )}
         <div className="stack wide">
+          <Attention data={data} />
           <Review items={data.review} count={data.review_count} />
           <Waiting data={data} />
           <Shifted data={data} />
@@ -258,7 +321,7 @@ function Large({ data, accounts }: { data: Data; accounts: Account[] }) {
 }
 
 // The diagram lies on the dark head of the page, in both views.
-const BASE: Record<Item['side'], string> = { expense: '#8fc4c2', income: '#5f8f93', savings: '#5f8f93', balance: '#5f8f93', saving: '#3f7f86', left: '#f2fbf9' }
+const BASE: Record<Item['side'], string> = { expense: '#8fc4c2', income: '#5f8f93', savings: '#5f8f93', balance: '#5f8f93', saving: '#3f7f86', due: '#bfdad8', left: '#f2fbf9' }
 const CHOSEN = '#ffb088'
 
 function Flow({ data, items, from, selected, all, pick }: { data: Data; items: Item[]; from: Item[]; selected: string; all: string[]; pick: (g: Item) => void }) {
@@ -398,8 +461,9 @@ function AccountList({ accounts }: { accounts: Account[] }) {
 
 function Small({ data, accounts }: { data: Data; accounts: Account[] }) {
   const { me, space, setSpace, month } = useView()
-  const { spent, saved, left } = data
+  const { spent, saved, left, forecast } = data
   const over = left ? 0 : data.from_balance
+  const due = Math.min(forecast?.costs ?? 0, Math.max(left, 0))
   const current = month === today().slice(0, 7)
   return (
     <main>
@@ -411,24 +475,27 @@ function Small({ data, accounts }: { data: Data; accounts: Account[] }) {
           </select>
           <MonthSelect first={data.first_month} last={data.last_month} />
         </div>
-        <h1>{left < 0 ? tr('Mehr ausgegeben als eingenommen') : over ? tr('Mehr ausgegeben und gespart als eingenommen') : current ? tr('Noch übrig') : tr('Übrig geblieben')}</h1>
-        <div className="big">{eur(over || Math.abs(left), true)}</div>
+        <h1>{forecast ? (forecast.free < 0 ? tr('Bis Monatsende fehlen voraussichtlich') : tr('Noch frei bis Monatsende')) : left < 0 ? tr('Mehr ausgegeben als eingenommen') : over ? tr('Mehr ausgegeben und gespart als eingenommen') : current ? tr('Noch übrig') : tr('Übrig geblieben')}</h1>
+        <div className="big">{eur(forecast ? Math.abs(forecast.free) : over || Math.abs(left), true)}</div>
         {spent + saved > 0 && (
           <div className="share" role="img" aria-label={tr('{0} ausgegeben, {1} gespart, {2} übrig', eur(spent, true), eur(saved, true), eur(Math.max(left, 0), true))}>
             {spent > 0 && <div style={{ flexGrow: spent, background: '#8fc4c2' }} />}
             {saved > 0 && <div style={{ flexGrow: saved, background: '#4b8f96' }} />}
-            {left > 0 && <div style={{ flexGrow: left, background: '#ffffff' }} />}
+            {due > 0 && <div className="due" style={{ flexGrow: due }} />}
+            {left > due && <div style={{ flexGrow: left - due, background: '#ffffff' }} />}
           </div>
         )}
         <div className="line legend">
           <span><i style={{ background: '#8fc4c2' }} />{tr('{0} ausgegeben', eur(spent, true))}</span>
           {saved !== 0 && <span><i style={{ background: '#4b8f96' }} />{tr('{0} gespart', eur(saved, true))}</span>}
+          {due > 0 && <span><i className="due" />{tr('{0} gehen noch ab', eur(due, true))}</span>}
         </div>
+        {forecast && <p className="hero-text">{forecastText(data)}</p>}
         {data.from_savings > 0 && <p className="hero-text">{tr('{0} davon hast du vom Ersparten geholt.', eur(data.from_savings, true))}</p>}
         <p className="hero-text">{balanceText(data)}</p>
       </div>
       <Review items={data.review} count={data.review_count} />
-      {data.trips.length > 0 && <div className="page"><Waiting data={data} /></div>}
+      {data.trips.length + data.deadlines.length + data.banks.length > 0 && <div className="page stack"><Attention data={data} /><Waiting data={data} /></div>}
       <section className="page">
         <h2>{tr('Wohin es ging')}</h2>
         {data.compared_months >= 2 && <p className="hint">{tr('Der Strich zeigt deinen normalen Monat.')}</p>}

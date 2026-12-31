@@ -28,7 +28,11 @@ export interface Overview {
   normal_spent: number | null; compared_months: number; first_month: string; last_month: string
   review: Tx[]; review_count: number
   limits: { space_id: number; category_id: number | null; name: string | null; limit: number; spent: number }[]
-  coming: { id: number; name: string; amount: number; steady: boolean; next: string }[]
+  // Only for the current month; counts: what it changes in the month, less than amount when spread
+  coming: { id: number; name: string; amount: number; counts: number; steady: boolean; next: string; transfer: boolean }[]
+  forecast: { now: number; income: number; costs: number; free: number } | null
+  deadlines: { id: number; name: string; space_id: number; deadline: string; end: string; renews: number }[]
+  banks: { id: number; name: string; kind: 'expired' | 'expiring' | 'failing' | 'forgotten'; days: number }[]
   trips: { id: number; name: string; count: number }[]
 }
 /** A holiday or project (separate) or a plain tag. */
@@ -37,10 +41,15 @@ export interface Trip {
   total: number; count: number; first: string | null; last: string | null
 }
 export interface TripDetail extends Trip { categories: { name: string; amount: number }[]; items: Tx[]; suggested: Tx[]; around: Tx[] }
+/** stops: it ends by itself or was cancelled; deadline: the last day to cancel; remind: that is soon */
+export interface Term {
+  until: string; renews: number; notice: number; unit: 'days' | 'weeks' | 'months'; end: string; deadline: string | null
+  stops: boolean; cancelled: boolean; remind: boolean
+}
 export interface Contract {
   id: number; name: string; category: string | null; account: string; space_id: number; amount: number; months: number
   monthly: number; steady: boolean; next: string | null; last: string; count: number; ended: boolean; hidden: boolean; spread: boolean | null
-  change: { before: number; since: string } | null; payments: { date: string; amount: number }[]
+  term: Term | null; change: { before: number; since: string } | null; payments: { date: string; amount: number }[]
 }
 export interface Wealth { points: { date: string; accounts: number; depots: number; total: number }[] }
 export interface Account {

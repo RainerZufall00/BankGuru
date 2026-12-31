@@ -92,7 +92,58 @@
    "spent": 32867
   }
  ],
- "coming": [],
+ "coming": [
+  {
+   "id": 212,
+   "name": "Spotify AB",
+   "amount": -1299,
+   "steady": true,
+   "next": "2026-12-22",
+   "transfer": false,
+   "counts": -1299
+  },
+  {
+   "id": 301,
+   "name": "Autoversicherung",
+   "amount": -48000,
+   "steady": false,
+   "next": "2026-12-28",
+   "transfer": false,
+   "counts": -4000
+  },
+  {
+   "id": 77,
+   "name": "Tagesgeld",
+   "amount": -2000,
+   "steady": true,
+   "next": "2026-12-29",
+   "transfer": true,
+   "counts": -2000
+  }
+ ],
+ "forecast": {
+  "now": 10023,
+  "income": 0,
+  "costs": 7299,
+  "free": 2724
+ },
+ "deadlines": [
+  {
+   "id": 301,
+   "name": "Autoversicherung",
+   "deadline": "2027-01-20",
+   "end": "2027-02-20",
+   "renews": 12
+  }
+ ],
+ "banks": [
+  {
+   "id": 1,
+   "name": "DKB",
+   "kind": "expiring",
+   "days": 8
+  }
+ ],
  "first_month": "2026-06",
  "last_month": "2026-12",
  "review": [

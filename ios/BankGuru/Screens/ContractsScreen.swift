@@ -45,6 +45,9 @@ private struct ContractRow: View {
                 Text(c.name)
                 Text([Format.rhythm(c.months), when, c.category].compactMap { $0 }.joined(separator: ", "))
                     .font(.footnote).foregroundStyle(.secondary)
+                if let term = c.term {
+                    Text(Format.term(term)).font(.footnote).foregroundStyle(term.remind ? Color.above : Color.secondary)
+                }
                 if let change = c.change {
                     let more = c.amount < change.before
                     let since = Format.fullDay(change.since), by = Format.euro(abs(c.amount - change.before))

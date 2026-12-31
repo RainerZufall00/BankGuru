@@ -63,6 +63,7 @@ def test_nothing_of_other_people(anna, ben, conn):  # noqa: F811
         ("POST", "/jobs/{job_id}/answer", "x", {"prompt_id": "x", "value": "x"}),
         ("POST", "/jobs/{job_id}/cancel", "x", None),
         ("PUT", "/contracts/{tx_id}", tx, {"hidden": True}),
+        ("POST", "/contracts/{tx_id}/decision", tx, {"cancelled": True}),
         ("PUT", "/accounts/{account_id}/holdings/{isin}", account, {"price": 1}),
         ("PUT", "/accounts/{account_id}/value", account, {"value": 1}),
         ("DELETE", "/imports/{import_id}", imported, None),

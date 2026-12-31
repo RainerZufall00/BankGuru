@@ -86,4 +86,36 @@ public enum Format {
         return o.month == month(of: now)
             ? tr("Auf deinen Alltagskonten sind jetzt \(all), \(change).") : tr("Am Monatsende waren \(all) auf deinen Alltagskonten, \(change).")
     }
+    /// How the forecast comes about
+    public static func forecast(_ f: Forecast) -> String {
+        let now = euro(f.now, whole: true), income = euro(f.income, whole: true), costs = euro(f.costs, whole: true)
+        if f.income == 0 { return tr("Stand heute \(now), es gehen noch etwa \(costs) ab.") }
+        return f.costs == 0 ? tr("Stand heute \(now), es kommen noch etwa \(income) dazu.")
+            : tr("Stand heute \(now), es kommen noch etwa \(income) dazu und etwa \(costs) gehen ab.")
+    }
+
+    public static func term(_ t: Contract.Term) -> String {
+        if t.cancelled { return tr("gekündigt zum \(fullDay(t.end))") }
+        guard !t.stops, let last = t.deadline else { return tr("endet am \(fullDay(t.end))") }
+        return t.renews == 1 && t.end != t.until ? tr("monatlich kündbar") : tr("kündbar bis \(fullDay(last))")
+    }
+
+    public static func deadline(_ d: Deadline) -> String {
+        let last = fullDay(d.deadline), end = fullDay(d.end)
+        if d.renews == 1 { return tr("Bis \(last) kannst du zum \(end) kündigen. Danach läuft der Vertrag weiter und ist jeden Monat kündbar.") }
+        let more = d.renews % 12 == 0 ? count(d.renews / 12, "Jahr", "Jahre") : count(d.renews, "Monat", "Monate")
+        return tr("Bis \(last) kannst du kündigen, sonst verlängert sich der Vertrag am \(end) um \(more).")
+    }
+
+    /// Renewing a permission needs the browser, a fetch does not.
+    public static func problem(_ b: BankProblem) -> String {
+        let days = count(b.days, "Tag", "Tagen")
+        return switch b.kind {
+        case "expired": tr("Die Erlaubnis bei „\(b.name)“ ist abgelaufen. Erneuere sie im Browser.")
+        case "expiring": b.days == 0 ? tr("Die Erlaubnis bei „\(b.name)“ endet heute. Erneuere sie im Browser.")
+            : tr("Die Erlaubnis bei „\(b.name)“ endet in \(days). Erneuere sie im Browser.")
+        case "failing": tr("Der automatische Abruf bei „\(b.name)“ klappt seit \(days) nicht. Den Grund siehst du im Browser unter „Konten“.")
+        default: tr("„\(b.name)“ wurde seit \(days) nicht abgerufen. Das geht unter „Konten“.")
+        }
+    }
 }

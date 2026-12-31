@@ -244,6 +244,7 @@ ENGLISH = {
     # transactions, categories, portfolios, trips
     "Diesen Vertrag gibt es nicht mehr. Lade die Seite neu.": "This contract no longer exists. Reload the page.",
     "Freigegeben": "Shared",
+    "Anderer Bereich": "Another space",
     "Für diese Position lässt sich kein Kurs eintragen.": "No price can be entered for this position.",
     "Der Wert lässt sich nur bei Depots eintragen, die du von Hand führst.": "The value can only be entered for portfolios that you keep by hand.",
     "Limits gibt es nur für Ausgaben.": "Limits only exist for expenses.",

@@ -7,10 +7,22 @@ from pathlib import Path
 from .categorize.defaults import shown_name
 from .config import settings
 
+# Accounts for daily use, and those where money is put aside
+SPENDING_KINDS = ("giro", "card", "cash")
+SAVING_KINDS = ("savings", "depot")
+
 # Later schema changes are appended here; the position is stored in PRAGMA user_version.
 MIGRATIONS = [
     (Path(__file__).parent / name).read_text()
-    for name in ("schema.sql", "schema2.sql", "schema3.sql", "schema4.sql", "schema5.sql", "schema6.sql")
+    for name in (
+        "schema.sql",
+        "schema2.sql",
+        "schema3.sql",
+        "schema4.sql",
+        "schema5.sql",
+        "schema6.sql",
+        "schema7.sql",
+    )
 ]
 
 

@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
 
 from .. import contracts, spaces, stats, tags
+from ..banking import service
 from ..categorize import defaults, engine, rules
 from ..db import placeholders, tx
 from ..ingest import set_balance
@@ -47,18 +48,30 @@ def overview(conn: Conn, user: User, space: str = "all", month: Month | None = N
     month = month or str(date.today())[:7]
     first, last = stats.month_range(conn, spaces)
     review, count = _review(conn, user, spaces)
-    coming = contracts.coming(conn, spaces) if month == str(date.today())[:7] else []
     found = stats.overview(conn, spaces, month)
-    return found | {
-        "shifted": _items(conn, user, found["shifted"], spaces),
-        "limits": stats.limits(conn, spaces, month),
-        "coming": coming,
-        "trips": tags.running(conn, spaces, space_ids(conn, user)),
-        "first_month": first,
-        "last_month": last,
-        "review": review,
-        "review_count": count,
-    }
+    now = {"coming": [], "forecast": None, "deadlines": [], "banks": []}
+    if month == str(date.today())[:7]:
+        regular = contracts.find(conn, spaces)
+        due = contracts.coming(conn, spaces, regular, space_ids(conn, user))
+        now = {
+            "coming": due,
+            "forecast": contracts.forecast(found, due),
+            "deadlines": contracts.deadlines(regular),
+            "banks": service.problems(conn, user["id"]),
+        }
+    return (
+        found
+        | now
+        | {
+            "shifted": _items(conn, user, found["shifted"], spaces),
+            "limits": stats.limits(conn, spaces, month),
+            "trips": tags.running(conn, spaces, space_ids(conn, user)),
+            "first_month": first,
+            "last_month": last,
+            "review": review,
+            "review_count": count,
+        }
+    )
 
 
 @router.get("/overview/group")

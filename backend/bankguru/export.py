@@ -200,9 +200,9 @@ def as_json(conn, spaces: list[int]) -> bytes:
             for t in _bookings(conn, spaces)
         ],
         "contracts": [
-            c | {"hidden": bool(c["hidden"]), "spread": bool(c["spread"])}
+            c | {"hidden": bool(c["hidden"]), "spread": bool(c["spread"])}  # the term as the user has entered it
             for c in rows(
-                f"""SELECT transaction_id, name, months, hidden, spread FROM contract_choices WHERE transaction_id IN
+                f"""SELECT * FROM contract_choices WHERE transaction_id IN
                     (SELECT id FROM transactions WHERE deleted = 0 AND {in_accounts})"""
             )
         ],

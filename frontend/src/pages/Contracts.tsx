@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { change, type Contract, useApi } from '../api'
-import { day, eur, fullDay, plural, rhythms } from '../format'
+import { change, type Contract, type Term, useApi } from '../api'
+import { day, eur, fullDay, plural, renewals, rhythms } from '../format'
 import { tr } from '../i18n'
 import { Button, Check, Dialog, Field, Form, Link, Problem, useAction } from '../ui'
 import { useView } from '../view'
@@ -23,7 +23,8 @@ export function Contracts() {
         <button key={c.id} type="button" onClick={() => setPicked(c)}>
           <span className="grow">
             <strong>{c.name}</strong>
-            <small>{[rhythms[c.months], c.next ? tr('nächste {0}', day(c.next)) : tr('zuletzt {0}', fullDay(c.last)), c.category, home(c)].filter(Boolean).join(' · ')}</small>
+            <small>{[rhythms[c.months], c.next ? tr('nächste {0}', day(c.next)) : tr('zuletzt {0}', fullDay(c.last)), c.category, home(c), c.term && !c.term.remind && termText(c.term)].filter(Boolean).join(' · ')}</small>
+            {c.term?.remind && <span className="tag open">{termText(c.term)}</span>}{' '}
             {c.spread && <span className="tag">{tr('verteilt')}</span>} {c.change && !c.ended && <span className="tag open">{tr('seit {0} {1} {2}', fullDay(c.change.since), eur(Math.abs(c.amount - c.change.before)), c.amount < c.change.before ? tr('teurer') : tr('günstiger'))}</span>}
           </span>
           <span className="right num">{!c.steady && tr('etwa') + ' '}{eur(Math.abs(c.amount))}{c.months > 1 && <small>{tr('{0} im Monat', eur(Math.abs(c.monthly)))}</small>}</span>
@@ -65,6 +66,52 @@ function SpreadOffer({ found }: { found: Contract[] }) {
   )
 }
 
+function termText(t: Term): string {
+  if (t.cancelled) return tr('gekündigt zum {0}', fullDay(t.end))
+  if (t.stops) return tr('endet am {0}', fullDay(t.end))
+  if (t.renews === 1 && t.end !== t.until) return tr('monatlich kündbar')
+  return tr('kündbar bis {0}', fullDay(t.deadline!))
+}
+
+const NOTICES: Record<string, string> = {
+  '0 days': tr('keine'), '2 weeks': tr('14 Tage'), '4 weeks': tr('4 Wochen'), '1 months': tr('1 Monat'), '6 weeks': tr('6 Wochen'),
+  '2 months': tr('2 Monate'), '3 months': tr('3 Monate'), '6 months': tr('6 Monate'),
+}
+
+type TermInput = Pick<Term, 'until' | 'renews' | 'notice' | 'unit' | 'cancelled'>
+
+/** Runs until when, and until when it can be cancelled: that stands only in the contract. */
+function TermFields({ term, set }: { term: TermInput; set: (t: TermInput) => void }) {
+  return (
+    <>
+      <Field label={tr('Läuft bis')} hint={tr('Das Ende der jetzigen Laufzeit steht in deinem Vertrag. Trag es ein, und BankGuru erinnert dich 30 Tage vor dem letzten Tag zum Kündigen.')}>
+        {(id) => <input id={id} type="date" min="2000-01-01" max="2099-12-31" value={term.until} onChange={(e) => set({ ...term, until: e.target.value })} />}
+      </Field>
+      {term.until && (
+        <>
+          <Field label={tr('Danach')} hint={term.renews > 1 && tr('Bei Verträgen seit März 2022 ist das nur noch selten erlaubt, zum Beispiel bei Versicherungen.')}>{(id) => (
+            <select id={id} value={term.renews} onChange={(e) => set({ ...term, renews: Number(e.target.value) })}>
+              <option value={1}>{tr('läuft weiter, jeden Monat kündbar')}</option>
+              {[3, 6, 12, 24].map((n) => <option key={n} value={n}>{tr('verlängert sich um {0}', renewals[n])}</option>)}
+              <option value={0}>{tr('endet von selbst')}</option>
+            </select>
+          )}</Field>
+          {term.renews > 0 && (
+            <>
+              <Field label={tr('Kündigungsfrist')}>{(id) => (
+                <select id={id} value={`${term.notice} ${term.unit}`} onChange={(e) => { const [n, unit] = e.target.value.split(' '); set({ ...term, notice: Number(n), unit: unit as Term['unit'] }) }}>
+                  {Object.entries(NOTICES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              )}</Field>
+              <Check label={tr('Ist schon gekündigt')} checked={term.cancelled} onChange={(cancelled) => set({ ...term, cancelled })} />
+            </>
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
 export const SpreadCheck = ({ months, amount, on, set }: { months: number; amount: number; on: boolean; set: (v: boolean) => void }) =>
   months > 1 ? <Check checked={on} onChange={set} label={<>{tr('Auf die Monate verteilen')} <small>{tr('In der Übersicht zählen dann jeden Monat etwa {0}.', eur(Math.abs(amount) / months, true))}</small></>} /> : null
 
@@ -73,8 +120,10 @@ function ContractDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
   const [name, setName] = useState(c.name)
   const [months, setMonths] = useState(c.months)
   const [spread, setSpread] = useState(c.spread)
+  const [term, setTerm] = useState<TermInput>(c.term ?? { until: '', renews: c.months >= 6 ? 12 : 1, notice: 1, unit: 'months', cancelled: false })
   const save = (hidden: boolean) => run(async () => {
-    await change('PUT', `/contracts/${c.id}`, { name: name.trim(), months, hidden, spread })
+    const { until, renews, notice, unit, cancelled } = term
+    await change('PUT', `/contracts/${c.id}`, { name: name.trim(), months, hidden, spread, term: until ? { until, renews, notice, unit, cancelled: cancelled && renews > 0 } : null })
     onClose()
   })
   return (
@@ -87,6 +136,7 @@ function ContractDialog({ c, onClose }: { c: Contract; onClose: () => void }) {
         <Field label={tr('Name')}>{(id) => <input id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
         <Field label={tr('Wird gezahlt')}>{(id) => <select id={id} value={months} onChange={(e) => setMonths(Number(e.target.value))}>{Object.entries(rhythms).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
         {c.amount < 0 && <SpreadCheck months={months} amount={c.amount} on={!!spread} set={setSpread} />}
+        {c.amount < 0 && <TermFields term={term} set={setTerm} />}
         <div className="actions">
           <Button look="main" type="submit" disabled={busy}>{c.hidden ? tr('Wieder anzeigen') : tr('Speichern')}</Button>
           {!c.hidden && <button type="button" className="text-button" disabled={busy} onClick={() => save(true)}>{tr('Ist kein Vertrag')}</button>}
