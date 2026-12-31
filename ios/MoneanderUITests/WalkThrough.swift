@@ -34,22 +34,21 @@ final class WalkThrough: XCTestCase {
         // The flow of money turns the screen, although the phone is held upright, and back again.
         flow("52-demo-geldfluss")
         isWide(true)
-        closeFlow()
+        app.buttons["Schließen"].tap()
         isWide(false)
         find(card)
-        // Now the phone gets turned as well.
         flow()
-        XCUIDevice.shared.orientation = .landscapeLeft
-        app.swipeRight()
+        isWide(true)
+        swipeFlow(from: 0.4, to: 0.6)
         isLatest(false)
         shot("53-demo-geldfluss-vormonat")
         let rent = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Miete & Wohnen'")).firstMatch
-        find(rent).swipeLeft()
+        swipeFlow(from: 0.6, to: 0.4)
         isLatest(true)
         back.tap()
+        isLatest(false)
         find(rent).tap()
         find(app.navigationBars["Miete & Wohnen"])
-        XCUIDevice.shared.orientation = .portrait
         isWide(false)
         shot("54-demo-aus-dem-geldfluss")
         app.navigationBars.buttons.firstMatch.tap()
@@ -301,12 +300,11 @@ final class WalkThrough: XCTestCase {
         XCTAssertEqual(app.frame.width > app.frame.height, wanted, line: line)
     }
 
-    /// While the screen is turned but the phone is not, XCTest takes the places on the screen for those of an upright one.
+    /// app.swipeRight() ends up beside the screen while that is turned and the phone is not. Places given like this do not.
     @MainActor
-    private func closeFlow() {
-        let close = app.buttons["Schließen"], place = close.frame
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.height - place.midY, dy: place.midX)).tap()
-        if !close.waitForNonExistence(timeout: 3) { close.tap() }  // in case it has learned that
+    private func swipeFlow(from: Double, to: Double) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.5))
+        start.press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.5)), withVelocity: .fast, thenHoldForDuration: 0)
     }
 
     @MainActor
