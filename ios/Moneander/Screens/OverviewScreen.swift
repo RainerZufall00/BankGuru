@@ -60,10 +60,15 @@ struct OverviewScreen: View {
             VStack(alignment: .leading, spacing: 12) {
                 Hero(o: o)
                 if !o.expense.isEmpty {
-                    Button(tr("Geldfluss anzeigen"), systemImage: "arrow.triangle.branch") { flow(true) }
-                        .buttonStyle(.bordered)
-                        .tint(.white)
-                        .padding(.bottom, 6)
+                    Button { flow(true) } label: {
+                        HStack {  // not a label, whose picture gets the colour of the list
+                            Image(systemName: "arrow.triangle.branch").rotationEffect(.degrees(90)).accessibilityHidden(true)
+                            Text(tr("Geldfluss anzeigen"))
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.white)
+                    .padding(.bottom, 6)
                 }
             }
             .swipes(through: o)

@@ -33,21 +33,24 @@ final class WalkThrough: XCTestCase {
         isLatest(true)
         // The flow of money turns the screen, although the phone is held upright, and back again.
         flow("52-demo-geldfluss")
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        isWide(true)
+        closeFlow()
+        isWide(false)
+        find(card)
+        // Now the phone gets turned as well.
+        flow()
+        XCUIDevice.shared.orientation = .landscapeLeft
         app.swipeRight()
         isLatest(false)
         shot("53-demo-geldfluss-vormonat")
         let rent = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Miete & Wohnen'")).firstMatch
         find(rent).swipeLeft()
         isLatest(true)
-        app.buttons["Schließen"].tap()
-        find(card)
-        XCTAssertLessThan(app.frame.width, app.frame.height)
-        flow()
         back.tap()
         find(rent).tap()
         find(app.navigationBars["Miete & Wohnen"])
-        XCTAssertLessThan(app.frame.width, app.frame.height)
+        XCUIDevice.shared.orientation = .portrait
+        isWide(false)
         shot("54-demo-aus-dem-geldfluss")
         app.navigationBars.buttons.firstMatch.tap()
         find(next).tap()
@@ -290,6 +293,20 @@ final class WalkThrough: XCTestCase {
         shot("14-abmelden")
         app.buttons.matching(identifier: "Abmelden").allElementsBoundByIndex.last { $0.isHittable }?.tap()
         find(app.staticTexts["Adresse deines Servers"])
+    }
+
+    @MainActor
+    private func isWide(_ wanted: Bool, line: UInt = #line) {
+        for _ in 0..<20 where (app.frame.width > app.frame.height) != wanted { usleep(250_000) }
+        XCTAssertEqual(app.frame.width > app.frame.height, wanted, line: line)
+    }
+
+    /// While the screen is turned but the phone is not, XCTest takes the places on the screen for those of an upright one.
+    @MainActor
+    private func closeFlow() {
+        let close = app.buttons["Schließen"], place = close.frame
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.height - place.midY, dy: place.midX)).tap()
+        if !close.waitForNonExistence(timeout: 3) { close.tap() }  // in case it has learned that
     }
 
     @MainActor
