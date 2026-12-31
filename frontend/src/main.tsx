@@ -13,10 +13,10 @@ import { Connect, finishEnable } from './pages/Connect'
 import { Contracts } from './pages/Contracts'
 import { Login } from './pages/Login'
 import { More } from './pages/More'
-import { Overview } from './pages/Overview'
+import { Overview, SpaceSelect } from './pages/Overview'
 import { Transactions } from './pages/Transactions'
 import { SyncDialog } from './sync'
-import { Button, go, Link, Problem, Toasts, usePath, usePhone } from './ui'
+import { Button, go, Link, Problem, Toasts, usePath, usePhone, useSideways } from './ui'
 import { ViewContext } from './view'
 
 /** Without this, one mistake while drawing would leave an empty page. */
@@ -58,6 +58,7 @@ const NAV: [string, string][] = [['/', tr('Übersicht')], ['/umsaetze', tr('Ums�
 function Shell({ signOut }: { signOut: () => void }) {
   const { data: me, error } = useApi<Me>('/me')
   const phone = usePhone()
+  const sideways = useSideways()
   const url = new URL(usePath(), location.origin)
   const [stored, setStored] = useState(() => localStorage.getItem('space') ?? '')
   const [month, setMonth] = useState(today().slice(0, 7))
@@ -94,9 +95,7 @@ function Shell({ signOut }: { signOut: () => void }) {
       )}
       {phone && !home && me.spaces.length > 1 && (
         <div className="phone-top">
-          <select className="quiet-select" aria-label={tr('Bereich')} value={space} onChange={(e) => setSpace(e.target.value)}>
-            {me.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}<option value="all">{tr('Alles')}</option>
-          </select>
+          <SpaceSelect />
         </div>
       )}
       <Guard key={path}>{home ? <Overview />
@@ -107,7 +106,7 @@ function Shell({ signOut }: { signOut: () => void }) {
         : path.startsWith('/mehr') ? <More section={path.split('/')[2] ?? ''} item={path.split('/')[3] ?? ''} signOut={signOut} />
         : path === '/eb' ? <BackFromBank query={url.search} />
         : <main className="page"><h1>{tr('Diese Seite gibt es nicht')}</h1><Link to="/">{tr('Zur Übersicht')}</Link></main>}</Guard>
-      {phone && <nav className="bottom" aria-label={tr('Hauptmenü')}>{links}</nav>}
+      {phone && <nav className={home && sideways ? 'bottom still' : 'bottom'} aria-label={tr('Hauptmenü')}>{links}</nav>}
       {sync && <SyncDialog key={sync.key} start={sync.start} onClose={() => setSync(null)} />}
     </ViewContext>
   )

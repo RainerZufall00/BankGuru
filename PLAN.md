@@ -118,7 +118,7 @@ Bereiche stecken von Anfang an im Datenmodell, weil sie sich nachträglich nur s
 
 **Entschieden** (Stil „Geldfluss“, siehe Mockups):
 - **Startseite am Desktop:** Flussdiagramm von den Einnahmen zu den Kategorien
-- **Startseite am Handy:** kein Flussdiagramm, sondern Restbetrag, offene Umsätze und Kategorien als Balken
+- **Startseite am Handy:** Restbetrag, offene Umsätze und Kategorien als Balken. Das Flussdiagramm liegt hinter einem Knopf und im Querformat, weil es Breite braucht
 - **Umsätze:** Liste mit Suche, Filter und Detailbereich, der jede Kategorie begründet
 - **„Was war das?“:** ungeklärte Umsätze mit einem Tipp einordnen
 

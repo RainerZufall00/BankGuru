@@ -36,15 +36,18 @@ export function Link({ to, ...rest }: { to: string } & AnchorHTMLAttributes<HTML
   )
 }
 
-const phone = matchMedia('(max-width: 760px)')
-export const usePhone = () =>
-  useSyncExternalStore(
-    (f) => {
-      phone.addEventListener('change', f)
-      return () => phone.removeEventListener('change', f)
-    },
-    () => phone.matches,
-  )
+const media = (query: string) => {
+  const list = matchMedia(query)
+  const subscribe = (f: () => void) => {
+    list.addEventListener('change', f)
+    return () => list.removeEventListener('change', f)
+  }
+  return () => useSyncExternalStore(subscribe, () => list.matches)
+}
+// Both are repeated in styles.css. The keyboard makes an upright phone low as well, but not wide.
+const SIDEWAYS = '(orientation: landscape) and (min-width: 560px) and (max-height: 500px) and (pointer: coarse)'
+export const useSideways = media(SIDEWAYS)
+export const usePhone = media(`(max-width: 760px), ${SIDEWAYS}`)
 
 // --- messages -----------------------------------------------------------------------------
 
@@ -121,21 +124,31 @@ export function Check({ label, checked, onChange, disabled }: { label: ReactNode
   )
 }
 
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** Opens the dialog it is put on, and closes it when it goes. */
+export function useModal() {
   const ref = useRef<HTMLDialogElement>(null)
-  const id = useId()
   useEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
     return () => dialog?.close()
   }, [])
+  return ref
+}
+
+export const Close = ({ onClick }: { onClick: () => void }) => (
+  <button type="button" className="icon-button" aria-label={tr('Schließen')} onClick={onClick}>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="2"><path d="m3 3 12 12M15 3 3 15" /></svg>
+  </button>
+)
+
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useModal()
+  const id = useId()
   return (
     <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose() }}>
       <div className="dialog-head">
         <h2 id={id}>{title}</h2>
-        <button type="button" className="icon-button" aria-label={tr('Schließen')} onClick={onClose}>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="2"><path d="m3 3 12 12M15 3 3 15" /></svg>
-        </button>
+        <Close onClick={onClose} />
       </div>
       {children}
     </dialog>

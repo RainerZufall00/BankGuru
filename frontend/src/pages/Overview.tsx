@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react'
+import { type TouchEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { type Account, type Category, change, type Group, type Overview as Data, type Side, type TripDetail, type Tx, useApi } from '../api'
 import { ago, day, eur, fullDay, monthName, plural, renewals, shiftMonth, signed, today } from '../format'
 import { tr } from '../i18n'
 import { CategorySelect, Review } from '../review'
-import { Button, Chevron, Link, Problem, useAction, usePhone } from '../ui'
+import { Button, Chevron, Close, Link, Problem, useAction, useModal, usePhone, useSideways } from '../ui'
 import { useView } from '../view'
 
 /** Besides the categories: what is left or still due, and the money that did not come in this month. */
@@ -37,13 +37,20 @@ export function Overview() {
   const { data, error } = useApi<Data>(`/overview?space=${space}&month=${month}`)
   const { data: accounts } = useApi<Account[]>('/accounts')
   const phone = usePhone()
+  const sideways = useSideways()
+  // Whoever turns the phone wants to see the flow, however far down the page was. The browser first restores the old place.
+  useEffect(() => {
+    if (!sideways) return
+    const timer = setTimeout(() => scrollTo(0, 0), 100)
+    return () => clearTimeout(timer)
+  }, [sideways])
   if (!data || !accounts) return <main className="page"><Problem text={error} /></main>
   if (!accounts.length) return <Welcome />
   const mine = accounts.filter((a) => !a.closed && (space === 'all' || String(a.space_id) === space))
   return (
     <>
       {me.backup_failed && <p className="problem banner">{tr('Die automatische Sicherung klappt gerade nicht.')} <Link to="/mehr/daten">{tr('Ansehen')}</Link></p>}
-      {phone ? <Small data={data} accounts={mine} /> : <Large data={data} accounts={mine} />}
+      {phone && !sideways ? <Small data={data} accounts={mine} /> : <Large data={data} accounts={mine} sideways={sideways} />}
     </>
   )
 }
@@ -147,12 +154,44 @@ function Shifted({ data }: { data: Data }) {
   )
 }
 
-function MonthPicker({ first, last }: { first: string; last: string }) {
+export function SpaceSelect({ strong }: { strong?: boolean }) {
+  const { me, space, setSpace } = useView()
+  return (
+    <select className={strong ? 'quiet-select strong' : 'quiet-select'} aria-label={tr('Bereich')} value={space} onChange={(e) => setSpace(e.target.value)}>
+      {me.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      {me.spaces.length > 1 && <option value="all">{tr('Alles')}</option>}
+    </select>
+  )
+}
+
+/** Swiping goes through the months, too. At the edges of the screen it belongs to the browser. */
+function useSwipe({ first_month: first, last_month: last }: Data, turned = false) {
+  const { month, setMonth } = useView()
+  const from = useRef<{ x: number; y: number } | null>(null)
+  return {
+    onTouchStart: (e: TouchEvent) => {
+      const { clientX: x, clientY: y } = e.touches[0]
+      const [at, end] = turned ? [y, innerHeight] : [x, innerWidth]
+      from.current = e.touches.length === 1 && at > 24 && at < end - 24 ? { x, y } : null
+    },
+    onTouchEnd: (e: TouchEvent) => {
+      if (!from.current) return
+      const right = e.changedTouches[0].clientX - from.current.x
+      const down = e.changedTouches[0].clientY - from.current.y
+      const [x, y] = turned ? [down, right] : [right, down]
+      from.current = null
+      const next = shiftMonth(month, x < 0 ? 1 : -1)
+      if (Math.abs(x) > 60 && Math.abs(x) > 2 * Math.abs(y) && next >= first && next <= last) setMonth(next)
+    },
+  }
+}
+
+function MonthPicker({ first, last, plain }: { first: string; last: string; plain?: boolean }) {
   const { month, setMonth } = useView()
   return (
     <div className="months">
       <button type="button" className="round" aria-label={tr('Vorheriger Monat')} disabled={month <= first} onClick={() => setMonth(shiftMonth(month, -1))}><Chevron dir="left" /></button>
-      <MonthSelect first={first} last={last} />
+      {plain ? <span className="month">{monthName(month)}</span> : <MonthSelect first={first} last={last} />}
       <button type="button" className="round" aria-label={tr('Nächster Monat')} disabled={month >= last} onClick={() => setMonth(shiftMonth(month, 1))}><Chevron dir="right" /></button>
     </div>
   )
@@ -271,11 +310,13 @@ function Attention({ data }: { data: Data }) {
 // --- desktop ------------------------------------------------------------------------------
 
 const MANY = 11
+/** The flow on a phone held sideways is drawn this high, and then stretched to the screen. */
+const LOW = 280
 const REST = tr('Weitere Kategorien')
 const MORE = tr('Weitere Eingänge')
 
-function Large({ data, accounts }: { data: Data; accounts: Account[] }) {
-  const { month } = useView()
+/** What the flow is made of, and what is chosen in it. */
+function useFlow(data: Data) {
   const [picked, setPicked] = useState('')
   const [all, setAll] = useState<string[]>([])
   const items: Item[] = [
@@ -288,19 +329,35 @@ function Large({ data, accounts }: { data: Data; accounts: Account[] }) {
   if (data.left > due) items.push(plain('left', due ? tr('Noch frei') : tr('Noch übrig'), data.left - due))
   const from = sources(data)
   const selected = [...items, ...from].find((i) => keyOf(i) === picked) ?? items[0] ?? from[0]
-  const pick = (g: Item) => (g.name === REST || g.name === MORE ? setAll([...all, g.name]) : setPicked(keyOf(g)))
+  return { items, from, all, selected, unfold: (name: string) => setAll([...all, name]), choose: (g: Item) => setPicked(keyOf(g)) }
+}
+
+/** Also for a phone held sideways: there the flow fills the screen, and everything else follows below. */
+function Large({ data, accounts, sideways }: { data: Data; accounts: Account[]; sideways: boolean }) {
+  const { month } = useView()
+  const swipe = useSwipe(data)
+  const details = useRef<HTMLElement>(null)
+  const { items, from, all, selected, unfold, choose } = useFlow(data)
+  const pick = (g: Item) => {
+    if (g.name === REST || g.name === MORE) return unfold(g.name)
+    choose(g)
+    if (sideways) details.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+  const picker = <MonthPicker first={data.first_month} last={data.last_month} />
   return (
     <main>
-      <div className="hero">
-        <div className="hero-line">
-          <div><h1>{headline(data)}</h1>{data.forecast && <p className="hero-text">{forecastText(data)}</p>}<p className="hero-text">{balanceText(data)}</p></div>
-          <MonthPicker first={data.first_month} last={data.last_month} />
-        </div>
-        {items.length > 0 && <Flow data={data} items={items} from={from} selected={keyOf(selected)} all={all} pick={pick} />}
+      <div className={sideways ? 'hero wide' : 'hero'} {...(sideways && swipe)}>
+        {sideways ? <div className="hero-line"><SpaceSelect strong />{picker}<h1>{headline(data)}</h1></div> : (
+          <div className="hero-line">
+            <div><h1>{headline(data)}</h1>{data.forecast && <p className="hero-text">{forecastText(data)}</p>}<p className="hero-text">{balanceText(data)}</p></div>
+            {picker}
+          </div>
+        )}
+        {items.length > 0 && <Flow data={data} items={items} from={from} selected={keyOf(selected)} all={all} pick={pick} low={sideways} />}
       </div>
       <div className="page columns">
         {selected && (
-          <section>
+          <section ref={details}>
             <div className="line"><h2>{selected.name}</h2><span className="muted">{compare(selected)}</span></div>
             {selected.side === 'due' ? <ComingRows items={data.coming} /> : selected.side === 'left' ? <p>{tr('Das ist im {0} noch nicht ausgegeben oder gespart.', monthName(month))}</p> : <GroupTable key={keyOf(selected)} group={selected} />}
           </section>
@@ -324,13 +381,14 @@ function Large({ data, accounts }: { data: Data; accounts: Account[] }) {
 const BASE: Record<Item['side'], string> = { expense: '#8fc4c2', income: '#5f8f93', savings: '#5f8f93', balance: '#5f8f93', saving: '#3f7f86', due: '#bfdad8', left: '#f2fbf9' }
 const CHOSEN = '#ffb088'
 
-function Flow({ data, items, from, selected, all, pick }: { data: Data; items: Item[]; from: Item[]; selected: string; all: string[]; pick: (g: Item) => void }) {
+function Flow({ data, items, from, selected, all, pick, low }: { data: Data; items: Item[]; from: Item[]; selected: string; all: string[]; pick: (g: Item) => void; low: boolean }) {
+  const many = low ? 8 : MANY
   let shown = items
-  if (!all.includes(REST) && items.length > MANY) {
+  if (!all.includes(REST) && items.length > many) {
     // Small categories would only be hairlines: fold them into one entry.
     const expenses = items.filter((i) => i.side === 'expense')
     const others = items.filter((i) => i.side !== 'expense')
-    const keep = Math.max(MANY - 1 - others.length, 0)
+    const keep = Math.max(many - 1 - others.length, 0)
     const rest = expenses.slice(keep)
     const sum = rest.reduce((n, g) => n + g.amount, 0)
     shown = [...expenses.slice(0, keep), plain('expense', REST, sum), ...others]
@@ -341,17 +399,27 @@ function Flow({ data, items, from, selected, all, pick }: { data: Data; items: I
     incoming.push(plain('income', MORE, rest.reduce((n, g) => n + g.amount, 0)))
   }
   const total = incoming.reduce((n, s) => n + s.amount, 0)
-  const k = 310 / total
-  const right = shown.map((g) => ({ ...g, h: g.amount * k, slot: Math.max(g.amount * k + 8, 32) }))
-  const left = incoming.map((g) => ({ ...g, h: g.amount * k, slot: Math.max(g.amount * k + 8, 56) }))
-  const sum = (list: { slot: number }[]) => list.reduce((n, g) => n + g.slot, 0)
-  const height = Math.max(sum(right), sum(left))
-  const trunkTop = (height - 310) / 2
+  const scale = (k: number) => {
+    const place = (g: Item, least: number) => ({ ...g, h: g.amount * k, slot: Math.max(g.amount * k + (low ? 5 : 8), least) })
+    const right = shown.map((g) => place(g, low ? 30 : 32))
+    const left = incoming.map((g) => place(g, low ? 48 : 56))
+    const sum = (list: { slot: number }[]) => list.reduce((n, g) => n + g.slot, 0)
+    return { right, left, rightSum: sum(right), leftSum: sum(left), height: Math.max(sum(right), sum(left)), body: total * k }
+  }
+  let sized = scale((low ? LOW : 310) / total)
+  if (low) {
+    // Smaller until it fits; with every category unfolded it may become higher than the screen.
+    while (sized.height > LOW && sized.body > 90) sized = scale((sized.body * 0.97) / total)
+    sized.height = Math.max(sized.height, LOW)
+  }
+  const { right, left, rightSum, leftSum, height, body } = sized
+  const trunkTop = (height - body) / 2
+  const part = (y: number) => `${(y / height) * 100}%`
   const ribbon = (x0: number, a: number, x1: number, b: number, h: number) => {
     const m = (x0 + x1) / 2
     return `M${x0} ${a}C${m} ${a} ${m} ${b} ${x1} ${b}V${b + h}C${m} ${b + h} ${m} ${a + h} ${x0} ${a + h}Z`
   }
-  let y = (height - sum(left)) / 2
+  let y = (height - leftSum) / 2
   let trunk = trunkTop
   const leftPaths = left.map((g) => {
     const top = y
@@ -360,7 +428,7 @@ function Flow({ data, items, from, selected, all, pick }: { data: Data; items: I
     trunk += g.h
     return { ...g, d, top }
   })
-  const rightTop = (height - sum(right)) / 2
+  const rightTop = (height - rightSum) / 2
   y = rightTop
   trunk = trunkTop
   const rightPaths = right.map((g) => {
@@ -370,10 +438,10 @@ function Flow({ data, items, from, selected, all, pick }: { data: Data; items: I
     return { ...g, d }
   })
   return (
-    <div className="flow" style={{ height }}>
+    <div className="flow" style={{ height: low ? `calc(var(--room) * ${height / LOW})` : height }}>
       <div className="flow-left">
         {leftPaths.map((g) => (
-          <button key={keyOf(g)} type="button" aria-pressed={keyOf(g) === selected} style={{ top: g.top, height: g.slot }} onClick={() => pick(g)}><span>{g.name}</span><strong>{eur(g.amount, true)}</strong></button>
+          <button key={keyOf(g)} type="button" aria-pressed={keyOf(g) === selected} style={{ top: part(g.top), height: part(g.slot) }} onClick={() => pick(g)}><span>{g.name}</span><strong>{eur(g.amount, true)}</strong></button>
         ))}
       </div>
       <svg role="img" aria-label={tr('Geldfluss: {0} Einnahmen verteilen sich auf {1} Kategorien. Die Beträge stehen daneben.', eur(data.earned, true), data.expense.length)}
@@ -383,11 +451,12 @@ function Flow({ data, items, from, selected, all, pick }: { data: Data; items: I
             <title>{`${g.name}: ${eur(g.amount)}`}</title>
           </path>
         ))}
-        <rect x="252" y={trunkTop} width="10" height="310" fill="#f2fbf9" />
+        <rect x="252" y={trunkTop} width="10" height={body} fill="#f2fbf9" />
       </svg>
-      <div className="flow-right" style={{ paddingTop: rightTop }}>
+      <div className="flow-right">
+        <div style={{ height: part(rightTop) }} />
         {rightPaths.map((g) => (
-          <button key={keyOf(g)} type="button" aria-pressed={keyOf(g) === selected} style={{ height: g.slot }} onClick={() => pick(g)}>
+          <button key={keyOf(g)} type="button" aria-pressed={keyOf(g) === selected} style={{ height: part(g.slot) }} onClick={() => pick(g)}>
             <span className="ellipsis">{g.name}</span><span className="num">{eur(g.amount, true)}</span>
           </button>
         ))}
@@ -459,22 +528,41 @@ function AccountList({ accounts }: { accounts: Account[] }) {
 
 // --- phone --------------------------------------------------------------------------------
 
+/** The flow lying on its side over the whole screen of an upright phone: a web page cannot turn the screen itself. */
+function Turned({ data, onClose }: { data: Data; onClose: (to?: Item) => void }) {
+  const ref = useModal()
+  const swipe = useSwipe(data, true)
+  const { items, from, selected, choose } = useFlow(data)
+  // What the lists below show as well is opened there, for its payments.
+  const pick = (g: Item) => (g.side === 'saving' || g.side === 'due' || g.side === 'left' ? choose(g) : onClose(g))
+  return (
+    <dialog ref={ref} className="turned hero wide" aria-label={tr('Geldfluss')} onCancel={(e) => { e.preventDefault(); onClose() }} {...swipe}>
+      <div className="hero-line"><MonthPicker first={data.first_month} last={data.last_month} plain /><h1>{headline(data)}</h1><Close onClick={() => onClose()} /></div>
+      {items.length > 0 && <Flow data={data} items={items} from={from} selected={keyOf(selected)} all={[]} pick={pick} low />}
+    </dialog>
+  )
+}
+
 function Small({ data, accounts }: { data: Data; accounts: Account[] }) {
-  const { me, space, setSpace, month } = useView()
+  const { month } = useView()
+  const swipe = useSwipe(data)
+  const [turned, setTurned] = useState(false)
+  const [open, setOpen] = useState('')
+  const close = (to?: Item) => {
+    setTurned(false)
+    if (!to) return
+    const all = to.name === REST || to.name === MORE
+    if (!all) setOpen(keyOf(to))
+    document.getElementById(all ? to.side : keyOf(to))?.scrollIntoView()
+  }
   const { spent, saved, left, forecast } = data
   const over = left ? 0 : data.from_balance
   const due = Math.min(forecast?.costs ?? 0, Math.max(left, 0))
   const current = month === today().slice(0, 7)
   return (
     <main>
-      <div className="hero small">
-        <div className="line">
-          <select className="quiet-select strong" aria-label={tr('Bereich')} value={space} onChange={(e) => setSpace(e.target.value)}>
-            {me.spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            {me.spaces.length > 1 && <option value="all">{tr('Alles')}</option>}
-          </select>
-          <MonthSelect first={data.first_month} last={data.last_month} />
-        </div>
+      <div className="hero small" {...swipe}>
+        <div className="hero-line"><SpaceSelect strong /><MonthPicker first={data.first_month} last={data.last_month} /></div>
         <h1>{forecast ? (forecast.free < 0 ? tr('Bis Monatsende fehlen voraussichtlich') : tr('Noch frei bis Monatsende')) : left < 0 ? tr('Mehr ausgegeben als eingenommen') : over ? tr('Mehr ausgegeben und gespart als eingenommen') : current ? tr('Noch übrig') : tr('Übrig geblieben')}</h1>
         <div className="big">{eur(forecast ? Math.abs(forecast.free) : over || Math.abs(left), true)}</div>
         {spent + saved > 0 && (
@@ -493,29 +581,35 @@ function Small({ data, accounts }: { data: Data; accounts: Account[] }) {
         {forecast && <p className="hero-text">{forecastText(data)}</p>}
         {data.from_savings > 0 && <p className="hero-text">{tr('{0} davon hast du vom Ersparten geholt.', eur(data.from_savings, true))}</p>}
         <p className="hero-text">{balanceText(data)}</p>
+        {data.expense.length > 0 && (
+          <button type="button" className="button show-flow" onClick={() => setTurned(true)}>
+            <svg aria-hidden="true" width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 9h4c7 0 6-7 16-7M5 9h16M5 9c7 0 6 7 16 7" /></svg>
+            {tr('Geldfluss anzeigen')}
+          </button>
+        )}
       </div>
+      {turned && <Turned data={data} onClose={close} />}
       <Review items={data.review} count={data.review_count} />
       {data.trips.length + data.deadlines.length + data.banks.length > 0 && <div className="page stack"><Attention data={data} /><Waiting data={data} /></div>}
-      <section className="page">
+      <section className="page" id="expense">
         <h2>{tr('Wohin es ging')}</h2>
         {data.compared_months >= 2 && <p className="hint">{tr('Der Strich zeigt deinen normalen Monat.')}</p>}
         {!data.expense.length && <p>{tr('Im {0} gibt es noch keine Ausgaben.', monthName(month))}</p>}
-        <Bars items={data.expense.map((g) => ({ ...g, side: 'expense' }))} />
+        <Bars items={data.expense.map((g) => ({ ...g, side: 'expense' }))} open={open} setOpen={setOpen} />
       </section>
-      {data.income.length > 0 && <section className="page"><h2>{tr('Woher es kam')}</h2><Bars items={sources(data)} /></section>}
+      {data.income.length > 0 && <section className="page" id="income"><h2>{tr('Woher es kam')}</h2><Bars items={sources(data)} open={open} setOpen={setOpen} /></section>}
       <div className="page stack wide"><Shifted data={data} /><Limits data={data} /><Coming data={data} /><WhatWasLeft data={data} /><AccountList accounts={accounts} /></div>
     </main>
   )
 }
 
 /** Entries as bars, each opens to the bookings behind it. */
-function Bars({ items }: { items: Item[] }) {
-  const [open, setOpen] = useState('')
+function Bars({ items, open, setOpen }: { items: Item[]; open: string; setOpen: (key: string) => void }) {
   const scale = Math.max(...items.map((g) => Math.max(g.amount, g.normal ?? 0)), 1)
   return items.map((g) => {
     const on = open === keyOf(g)
     return (
-      <div key={keyOf(g)} className="bar">
+      <div key={keyOf(g)} id={keyOf(g)} className="bar">
         <button type="button" aria-expanded={on} onClick={() => setOpen(on ? '' : keyOf(g))}>
           <span className="line"><strong>{g.name}</strong><span className="num">{eur(g.amount, true)}</span></span>
           <span className="track" aria-hidden="true">
