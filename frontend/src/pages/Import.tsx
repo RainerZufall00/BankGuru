@@ -3,7 +3,7 @@ import { api, change, type Account, type Kind, useApi } from '../api'
 import { day, eur, fullDay, kinds, plural } from '../format'
 import { tr } from '../i18n'
 import { TargetSelect } from '../sync'
-import { Button, Check, Confirm, Field, Form, Link, useAction } from '../ui'
+import { Button, Check, Confirm, Field, Form, Link, Problem, useAction } from '../ui'
 import { useView } from '../view'
 
 interface Statement { index: number; label: string; iban: string | null; kind: Kind; count: number; trades: number; from: string | null; to: string | null; balance: number | null; suggestion: number | null; categories: number; own_categories: boolean; sample: { date: string; payee: string; amount: number }[] }
@@ -19,6 +19,7 @@ export function Import() {
   const [file, setFile] = useState<{ token: string; statements: Statement[] } | null>(null)
   const [actual, setActual] = useState<ActualPreview | null>(null)
   const [done, setDone] = useState<Done | null>(null)
+  const { data: accounts, error } = useApi<Account[]>('/accounts')
   const { busy, run } = useAction()
   const send = (path: string, picked: File | undefined, use: (data: never) => void) => picked && run(async () => {
     const body = new FormData()
@@ -32,8 +33,10 @@ export function Import() {
     setDone(result)
     scrollTo(0, 0)
   }
-  if (file) return <FileTargets data={file} done={finish} cancel={() => setFile(null)} />
-  if (actual) return <ActualTargets data={actual} done={finish} cancel={() => setActual(null)} />
+  // Without the accounts, the select would show a new one where a known one is chosen.
+  if ((file || actual) && !accounts) return <Problem text={error} />
+  if (file) return <FileTargets data={file} accounts={accounts!} done={finish} cancel={() => setFile(null)} />
+  if (actual) return <ActualTargets data={actual} accounts={accounts!} done={finish} cancel={() => setActual(null)} />
   return (
     <>
       {done && <Report done={done} />}
@@ -92,12 +95,11 @@ function Report({ done }: { done: Done }) {
 }
 
 /** Where a new account goes; the space select also offers existing accounts. */
-function useTargets(start: Record<string, string>) {
-  const { data: accounts } = useApi<Account[]>('/accounts')
+function useTargets(start: Record<string, string>, accounts: Account[]) {
   const [targets, setTargets] = useState(start)
   const [names, setNames] = useState<Record<string, string>>({})
   const [types, setTypes] = useState<Record<string, Kind>>({})
-  const existing = (accounts ?? []).map((a) => ({ id: a.id, name: a.name, space: a.space }))
+  const existing = accounts.map((a) => ({ id: a.id, name: a.name, space: a.space }))
   const target = (key: string, name: string, kind: Kind) => {
     const [action, id] = targets[key].split(':')
     if (action === 'link') return { action, account_id: Number(id) }
@@ -124,10 +126,10 @@ function useHome() {
   return space === 'all' ? me.spaces[0].id : Number(space)
 }
 
-function FileTargets({ data, done, cancel }: { data: { token: string; statements: Statement[] }; done: (d: Done) => void; cancel: () => void }) {
+function FileTargets({ data, accounts, done, cancel }: { data: { token: string; statements: Statement[] }; accounts: Account[]; done: (d: Done) => void; cancel: () => void }) {
   const home = useHome()
   const { busy, run } = useAction()
-  const { target, fields, any } = useTargets(Object.fromEntries(data.statements.map((s) => [s.index, s.suggestion ? `link:${s.suggestion}` : `new:${home}`])))
+  const { target, fields, any } = useTargets(Object.fromEntries(data.statements.map((s) => [s.index, s.suggestion ? `link:${s.suggestion}` : `new:${home}`])), accounts)
   const known = data.statements.reduce((n, s) => n + s.categories, 0)
   const [sort, setSort] = useState(data.statements.some((s) => s.categories > 0 && s.own_categories))
   const nameOf = (s: Statement) => s.label.replace(/ \(CSV\)$/, '')
@@ -150,10 +152,10 @@ function FileTargets({ data, done, cancel }: { data: { token: string; statements
   )
 }
 
-function ActualTargets({ data, done, cancel }: { data: ActualPreview; done: (d: Done) => void; cancel: () => void }) {
+function ActualTargets({ data, accounts, done, cancel }: { data: ActualPreview; accounts: Account[]; done: (d: Done) => void; cancel: () => void }) {
   const home = useHome()
   const { busy, run } = useAction()
-  const { target, fields, any } = useTargets(Object.fromEntries(data.accounts.map((a) => [a.id, `new:${home}`])))
+  const { target, fields, any } = useTargets(Object.fromEntries(data.accounts.map((a) => [a.id, `new:${home}`])), accounts)
   const [off, setOff] = useState<string[]>([])
   const [cutoff, setCutoff] = useState('')
   const save = () => run(async () => done(await change<Done>('POST', '/import/actual/commit', {

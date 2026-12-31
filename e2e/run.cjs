@@ -563,10 +563,16 @@ async function main() {
     await button('Einrichten').waitFor()
     step('Automatische Sicherung')
 
+    // On a slow line, too, the known account is shown from the beginning.
+    await p.route('**/api/accounts', async (route) => {
+      await new Promise((r) => setTimeout(r, 1500))
+      await route.continue()
+    })
     await p.goto(base + '/mehr/import')
     await p.locator('input[type=file]').nth(3).setInputFiles({ name: csvFile.name, mimeType: 'text/csv', buffer: csvFile.data })
     assert(await p.getByLabel(/Kategorien aus der Datei übernehmen/).isChecked())
     assert.match(await p.getByLabel('Ziel für DKB Giro').inputValue(), /^link:/)
+    await p.unroute('**/api/accounts')
     await shot('own-file')
     await button('Importieren').click()
     await p.getByText('Import fertig').waitFor()

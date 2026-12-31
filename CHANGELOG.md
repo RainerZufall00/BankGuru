@@ -12,6 +12,10 @@ Every version says whether it changes the database. If it does, you can only go 
 - **Notice periods:** enter the term of a contract, and BankGuru reminds you 30 days before the last day to cancel, in the browser and on the iPhone.
 - **Banks that stopped delivering:** the overview and the iPhone app tell you when a permission expires, the automatic update fails or an account has not been updated for two weeks.
 
+### Fixed
+
+- When importing a file on a slow connection, the page briefly showed "New account" although the known account was chosen. The import itself went to the right one.
+
 ### Updating
 
 - The database is converted at the start, so make a backup first.
