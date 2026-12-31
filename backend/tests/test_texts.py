@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from bankguru import texts
-from bankguru.app import app
-from bankguru.categorize import defaults, rules
+from moneander import texts
+from moneander.app import app
+from moneander.categorize import defaults, rules
 
 CODE = Path(texts.__file__).parent
 EN = {"Accept-Language": "en-GB,en;q=0.9,de;q=0.8"}
@@ -78,7 +78,7 @@ def test_language_of_a_request(query, header, lang):
 
 @pytest.fixture
 def client():
-    with TestClient(app, headers={"X-Requested-With": "bankguru"}) as c:
+    with TestClient(app, headers={"X-Requested-With": "moneander"}) as c:
         yield c
 
 

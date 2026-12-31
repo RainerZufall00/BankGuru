@@ -1,25 +1,25 @@
-# Everything BankGuru needs. Works as it is, also pasted into Dockhand, Portainer or Dockge.
+# Everything Moneander needs. Works as it is, also pasted into Dockhand, Portainer or Dockge.
 # Nothing has to be changed in here: all settings come from the environment variables of the stack, or from
 # a file .env next to this one. .env.example has all of them, ready to paste. Each one is optional.
 services:
-  bankguru:
-    image: ghcr.io/rainerzufall00/bankguru:latest
-    container_name: bankguru
+  moneander:
+    image: ghcr.io/rainerzufall00/moneander:latest
+    container_name: moneander
     restart: unless-stopped
     ports:
       - "${BIND_ADDRESS:-0.0.0.0}:${HOST_PORT:-8000}:8000"
     environment:
       TZ: ${TZ:-Europe/Berlin}
-      BANKGURU_PUBLIC_URL: ${BANKGURU_PUBLIC_URL:-}
-      BANKGURU_FINTS_PRODUCT_ID: ${BANKGURU_FINTS_PRODUCT_ID:-}
-      BANKGURU_OIDC_ISSUER: ${BANKGURU_OIDC_ISSUER:-}
-      BANKGURU_OIDC_CLIENT_ID: ${BANKGURU_OIDC_CLIENT_ID:-}
-      BANKGURU_OIDC_CLIENT_SECRET: ${BANKGURU_OIDC_CLIENT_SECRET:-}
-      BANKGURU_OIDC_NAME: ${BANKGURU_OIDC_NAME:-}
-      BANKGURU_OIDC_AUTO_CREATE: ${BANKGURU_OIDC_AUTO_CREATE:-0}
-      BANKGURU_PASSWORD_LOGIN: ${BANKGURU_PASSWORD_LOGIN:-1}
-      BANKGURU_TR_APP_VERSION: ${BANKGURU_TR_APP_VERSION:-}
-      BANKGURU_BACKUP_DIR: /backups
+      MONEANDER_PUBLIC_URL: ${MONEANDER_PUBLIC_URL:-}
+      MONEANDER_FINTS_PRODUCT_ID: ${MONEANDER_FINTS_PRODUCT_ID:-}
+      MONEANDER_OIDC_ISSUER: ${MONEANDER_OIDC_ISSUER:-}
+      MONEANDER_OIDC_CLIENT_ID: ${MONEANDER_OIDC_CLIENT_ID:-}
+      MONEANDER_OIDC_CLIENT_SECRET: ${MONEANDER_OIDC_CLIENT_SECRET:-}
+      MONEANDER_OIDC_NAME: ${MONEANDER_OIDC_NAME:-}
+      MONEANDER_OIDC_AUTO_CREATE: ${MONEANDER_OIDC_AUTO_CREATE:-0}
+      MONEANDER_PASSWORD_LOGIN: ${MONEANDER_PASSWORD_LOGIN:-1}
+      MONEANDER_TR_APP_VERSION: ${MONEANDER_TR_APP_VERSION:-}
+      MONEANDER_BACKUP_DIR: /backups
     volumes:
       # Back up both, best with "More" > "Backup and export" in the app.
       - data:/data

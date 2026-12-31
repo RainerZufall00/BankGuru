@@ -1,4 +1,4 @@
-"""Backups that BankGuru makes by itself."""
+"""Backups that Moneander makes by itself."""
 
 import json
 import os
@@ -8,8 +8,8 @@ import pytest
 from test_api import PASSWORD, anna, ben, client  # noqa: F401
 from test_backup import SECRET, move_house, restore, with_bookings
 
-from bankguru import autobackup, security
-from bankguru.config import settings
+from moneander import autobackup, security
+from moneander.config import settings
 
 ON = {"every": 1, "keep": 3, "password": SECRET}
 
@@ -24,7 +24,7 @@ def clock(monkeypatch):
             return cls.moment.astimezone(tz) if tz else cls.moment
 
     monkeypatch.setattr(autobackup, "datetime", Clock)
-    monkeypatch.setattr("bankguru.routes.data.datetime", Clock)
+    monkeypatch.setattr("moneander.routes.data.datetime", Clock)
 
     def at(text):
         Clock.moment = datetime.fromisoformat(text)
@@ -59,12 +59,12 @@ def test_every_week(anna, clock):  # noqa: F811
 def test_only_its_own_files_are_deleted(anna, clock):  # noqa: F811
     folder = settings.backup_dir
     folder.mkdir()
-    others = ["bankguru-2020-01-01.backup", "notes.txt", "bankguru-2020-13-01-030000.backup", "x-2020-01-01-030000.backup"]
+    others = ["moneander-2020-01-01.backup", "notes.txt", "moneander-2020-13-01-030000.backup", "x-2020-01-01-030000.backup"]
     for name in others:
         (folder / name).write_text("mine")
     anna.ok("PUT", "/backup/auto", json=ON | {"keep": 1})
     assert clock("2026-12-31T03:00") == ["12-31 03:00"]
-    assert {f.name for f in folder.iterdir()} == {*others, "bankguru-2026-12-31-030000.backup"}
+    assert {f.name for f in folder.iterdir()} == {*others, "moneander-2026-12-31-030000.backup"}
 
 
 def test_wrong_clock(anna, clock):  # noqa: F811
@@ -131,7 +131,7 @@ def test_only_for_the_admin(anna, ben):  # noqa: F811
             c.fails("PUT", "/backup/auto", status, json=ON)
             c.fails("DELETE", "/backup/auto", status)
             c.fails("GET", f"/backup/files/{file['name']}", status)
-    for name in ("bankguru.sqlite", "..%2Fbankguru.sqlite", "%2e%2e%2fbankguru.sqlite", "bankguru-2000-01-01-000000.backup"):
+    for name in ("moneander.sqlite", "..%2Fmoneander.sqlite", "%2e%2e%2fmoneander.sqlite", "moneander-2000-01-01-000000.backup"):
         assert anna.get(f"/api/backup/files/{name}").status_code == 404
     assert anna.ok("GET", "/backup/auto")["on"] is True
 
@@ -197,7 +197,7 @@ def test_trouble_later_on(anna, ben, clock, conn, blocked, monkeypatch):  # noqa
 
 def test_lost_key(anna, clock):  # noqa: F811
     anna.ok("PUT", "/backup/auto", json=ON)
-    security.key_path().unlink()
+    settings.key_path.unlink()
     security._boxes.cache_clear()
     clock("2026-12-31T03:00")
     assert "Passwort" in anna.ok("GET", "/backup/auto")["failed"]["text"]
@@ -222,7 +222,7 @@ def test_damaged_database_keeps_the_good_backups(anna, clock, conn):  # noqa: F8
 
 
 def test_scheduler_does_both(monkeypatch):
-    from bankguru.banking import service
+    from moneander.banking import service
 
     done = []
     monkeypatch.setattr(service, "run_due", lambda: done.append("banks") or 1 / 0)

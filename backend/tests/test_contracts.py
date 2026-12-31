@@ -2,8 +2,8 @@ from datetime import date, timedelta
 
 import pytest
 
-from bankguru import contracts
-from bankguru.ingest import Booking, ingest
+from moneander import contracts
+from moneander.ingest import Booking, ingest
 
 TODAY = date.today()
 

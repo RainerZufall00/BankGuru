@@ -98,11 +98,11 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   try {
     answer = await fetch('/api' + path, {
       method,
-      headers: { 'X-Requested-With': 'bankguru', 'Accept-Language': lang, ...(body && !form ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { 'X-Requested-With': 'moneander', 'Accept-Language': lang, ...(body && !form ? { 'Content-Type': 'application/json' } : {}) },
       body: form ? body : body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    throw new ApiError(tr('BankGuru ist gerade nicht erreichbar.'), 0)
+    throw new ApiError(tr('Moneander ist gerade nicht erreichbar.'), 0)
   }
   const data = await answer.json().catch(() => ({}))
   if (!answer.ok) {
@@ -116,13 +116,13 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
 export async function download(path: string, body: unknown): Promise<void> {
   const answer = await fetch('/api' + path, {
     method: 'POST',
-    headers: { 'X-Requested-With': 'bankguru', 'Accept-Language': lang, 'Content-Type': 'application/json' },
+    headers: { 'X-Requested-With': 'moneander', 'Accept-Language': lang, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
-  }).catch(() => { throw new ApiError(tr('BankGuru ist gerade nicht erreichbar.'), 0) })
+  }).catch(() => { throw new ApiError(tr('Moneander ist gerade nicht erreichbar.'), 0) })
   if (!answer.ok) throw new ApiError((await answer.json().catch(() => ({}))).detail ?? tr('Fehler {0}', answer.status), answer.status)
   const link = document.createElement('a')
   link.href = URL.createObjectURL(await answer.blob())
-  link.download = /filename="(.+?)"/.exec(answer.headers.get('Content-Disposition') ?? '')?.[1] ?? 'bankguru'
+  link.download = /filename="(.+?)"/.exec(answer.headers.get('Content-Disposition') ?? '')?.[1] ?? 'moneander'
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
 }

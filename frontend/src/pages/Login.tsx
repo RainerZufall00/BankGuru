@@ -44,9 +44,9 @@ export function Login({ first, status, done, restored }: { first: boolean; statu
   return (
     <main className="login">
       <div className="login-card">
-        <strong className="brand">BankGuru</strong>
+        <strong className="brand"><img src="/logo.svg" alt="" />Moneander</strong>
         <h1>{first ? tr('Willkommen') : tr('Anmelden')}</h1>
-        {first && <p>{tr('Lege dein Konto für BankGuru an. Deine Daten bleiben auf diesem Server.')}</p>}
+        {first && <p>{tr('Lege dein Konto für Moneander an. Deine Daten bleiben auf diesem Server.')}</p>}
         {withPassword && <Form onSubmit={submit}>
           <Field label={tr('Name')}>{(id) => <input id={id} autoComplete="username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} />}</Field>
           <Field label={tr('Passwort')} hint={first ? tr('Mindestens 10 Zeichen. Es lässt sich nicht per E-Mail zurücksetzen.') : undefined}>

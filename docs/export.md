@@ -2,7 +2,7 @@
 
 Under "More" → "Backup and export", or with a session cookie from `/api/export/transactions.csv` and `/api/export/all.json`. Both take `space=<id>` or `space=all`, and `lang=de` or `lang=en` for the names of categories that you have not renamed.
 
-You only get what you can see in BankGuru yourself. Column and field names stay the same in later versions, new ones may be added.
+You only get what you can see in Moneander yourself. Column and field names stay the same in later versions, new ones may be added. One exception: up to version 0.4, when the app was called BankGuru, `moneander_id` was `bankguru_id`, and the format of the JSON file was `bankguru-export`.
 
 ## transactions.csv
 
@@ -24,7 +24,7 @@ UTF-8 with a byte order mark, comma between columns, dates like `2026-12-04`, am
 | `account_iban`, `counter_iban` | IBAN of the account and of the other side |
 | `transfer_account` | the other account of a transfer |
 | `booking_text` | kind of booking as the bank calls it |
-| `bankguru_id` | the same for all parts of a split transaction |
+| `moneander_id` | the same for all parts of a split transaction |
 
 Texts that start with `=`, `+`, `-` or `@` get a `'` in front, because spreadsheets would run them as formulas.
 
@@ -32,7 +32,7 @@ With `style=excel` the file has German headings, semicolons and decimal commas, 
 
 ## all.json
 
-One object with `format` (`bankguru-export`), `version` (`1`), `created_at`, `created_by` and these lists. Amounts are numbers in euros, dates are texts like `2026-12-04`, and fields ending in `_id` point to an `id` in another list.
+One object with `format` (`moneander-export`), `version` (`1`), `created_at`, `created_by` and these lists. Amounts are numbers in euros, dates are texts like `2026-12-04`, and fields ending in `_id` point to an `id` in another list.
 
 | List | Content |
 |---|---|

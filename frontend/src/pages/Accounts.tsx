@@ -41,7 +41,7 @@ export function Accounts() {
       </div>
       <section>
         <div className="line"><h2>{tr('Bankzugänge')}</h2><Button look="main" onClick={() => go('/konten/verbinden')}>{tr('Bank verbinden')}</Button></div>
-        {!connections.length && <p>{tr('Noch keine Bank verbunden. BankGuru liest nur Umsätze und Kontostände, Überweisungen sind nicht möglich.')}</p>}
+        {!connections.length && <p>{tr('Noch keine Bank verbunden. Moneander liest nur Umsätze und Kontostände, Überweisungen sind nicht möglich.')}</p>}
         <div className="stack">
           {connections.map((c) => <ConnectionCard key={c.id} c={c} sync={() => startSync(c.id)} renew={() => setRenew(c)} />)}
         </div>
@@ -188,7 +188,7 @@ function ConnectionCard({ c, sync, renew }: { c: Connection; sync: () => void; r
       {dialog === 'pin' && (
         <Dialog title={tr('PIN speichern')} onClose={() => setDialog('')}>
           <Form onSubmit={() => run(async () => { await change('PATCH', `/connections/${c.id}`, { pin, ...(c.needs_approval === false && c.provider === 'fints' ? { auto: true } : {}) }); setPin(''); setDialog('') })}>
-            <p>{tr('Die PIN wird verschlüsselt auf deinem Server abgelegt. {0}', c.needs_approval === false && tr('Danach ruft BankGuru dieses Konto mehrmals am Tag selbst ab.'))}</p>
+            <p>{tr('Die PIN wird verschlüsselt auf deinem Server abgelegt. {0}', c.needs_approval === false && tr('Danach ruft Moneander dieses Konto mehrmals am Tag selbst ab.'))}</p>
             <Field label="PIN">{(id) => <input id={id} type="password" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} />}</Field>
             <Button look="main" type="submit" disabled={busy || !pin}>{tr('Speichern')}</Button>
           </Form>

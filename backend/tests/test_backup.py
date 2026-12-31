@@ -7,9 +7,9 @@ import sys
 import pytest
 from test_api import HEADERS, PASSWORD, account, anna, ben, client  # noqa: F401
 
-from bankguru import backup, db, security
-from bankguru.banking import service
-from bankguru.config import settings
+from moneander import backup, db, security
+from moneander.banking import service
+from moneander.config import settings
 
 SECRET = "ein langes Kennwort"
 
@@ -54,7 +54,7 @@ def rebuilt(data, change):
         old = settings.data_dir, settings.config_dir
         settings.data_dir, settings.config_dir = Path(folder), Path(folder)
         security._boxes.cache_clear()
-        (Path(folder) / "bankguru.key").write_bytes(key)
+        (Path(folder) / "moneander.key").write_bytes(key)
         try:
             return backup.create(SECRET)
         finally:
@@ -157,8 +157,8 @@ def test_from_an_older_version(anna, tmp_path):  # noqa: F811
         conn.close()
         packed = io.BytesIO()
         with zipfile.ZipFile(packed, "w") as z:
-            z.write(old, "bankguru.sqlite")
-            z.writestr("bankguru.key", security.read_key())
+            z.write(old, "moneander.sqlite")
+            z.writestr("moneander.key", security.read_key())
         salt, nonce = os.urandom(16), os.urandom(12)
         box = AESGCM(security.file_key(SECRET, salt)).encrypt(nonce, packed.getvalue(), backup.MAGIC)
         backup.restore(backup.MAGIC + salt + nonce + box, SECRET)
@@ -189,24 +189,24 @@ def test_large_file_on_an_empty_server(tmp_path):
 
 def test_command_line(anna, tmp_path):  # noqa: F811
     env = {
-        "BANKGURU_DATA_DIR": str(settings.data_dir), "BANKGURU_CONFIG_DIR": str(settings.config_dir),
-        "BANKGURU_BACKUP_PASSWORD": SECRET,
+        "MONEANDER_DATA_DIR": str(settings.data_dir), "MONEANDER_CONFIG_DIR": str(settings.config_dir),
+        "MONEANDER_BACKUP_PASSWORD": SECRET,
     }  # fmt: skip
 
     def run(*args):
-        return subprocess.run([sys.executable, "-m", "bankguru.backup", *args], check=False, env=env, capture_output=True)
+        return subprocess.run([sys.executable, "-m", "moneander.backup", *args], check=False, env=env, capture_output=True)
 
     made = run("create", "-")
     assert made.returncode == 0, made.stderr
     (tmp_path / "x.backup").write_bytes(made.stdout)
     assert run("create", str(tmp_path / "y.backup")).returncode == 0
     assert run("unpack", str(tmp_path / "x.backup"), str(tmp_path / "out")).returncode == 0
-    assert sqlite3.connect(tmp_path / "out/bankguru.sqlite").execute("SELECT username FROM users").fetchone() == ("Anna",)
-    assert (tmp_path / "out/bankguru.key").read_bytes() == security.read_key()
+    assert sqlite3.connect(tmp_path / "out/moneander.sqlite").execute("SELECT username FROM users").fetchone() == ("Anna",)
+    assert (tmp_path / "out/moneander.key").read_bytes() == security.read_key()
     assert {f.stat().st_mode & 0o777 for f in [tmp_path / "y.backup", *(tmp_path / "out").iterdir()]} == {0o600}
     assert restore(anna, made.stdout).status_code == 200
 
-    env["BANKGURU_DATA_DIR"] = str(tmp_path / "nothing")
+    env["MONEANDER_DATA_DIR"] = str(tmp_path / "nothing")
     empty = run("create", "-")
     assert (empty.returncode, empty.stdout) == (1, b"")
-    assert b"no BankGuru database" in empty.stderr
+    assert b"no Moneander database" in empty.stderr

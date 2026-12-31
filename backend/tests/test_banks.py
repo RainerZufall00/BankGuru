@@ -12,9 +12,9 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fakefints import GIRO, SAVE, FakeBank
 
-from bankguru import security
-from bankguru.banking import comdirect, enablebanking, service
-from bankguru.ingest import Booking, ingest
+from moneander import security
+from moneander.banking import comdirect, enablebanking, service
+from moneander.ingest import Booking, ingest
 
 D1, D2 = (date.today() - timedelta(days=n) for n in (5, 3))
 
@@ -164,7 +164,7 @@ def test_fints_bank_starts_asking_during_automatic_fetch(conn, world, bank):
 
 
 def test_fints_takes_only_five_characters_as_version(conn, world, bank, monkeypatch):
-    monkeypatch.setattr("bankguru.banking.fints.__version__", "0.10.0")
+    monkeypatch.setattr("moneander.banking.fints.__version__", "0.10.0")
     job = service.start(fints(conn, world, bank), world.anna)
     drive(job, [("choose", "900"), ("accounts", create_all(world.anna_space))])
     assert job.state == "done", job.message
@@ -534,6 +534,6 @@ def test_same_account_from_two_sources_is_not_doubled(conn, world, bank, enable)
 
 def test_stored_logins_are_unreadable(conn, world, bank, tmp_path):
     fints(conn, world, bank, pin="geheime-pin")
-    raw = b"".join(p.read_bytes() for p in (tmp_path / "data").glob("bankguru.sqlite*"))
+    raw = b"".join(p.read_bytes() for p in (tmp_path / "data").glob("moneander.sqlite*"))
     assert b"geheime-pin" not in raw and b"test1" not in raw
-    assert (tmp_path / "config/bankguru.key").stat().st_mode & 0o077 == 0
+    assert (tmp_path / "config/moneander.key").stat().st_mode & 0o077 == 0

@@ -1,4 +1,4 @@
-"""BankGuru on http://127.0.0.1:8766 with an empty database and simulated banks, for e2e/run.cjs.
+"""Moneander on http://127.0.0.1:8766 with an empty database and simulated banks, for e2e/run.cjs.
 
 With --demo it holds the demo data and a comdirect login instead, for the tests of the iOS app."""
 
@@ -18,14 +18,14 @@ import test_banks as fakes
 import test_oidc
 import test_traderepublic
 import uvicorn
-from bankguru import db, demo, oidc
-from bankguru.app import app
-from bankguru.banking import comdirect, enablebanking, fints
-from bankguru.config import settings
 from fakefints import GIRO, SAVE, FakeBank
+from moneander import db, demo, oidc
+from moneander.app import app
+from moneander.banking import comdirect, enablebanking, fints
+from moneander.config import settings
 
 if __name__ == "__main__":
-    home = Path(tempfile.mkdtemp(prefix="bankguru-e2e-"))
+    home = Path(tempfile.mkdtemp(prefix="moneander-e2e-"))
     settings.data_dir, settings.config_dir = home / "data", home / "config"
     settings.scheduler, settings.allow_insecure_banks = False, True
 
@@ -64,7 +64,7 @@ if __name__ == "__main__":
     enablebanking.requests.request = enable
     settings.oidc_issuer, settings.oidc_client_id, settings.oidc_client_secret = (
         test_oidc.ISSUER,
-        "bankguru",
+        "moneander",
         "geheim",
     )
     settings.oidc_name, settings.public_url = "Heim-Login", "http://127.0.0.1:8766"

@@ -1,0 +1,324 @@
+import Foundation
+import XCTest
+
+@testable import MoneanderKit
+
+func fixture<T: Decodable>(_ name: String, _: T.Type = T.self) throws -> T {
+    let url = try XCTUnwrap(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"))
+    return try Server.decoder.decode(T.self, from: Data(contentsOf: url))
+}
+
+final class KitTests: XCTestCase {
+    func testAnswersOfTheServer() throws {
+        XCTAssertTrue(try fixture("status", ServerStatus.self).passwordLogin)
+        XCTAssertEqual(try fixture("me", Me.self).spaces.map(\.name), ["Privat", "Family"])
+        let o: Overview = try fixture("overview")
+        XCTAssertEqual(o.review.first?.suggestions.count, 3)
+        XCTAssertEqual(o.limits.map(\.isOver), [true, false])
+        XCTAssertEqual(o.history?.map(\.left), [-18763, 6758, 10023])
+        XCTAssertEqual(o.shifted?.first?.transferAccount, "Tagesgeld")
+        if Texts.isGerman {
+            let day = Date(timeIntervalSince1970: 1_798_200_000)
+            XCTAssertEqual(Format.balance(o, now: day), "Auf deinen Alltagskonten sind jetzt 1.497\u{a0}€, 1.400\u{a0}€ weniger als am Monatsanfang.")
+        }
+        XCTAssertEqual(try fixture("transactions", BookingPage.self).items.count, 4)
+        XCTAssertNotNil(try fixture("group", [Booking].self)[0].shownAmount)
+        XCTAssertEqual(try fixture("accounts", [Account].self).filter(\.isDepot).first?.holdings.count, 2)
+        let contracts: [Contract] = try fixture("contracts")
+        XCTAssertEqual(contracts.map { $0.term?.remind }, [nil, true, nil])
+        XCTAssertEqual(o.forecast?.free, 2724)
+        XCTAssertEqual(o.coming.map(\.title), ["Spotify AB", "Autoversicherung", tr("Übertrag: \("Tagesgeld")")])
+        XCTAssertEqual(try fixture("wealth", Wealth.self).points.count, 4)
+    }
+
+    func testTrips() throws {
+        let o: Overview = try fixture("overview")
+        // A trip may be named like a category and is still an entry of its own.
+        let same = o.expense.filter { $0.name == "Lebensmittel" }
+        XCTAssertEqual(same.map(\.id), ["#1", "Lebensmittel"])
+        XCTAssertTrue(Format.compare(same[0]).contains(tr("zählt extra, nicht zum normalen Monat")))
+        guard Texts.isGerman else { return }
+        let trip = try XCTUnwrap(fixture("trips", [Trip].self).first)
+        XCTAssertEqual([trip.period, trip.name], ["08.11. bis 15.11.2026", "Urlaub Gardasee"])
+        let detail: TripDetail = try fixture("trip")
+        XCTAssertEqual([detail.suggested.count, detail.around.count, detail.items.count], [1, 1, 3])
+        XCTAssertEqual(detail.items[0].tags.map(\.name), ["Urlaub Gardasee"])
+        XCTAssertEqual(Format.iso(Date(timeIntervalSince1970: 0), calendar: Calendar(identifier: .gregorian)).count, 10)
+    }
+
+    func testForecastAndTerms() throws {
+        try XCTSkipUnless(Texts.isGerman)
+        XCTAssertEqual(
+            Format.forecast(.init(now: 10_000, income: 0, costs: 2500, free: 7500)), "Stand heute 100\u{a0}€, es gehen noch etwa 25\u{a0}€ ab.")
+        XCTAssertEqual(
+            Format.forecast(.init(now: -10_000, income: 50_000, costs: 0, free: 40_000)), "Stand heute −100\u{a0}€, es kommen noch etwa 500\u{a0}€ dazu.")
+        func term(_ renews: Int, end: String = "2027-02-20", stops: Bool = false, cancelled: Bool = false) -> String {
+            Format.term(.init(until: "2027-02-20", end: end, deadline: stops ? nil : "2027-01-20", renews: renews, stops: stops, cancelled: cancelled, remind: false))
+        }
+        XCTAssertEqual(term(12), "kündbar bis 20.01.2027")
+        XCTAssertEqual(term(1), "kündbar bis 20.01.2027")
+        XCTAssertEqual(term(1, end: "2027-04-20"), "monatlich kündbar")
+        XCTAssertEqual(term(0, stops: true), "endet am 20.02.2027")
+        XCTAssertEqual(term(12, stops: true, cancelled: true), "gekündigt zum 20.02.2027")
+        let texts = [1, 6, 24].map { Format.deadline(.init(id: 1, name: "", deadline: "2027-01-20", end: "2027-02-20", renews: $0)) }
+        XCTAssertTrue(texts[0].contains("jeden Monat kündbar"))
+        XCTAssertTrue(texts[1].hasSuffix("am 20.02.2027 um 6 Monate.") && texts[2].hasSuffix("um 2 Jahre."))
+        XCTAssertEqual(Format.problem(.init(id: 1, name: "DKB", kind: "expiring", days: 1)), "Die Erlaubnis bei „DKB“ endet in 1 Tag. Erneuere sie im Browser.")
+        XCTAssertEqual(Set(["expired", "expiring", "failing", "forgotten"].map { Format.problem(.init(id: 1, name: "DKB", kind: $0, days: 0)) }).count, 4)
+    }
+
+    func testEnglish() throws {
+        try XCTSkipIf(Texts.isGerman, "MONEANDER_LANGUAGE=en")
+        XCTAssertEqual([-5423, 123_456_789, -49, 0].map { Format.euro($0) }, ["−€54.23", "€1,234,567.89", "−€0.49", "€0.00"])
+        XCTAssertEqual([-49, 99_999].map { Format.euro($0, whole: true) }, ["€0", "€1,000"])
+        XCTAssertEqual(Format.fullDay("2026-12-04"), "4 Dec 2026")
+        XCTAssertEqual(Format.month("2026-03"), "March 2026")
+        XCTAssertEqual([1, 3].map { Format.count($0, "neuer Umsatz", "neue Umsätze") }, ["1 new transaction", "3 new transactions"])
+        XCTAssertEqual(tr("\("{1}") von \("}{0}")"), "{1} of }{0}")
+        let trip = try XCTUnwrap(fixture("trips", [Trip].self).first)
+        XCTAssertEqual(trip.period, "8 Nov to 15 Nov 2026")
+    }
+
+    func testAmounts() throws {
+        try XCTSkipUnless(Texts.isGerman)
+        let cases: [(Int, String, String)] = [
+            (0, "0,00", "0"), (-5423, "−54,23", "−54"), (100_000, "1.000,00", "1.000"), (-49, "−0,49", "0"),
+            (123_456_789, "1.234.567,89", "1.234.568"), (99_999, "999,99", "1.000"),
+        ]
+        for (cents, exact, whole) in cases {
+            XCTAssertEqual(Format.euro(cents), exact + "\u{a0}€")
+            XCTAssertEqual(Format.euro(cents, whole: true), whole + "\u{a0}€")
+        }
+        XCTAssertEqual(Format.fullDay("2026-12-04"), "04.12.2026")
+        XCTAssertEqual(Format.month("2026-03"), "März 2026")
+        XCTAssertEqual(Format.shift(month: "2026-01", by: -1), "2025-12")
+        XCTAssertEqual(Format.shift(month: "2026-12", by: 1), "2027-01")
+    }
+
+    func testAddresses() throws {
+        for (typed, url) in [
+            "192.168.1.5:8000": "http://192.168.1.5:8000", "guru.example.de": "https://guru.example.de",
+            " https://guru.example.de/mehr/ ": "https://guru.example.de", "nas.local:8000": "http://nas.local:8000",
+            "http://100.70.1.2:8000/": "http://100.70.1.2:8000",
+        ] {
+            XCTAssertEqual(try ServerAddress.parse(typed).absoluteString, url)
+        }
+        for wrong in ["", "http://guru.example.de", "http://8.8.8.8", "ftp://192.168.1.5", "http://10.0.0.1.example.de", "https://a:b@guru.de"] {
+            XCTAssertThrowsError(try ServerAddress.parse(wrong), wrong)
+        }
+    }
+
+    func testCallback() throws {
+        XCTAssertEqual(try Server.code(from: URL(string: "moneander://anmeldung?code=abc")!), "abc")
+        XCTAssertThrowsError(try Server.code(from: URL(string: "moneander://anmeldung?fehler=Nicht%20verkn%C3%BCpft")!)) {
+            XCTAssertEqual($0.localizedDescription, "Nicht verknüpft")
+        }
+    }
+
+    func testQuestionForTheModel() throws {
+        let t = try XCTUnwrap(fixture("overview", Overview.self).review.first)
+        let categories: [BookingCategory] = try fixture("categories")
+        let q = try XCTUnwrap(SortingQuestion(t, categories: categories))
+        XCTAssertTrue(q.prompt.contains("SUMUP *MARKTSTAND") && q.prompt.contains(Texts.isGerman ? "31,40" : "31.40"))
+        XCTAssertEqual(q.choices.last, SortingQuestion.unsure)
+        XCTAssertNil(q.category(for: SortingQuestion.unsure))
+        let idea = try XCTUnwrap(q.category(for: q.choices[0]))
+        XCTAssertEqual(buttons(idea: idea, server: t.suggestions).first, idea)
+        XCTAssertEqual(buttons(idea: t.suggestions[1], server: t.suggestions).map(\.id), [8, 9, 16])
+        XCTAssertNil(SortingQuestion(t, categories: []))
+    }
+
+    func testPossibleDuplicate() throws {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: "categories", withExtension: "json", subdirectory: "Fixtures"))
+        let categories = try Server.decoder.decode([BookingCategory].self, from: Data(contentsOf: url))
+        let page = try XCTUnwrap(Bundle.module.url(forResource: "transactions", withExtension: "json", subdirectory: "Fixtures"))
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: page)) as? [String: Any])
+        var items = try XCTUnwrap(json["items"] as? [[String: Any]])
+        items[0]["duplicate"] = ["date": "2026-12-24", "payee": "", "purpose": "Kartenzahlung"]
+        json["items"] = items
+        let bookings = try Server.decoder.decode(BookingPage.self, from: JSONSerialization.data(withJSONObject: json)).items
+        XCTAssertEqual(bookings[0].duplicate?.title, "Kartenzahlung")
+        XCTAssertEqual(bookings[0].place, tr("Doppelt?"))
+        XCTAssertNil(SortingQuestion(bookings[0], categories: categories))
+        XCTAssertNil(bookings[1].duplicate)
+    }
+
+    func testNoticesComeOnce() throws {
+        let o: Overview = try fixture("overview")
+        var notices = Notices()
+        let day = Date(timeIntervalSince1970: 1_798_200_000)  // 2026-12-25
+        let told = notices.update(with: o, now: day)
+        XCTAssertEqual(told.map(\.id), ["offen", "limit", "bank", "frist"])
+        XCTAssertFalse(told.contains { $0.text.contains("DKB") || $0.text.contains("Autoversicherung") })
+        XCTAssertEqual(notices.update(with: o, now: day), [])
+        // The deadline once more in its last week
+        let late = day.addingTimeInterval(20 * 86_400)
+        XCTAssertEqual(notices.update(with: o, now: late).map(\.id), ["frist"])
+        XCTAssertEqual(notices.update(with: o, now: late), [])
+        // An older server knows neither.
+        var old = o
+        (old.banks, old.deadlines, old.forecast) = (nil, nil, nil)
+        XCTAssertEqual(notices.update(with: old, now: late), [])
+        XCTAssertFalse(Notices().openCount > 0)
+    }
+}
+
+/// Runs against "e2e/server.py --demo" after prepare.py: MONEANDER_TEST_SERVER=http://127.0.0.1:8766 swift test
+final class ServerTests: XCTestCase {
+    /// The demo has to work on any day, also on the first of a month and in January.
+    func testDemoOnEveryDay() async throws {
+        for day in stride(from: 0, to: 420, by: 13) {
+            let now = Date(timeIntervalSince1970: 1_798_800_000 + Double(day) * 86_400), today = Format.iso(now)
+            let demo = Server(demoOn: now)
+            for space in [nil, 1, 2] {
+                let o = try await demo.overview(space: space, month: Format.month(of: now))
+                XCTAssertEqual(o.history?.last?.left, o.earned - o.spent - o.saved, today)
+                XCTAssertEqual(max(o.left, 0) - (o.fromBalance ?? 0), o.earned - o.spent - o.saved, today)
+                XCTAssertEqual(o.history?.last?.balance, o.balance, today)
+                XCTAssertEqual(o.shifted?.count, space == 2 ? 0 : 1, today)
+                XCTAssertFalse(o.income.isEmpty && space != 2, today)
+                // The forecast is what the list says, and the list only looks ahead.
+                XCTAssertEqual(o.forecast == nil, o.coming.isEmpty, today)
+                XCTAssertTrue(o.coming.allSatisfy { $0.next > today && $0.next.hasPrefix(o.month) }, today)
+                if let f = o.forecast {
+                    XCTAssertEqual(f.now, o.earned - o.spent - o.saved, today)
+                    XCTAssertEqual(f.free - f.now, o.coming.reduce(0) { $0 + ($1.counts ?? $1.amount) }, today)
+                }
+                XCTAssertEqual(o.deadlines?.count, space == 2 ? 0 : 1, today)
+                for (side, slices) in [("income", o.income), ("expense", o.expense), ("saving", o.saving)] {
+                    for slice in slices {
+                        let sum = try await demo.group(space: space, month: o.month, side: side, slice: slice).reduce(0) { $0 + $1.amount }
+                        XCTAssertEqual(abs(sum), slice.amount, "\(today) \(slice.name)")
+                    }
+                }
+                let page = try await demo.transactions(space: space)
+                XCTAssertTrue(page.items.allSatisfy { $0.date <= today })
+                let wealth = try await demo.wealth(space: space).points
+                let accounts = try await demo.accounts().filter { space == nil || $0.spaceId == space }
+                XCTAssertEqual(wealth.last?.total, accounts.reduce(0) { $0 + $1.balance }, today)
+            }
+        }
+    }
+
+    func testDemoTakesChanges() async throws {
+        let demo = Server(demoOn: Date(timeIntervalSince1970: 1_798_200_000)), month = "2026-12"
+        XCTAssertTrue(demo.isDemo)
+        let before = try await demo.overview(space: 1, month: month)
+        XCTAssertEqual(before.reviewCount, 3)
+        XCTAssertFalse(before.coming.isEmpty)
+        let deadline = try XCTUnwrap(before.deadlines?.first)
+        try await demo.decide(contract: deadline.id, cancelled: true)
+        let decided = try await demo.overview(space: 1, month: month), contracts = try await demo.contracts(space: 1)
+        XCTAssertEqual(decided.deadlines, [])
+        XCTAssertEqual(contracts.compactMap { $0.term?.cancelled }, [true])
+        let first = before.review[0], choice = first.suggestions[0]
+        let sorted = try await demo.sort(first.id, into: choice.id)
+        XCTAssertEqual(sorted.category, choice.name)
+        let after = try await demo.overview(space: 1, month: month)
+        XCTAssertEqual(after.reviewCount, 2)
+        XCTAssertEqual(after.spent, before.spent)
+        let reopened = try await demo.sort(first.id, into: nil)
+        XCTAssertTrue(reopened.open)
+
+        let (trip, detail) = try await demo.trip(before.trips[0].id)
+        XCTAssertEqual([detail.suggested.count, detail.around.count], [1, 1])
+        try await demo.change(trip: trip.id, add: detail.suggested.map(\.id), skip: detail.around.map(\.id))
+        let (fuller, rest) = try await demo.trip(trip.id)
+        XCTAssertEqual(fuller.total, trip.total - detail.suggested[0].amount)
+        XCTAssertTrue(rest.suggested.isEmpty && rest.around.isEmpty)
+        let id = try await demo.addTrip(name: "Umbau", separate: true, start: nil, end: nil, space: 2)
+        try await demo.change(trip: id, add: [detail.suggested[0].id])
+        let trips = try await demo.trips()
+        XCTAssertEqual(trips.map(\.count), [1, trip.count])
+
+        let found = try await demo.transactions(space: nil, search: Texts.isGerman ? "seeblick 480" : "lakeview 480")
+        XCTAssertEqual(found.total, 1)
+        let all = try await demo.transactions(space: nil), next = try await demo.transactions(space: nil, offset: 60)
+        XCTAssertEqual(all.items.count, 60)
+        XCTAssertTrue(Set(all.items.map(\.id)).isDisjoint(with: next.items.map(\.id)))
+
+        for new in [1, 0] {
+            let job = try await demo.startFetch(1)
+            try await demo.answer(job.id, prompt: job.prompt!.id, value: "1")
+            let done = try await demo.job(job.id)
+            XCTAssertEqual(done.result.new, new)
+        }
+        let more = try await demo.transactions(space: nil)
+        XCTAssertEqual(more.total, all.total + 1)
+        try await demo.logout()
+    }
+
+    func testWholeRound() async throws {
+        guard let text = ProcessInfo.processInfo.environment["MONEANDER_TEST_SERVER"] else {
+            throw XCTSkip("MONEANDER_TEST_SERVER ist nicht gesetzt")
+        }
+        let address = try ServerAddress.parse(text)
+        let nobody = Server(address: address)
+        let ready = try await nobody.status().ready
+        XCTAssertTrue(ready)
+        do {
+            _ = try await nobody.me()
+            XCTFail("needs a login")
+        } catch let e as ServerError { XCTAssertTrue(e.needsLogin) }
+        do {
+            _ = try await nobody.login(username: "demo", password: "falsch")
+            XCTFail("wrong password")
+        } catch let e as ServerError { XCTAssertEqual(e.message, Texts.isGerman ? "Name oder Passwort stimmt nicht." : "The name or password is wrong.") }
+
+        let server = Server(address: address, token: try await nobody.login(username: "demo", password: "demo-passwort"))
+        let me = try await server.me()
+        let space = me.spaces[0].id
+        let o = try await server.overview(space: space, month: Format.month(of: Date()))
+        for g in o.expense { _ = try await server.group(space: space, month: o.month, side: "expense", slice: g) }
+        let found = try await server.transactions(space: nil, search: "rewe + 1").total
+        XCTAssertEqual(found, 0)
+        let shops = try await server.transactions(space: nil, search: "rewe")
+        XCTAssertGreaterThan(shops.total, 0)
+        let t = shops.items[0], old = t.categoryId
+        let opened = try await server.sort(t.id, into: nil)
+        XCTAssertNil(opened.categoryId)
+        let sorted = try await server.sort(t.id, into: old)
+        XCTAssertEqual(sorted.categoryId, old)
+        // The trip of the demo data, and one of our own
+        let trips = try await server.trips()
+        XCTAssertTrue(trips.contains { $0.name == "Urlaub Gardasee" })
+        let made = try await server.addTrip(name: "Test \(Date().timeIntervalSince1970)", separate: true, start: "2020-01-01", end: "2020-01-05", space: t.spaceId)
+        try await server.change(trip: made, add: [t.id])
+        let (trip, detail) = try await server.trip(made)
+        XCTAssertEqual(trip.total, -t.amount)
+        XCTAssertEqual(detail.items.map(\.id), [t.id])
+        let month = try await server.overview(space: t.spaceId, month: String(t.date.prefix(7)))
+        let slice = try XCTUnwrap(month.expense.first { $0.tag == made })
+        let inside = try await server.group(space: t.spaceId, month: month.month, side: "expense", slice: slice)
+        XCTAssertEqual(inside.map(\.id), [t.id])
+        try await server.change(trip: made, remove: [t.id])
+        let free = try await server.transaction(t.id)
+        XCTAssertEqual(free.tags, [])
+        let categories = try await server.categories()
+        XCTAssertFalse(categories.isEmpty)
+        let accounts = try await server.accounts()
+        XCTAssertEqual(accounts.count, 6)
+        _ = try await server.contracts(space: nil)
+        _ = try await server.wealth(space: nil)
+        let banks = try await server.connections()
+        var job = try await server.startFetch(banks[0].id)
+        var answered = 0
+        for _ in 0..<100 where !job.isOver {
+            if let prompt = job.prompt {
+                XCTAssertEqual(prompt.kind, "tan")
+                try await server.answer(job.id, prompt: prompt.id, value: "654321")
+                answered += 1
+            }
+            try await Task.sleep(nanoseconds: 100_000_000)
+            job = try await server.job(job.id)
+        }
+        XCTAssertEqual(job.state, "done", job.message)
+        XCTAssertEqual(answered, 1)
+        XCTAssertEqual(job.result.new, 0)
+        try await server.logout()
+        do {
+            _ = try await server.me()
+            XCTFail("logged out")
+        } catch let e as ServerError { XCTAssertTrue(e.needsLogin) }
+    }
+}

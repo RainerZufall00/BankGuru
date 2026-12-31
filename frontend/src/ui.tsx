@@ -6,7 +6,7 @@ import { tr } from './i18n'
 
 // --- navigation ---------------------------------------------------------------------------
 
-const moved = 'bankguru-moved'
+const moved = 'moneander-moved'
 export function go(to: string) {
   history.pushState(null, '', to)
   dispatchEvent(new Event(moved))

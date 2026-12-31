@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from bankguru.categorize import engine, rules
-from bankguru.importers import actual
-from bankguru.ingest import Booking, ingest
+from moneander.categorize import engine, rules
+from moneander.importers import actual
+from moneander.ingest import Booking, ingest
 
 EXPORT = (Path(__file__).parent / "fixtures/actual-export.zip").read_bytes()
 
@@ -45,8 +45,8 @@ def test_preview():
     assert p["schedules"] == 1 and p["splits"] == 1 and p["broken_splits"] == 0
     assert len(p["rules"]) == 6
     assert {r["reason"] for r in p["refused_rules"]} == {
-        "Formeln und Vorlagen unterstützt BankGuru nicht.",
-        "Budget-Konten unterscheidet BankGuru nicht.",
+        "Formeln und Vorlagen unterstützt Moneander nicht.",
+        "Budget-Konten unterscheidet Moneander nicht.",
     }
     texts = {r["text"]: r["result"] for r in p["rules"]}
     assert texts["Empfänger ist „Rewe Markt“"] == "Lebensmittel"
@@ -56,8 +56,8 @@ def test_preview():
 def test_import_matches_actual(conn, world):
     summary, ids, _ = import_all(conn, world)
     assert summary["rules"] == 6
-    assert all(b["actual"] == b["bankguru"] for b in summary["balances"])
-    assert {b["name"]: b["bankguru"] for b in summary["balances"]}["DKB Giro"] == 189269
+    assert all(b["actual"] == b["moneander"] for b in summary["balances"])
+    assert {b["name"]: b["moneander"] for b in summary["balances"]}["DKB Giro"] == 189269
 
     giro = {(t["date"], t["amount"]): t for t in world.txs(ids["DKB Giro"])}
     # Merged payee and redirected category are followed.
@@ -125,7 +125,7 @@ def test_bank_overlap_is_not_doubled(conn, world):
 def test_cutoff(conn, world):
     summary, _, _ = import_all(conn, world, cutoff="2026-10-31")
     assert summary["skipped_after_cutoff"] == 2
-    assert all(b["actual"] == b["bankguru"] for b in summary["balances"])
+    assert all(b["actual"] == b["moneander"] for b in summary["balances"])
     assert conn.execute("SELECT sync_from FROM accounts WHERE name = 'DKB Giro'").fetchone()[0] == "2026-10-24"
 
 
@@ -171,7 +171,7 @@ def test_same_category_name_in_two_groups(conn, world, monkeypatch, tmp_path):
             z.writestr(name, data)
     monkeypatch.setattr(sys.modules[__name__], "EXPORT", out.getvalue())
     summary, _, _ = import_all(conn, world)
-    assert all(b["actual"] == b["bankguru"] for b in summary["balances"])
+    assert all(b["actual"] == b["moneander"] for b in summary["balances"])
     assert conn.execute("SELECT count(*) FROM categories WHERE name = 'Extras'").fetchone()[0] == 1
 
 

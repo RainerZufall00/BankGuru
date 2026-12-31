@@ -7,8 +7,8 @@ from cryptography.fernet import Fernet
 from test_api import anna, client  # noqa: F401
 from test_backup import SECRET, make, restore
 
-from bankguru import autobackup, security
-from bankguru.config import settings
+from moneander import autobackup, security
+from moneander.config import settings
 
 
 def earlier(value: bytes) -> str:
@@ -65,7 +65,7 @@ def test_backup_of_an_earlier_version(anna, conn):  # noqa: F811
 def test_start_with_the_wrong_key(anna, conn):  # noqa: F811
     fill(conn)
     before = stored(conn)
-    (settings.config_dir / "bankguru.key").write_bytes(Fernet.generate_key())
+    (settings.config_dir / "moneander.key").write_bytes(Fernet.generate_key())
     security._boxes.cache_clear()
     with client() as c:
         c.ok("GET", "/status")

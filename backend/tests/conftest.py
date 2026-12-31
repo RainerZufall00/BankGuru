@@ -1,8 +1,8 @@
 import pytest
 
-from bankguru import db, security
-from bankguru.categorize import defaults, engine
-from bankguru.config import settings
+from moneander import db, security
+from moneander.categorize import defaults, engine
+from moneander.config import settings
 
 
 @pytest.fixture(autouse=True)

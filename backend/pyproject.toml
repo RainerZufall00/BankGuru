@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "bankguru"
+name = "moneander"
 dynamic = ["version"]
 description = "Self-hosted tracking of income and expenses for German bank accounts"
 license = "AGPL-3.0-only"
@@ -26,13 +26,13 @@ dependencies = [
 dev = ["pytest", "pytest-xdist", "httpx", "ruff"]
 
 [tool.setuptools.dynamic]
-version = { attr = "bankguru.__version__" }
+version = { attr = "moneander.__version__" }
 
 [tool.setuptools.packages.find]
-include = ["bankguru*"]
+include = ["moneander*"]
 
 [tool.setuptools.package-data]
-bankguru = ["*.sql", "categorize/*.txt", "static/**/*"]
+moneander = ["*.sql", "categorize/*.txt", "static/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

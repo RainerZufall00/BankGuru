@@ -315,7 +315,7 @@ function TransferDialog({ t, onClose }: { t: Tx; onClose: () => void }) {
         <Field label={t.amount < 0 ? tr('Wohin ging das Geld?') : tr('Woher kam das Geld?')}>
           {(id) => (
             <select id={id} value={other} onChange={(e) => setOther(e.target.value)}>
-              <option value="">{tr('Konto ist nicht in BankGuru')}</option>
+              <option value="">{tr('Konto ist nicht in Moneander')}</option>
               {accounts?.filter((a) => a.id !== t.account_id).map((a) => <option key={a.id} value={a.id}>{a.name} ({a.space})</option>)}
             </select>
           )}

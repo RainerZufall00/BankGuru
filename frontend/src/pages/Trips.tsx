@@ -75,7 +75,7 @@ function EditTrip({ trip, spaceId, onClose, saved }: { trip?: Trip; spaceId?: nu
               <Field label={tr('Erster Tag')}>{(id) => <input id={id} type="date" value={start} onChange={(e) => setStart(e.target.value)} />}</Field>
               <Field label={tr('Letzter Tag')}>{(id) => <input id={id} type="date" min={start} value={end} disabled={!start} onChange={(e) => setEnd(e.target.value)} />}</Field>
             </div>
-            <p className="hint">{tr('Mit Zeitraum schlägt BankGuru die passenden Ausgaben vor. Flug, Anzahlung oder spätere Abbuchungen gehören trotzdem dazu: Auch davor und danach sucht BankGuru, und du kannst jeden Umsatz selbst hinzufügen.')}</p>
+            <p className="hint">{tr('Mit Zeitraum schlägt Moneander die passenden Ausgaben vor. Flug, Anzahlung oder spätere Abbuchungen gehören trotzdem dazu: Auch davor und danach sucht Moneander, und du kannst jeden Umsatz selbst hinzufügen.')}</p>
           </>
         )}
         {!trip && !spaceId && me.spaces.length > 1 && (

@@ -1,8 +1,10 @@
-# Privacy policy of the BankGuru app
+# Privacy policy of the Moneander app
 
-> **Draft.** Before the app is published in the App Store, this still needs the final name of the app, the person responsible with contact details, and the date. This text is not legal advice. The [German version](datenschutz.md) is the original.
+> **Draft.** Before the app is published in the App Store, this still needs the person responsible with contact details, and the date. This text is not legal advice. The [German version](datenschutz.md) is the original.
 
-**In short:** the app shows data from your own BankGuru server. The provider of the app receives no data from you through it. The app has no advertising, no analytics and no tracking.
+The app runs on iPhone and iPad. What is said here about the iPhone also applies to the iPad.
+
+**In short:** the app shows data from your own Moneander server. The provider of the app receives no data from you through it. The app has no advertising, no analytics and no tracking.
 
 ## Responsible
 
@@ -10,7 +12,7 @@
 [Address]
 [E-mail]
 
-Whoever runs a BankGuru server is responsible for the data on it. Usually that is you or somebody in your family. The provider of the app has no access to it.
+Whoever runs a Moneander server is responsible for the data on it. Usually that is you or somebody in your family. The provider of the app has no access to it.
 
 ## What the app processes
 
@@ -40,7 +42,7 @@ The demo uses invented data from inside the app. It makes no connection and does
 
 ## Your server
 
-BankGuru only connects to banks and services that are set up on your server:
+Moneander only connects to banks and services that are set up on your server:
 
 - **FinTS and comdirect:** directly with your bank
 - **Enable Banking:** your account data passes through this service provider.

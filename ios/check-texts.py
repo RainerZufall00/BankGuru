@@ -5,9 +5,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
-ENGLISH = HERE / "BankGuruKit/Sources/BankGuruKit/English.swift"
+ENGLISH = HERE / "MoneanderKit/Sources/MoneanderKit/English.swift"
 # Names of colours and headers, and the instructions for the model, which exist in both languages.
-NO_TEXT = {"Petrol", "Peach", "BankGuru", "PIN", "Set-Cookie", "Cookie", "Content-Type", "Location", "Accept-Language",
+NO_TEXT = {"Petrol", "Peach", "Moneander", "PIN", "Set-Cookie", "Cookie", "Content-Type", "Location", "Accept-Language",
            "X-Requested-With", "Geldeingang", "Ausgabe", "Von", "An", "Money received", "Money spent", "From", "To"}  # fmt: skip
 
 
@@ -56,13 +56,13 @@ def looks_german(text: str) -> bool:
 def main() -> int:
     english = dict(re.findall(r'^ +"(.+?)": "(.+?)",$', ENGLISH.read_text(), re.MULTILINE))
     used, problems = set(), []
-    files = [*HERE.glob("BankGuru/**/*.swift"), *HERE.glob("BankGuruKit/Sources/**/*.swift")]
+    files = [*HERE.glob("Moneander/**/*.swift"), *HERE.glob("MoneanderKit/Sources/**/*.swift")]
     for path in files:
         if path.name in ("English.swift", "Texts.swift"):
             continue
         code = path.read_text()
-        if "BankGuruKit" not in path.parts and "tr(" in code and "import BankGuruKit" not in code:
-            problems.append(f"import BankGuruKit is missing in {path.name}")
+        if "MoneanderKit" not in path.parts and "tr(" in code and "import MoneanderKit" not in code:
+            problems.append(f"import MoneanderKit is missing in {path.name}")
         for before, text in literals(code):
             line = f"{path.name}: {text}"
             # Format.count(n, "Umsatz", "Umsätze") translates both itself.

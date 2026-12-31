@@ -27,7 +27,7 @@ concurrency:
 jobs:
   app:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -36,23 +36,23 @@ jobs:
         run: ios/check-on-device.sh
       - name: Alle Texte auf Deutsch und Englisch
         run: python3 ios/check-texts.py
-      - name: App für das iPhone bauen
+      - name: App für iPhone und iPad bauen
         run: |
           set -o pipefail
-          xcodebuild -project ios/BankGuru.xcodeproj -scheme BankGuru -configuration Release \
+          xcodebuild -project ios/Moneander.xcodeproj -scheme Moneander -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath out/device CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION=0.1.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} build \
             | grep -E "error:|warning:|BUILD" | sort -u
-          mkdir -p out/Payload && cp -R out/device/Build/Products/Release-iphoneos/BankGuru.app out/Payload/
-          test -f out/Payload/BankGuru.app/PrivacyInfo.xcprivacy
-          (cd out && zip -qr BankGuru.ipa Payload)
-          plutil -convert xml1 -o out/Info.plist out/Payload/BankGuru.app/Info.plist
-          python3 ios/source.py out/Info.plist out/BankGuru.ipa "$GITHUB_REPOSITORY" "app-0.1.${{ github.run_number }}" > out/apps.json
+          mkdir -p out/Payload && cp -R out/device/Build/Products/Release-iphoneos/Moneander.app out/Payload/
+          test -f out/Payload/Moneander.app/PrivacyInfo.xcprivacy
+          (cd out && zip -qr Moneander.ipa Payload)
+          plutil -convert xml1 -o out/Info.plist out/Payload/Moneander.app/Info.plist
+          python3 ios/source.py out/Info.plist out/Moneander.ipa "$GITHUB_REPOSITORY" "app-0.1.${{ github.run_number }}" > out/apps.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: BankGuru-unsigniert
+          name: Moneander-unsigniert
           path: |
-            out/BankGuru.ipa
+            out/Moneander.ipa
             out/apps.json
           retention-days: 30
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
@@ -67,25 +67,38 @@ jobs:
       - name: Paket testen
         run: |
           set -o pipefail
-          cd ios/BankGuruKit && export BANKGURU_TEST_SERVER=http://127.0.0.1:8766
+          cd ios/MoneanderKit && export MONEANDER_TEST_SERVER=http://127.0.0.1:8766
           swift test 2>&1 | tail -15
-          BANKGURU_LANGUAGE=en swift test 2>&1 | tail -15
+          MONEANDER_LANGUAGE=en swift test 2>&1 | tail -15
       - name: Im Simulator durchklicken
         run: |
           set -o pipefail
-          phone=$(xcrun simctl list devices available -j | python -c "
+          xcrun simctl list devices available -j | python -c "
           import json, sys
           found = [d for r, ds in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in ds]
-          print(next(d['udid'] for d in reversed(found) if 'iPhone' in d['name']))")
-          xcodebuild test -project ios/BankGuru.xcodeproj -scheme BankGuru -destination "id=$phone" \
+          for kind in ('iPhone', 'iPad'):
+              device = next(d for d in reversed(found) if kind in d['name'])
+              print(kind, device['name'], file=sys.stderr)
+              print(kind + '=' + device['udid'])" >> "$GITHUB_ENV"
+          source "$GITHUB_ENV"
+          xcodebuild test -project ios/Moneander.xcodeproj -scheme Moneander -destination "id=$iPhone" \
             -derivedDataPath out/sim -resultBundlePath out/test.xcresult CODE_SIGN_IDENTITY=- \
-            | grep -E "error:|passed|failed|TEST|KI-STATUS" | sort -u | tee out/test.txt
+            | grep -E "error:|passed|failed|skipped|TEST|KI-STATUS" | sort -u | tee out/test.txt
+      - name: Auch auf dem iPad
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project ios/Moneander.xcodeproj -scheme Moneander -destination "id=$iPad" \
+            -derivedDataPath out/sim -resultBundlePath out/ipad.xcresult -only-testing:MoneanderUITests/WalkThrough/testPad \
+            | grep -E "error:|passed|failed|skipped|TEST" | sort -u | tee out/ipad.txt
+          ! grep -q skipped out/ipad.txt
       - name: Bilder herausholen
         if: always()
         run: |
-          grep -hE "error:|failed" out/test.txt | head -5 | sed 's/^/::error::/' || true
+          grep -hE "error:|failed" out/test.txt out/ipad.txt | head -5 | sed 's/^/::error::/' || true
           sed -n 's/.*\(KI-STATUS.*\)/::notice::\1/p' out/test.txt
-          xcrun xcresulttool export attachments --path out/test.xcresult --output-path out/bilder
+          for run in test ipad; do
+            if [ -d "out/$run.xcresult" ]; then xcrun xcresulttool export attachments --path "out/$run.xcresult" --output-path "out/bilder/$run"; fi
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
@@ -94,6 +107,7 @@ jobs:
             out/bilder
             out/server.log
             out/test.txt
+            out/ipad.txt
           retention-days: 7
 
   publish:
@@ -109,9 +123,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: app-0.1.${{ github.run_number }}
         run: |
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name BankGuru-unsigniert
-          gh release create "$TAG" BankGuru.ipa apps.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "iPhone-App 0.1.${{ github.run_number }}" --generate-notes --latest
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name Moneander-unsigniert
+          gh release create "$TAG" Moneander.ipa apps.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "App 0.1.${{ github.run_number }}" --generate-notes --latest
 
   # On its own machine, so that nothing the tests install gets near the key.
   testflight:
@@ -136,7 +150,7 @@ jobs:
           done
           mkdir -p out && (umask 077 && printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8")
           trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT
-          xcodebuild archive -project ios/BankGuru.xcodeproj -scheme BankGuru -configuration Release \
+          xcodebuild archive -project ios/Moneander.xcodeproj -scheme Moneander -configuration Release \
             -destination 'generic/platform=iOS' -archivePath out/app.xcarchive CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION=0.1.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             | grep -E "error:|ARCHIVE"

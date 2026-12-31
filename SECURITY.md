@@ -1,6 +1,6 @@
 # Security
 
-BankGuru holds bank transactions and, if you want, bank logins. Thank you for reporting problems responsibly.
+Moneander holds bank transactions and, if you want, bank logins. Thank you for reporting problems responsibly.
 
 ## Reporting a vulnerability
 
@@ -21,4 +21,4 @@ Known and accepted:
 
 - Whoever has full access to the server can read the database and the key.
 - Until the first account exists, anyone who reaches the address can create it.
-- BankGuru is not meant to stand openly on the internet, see [README](README.md#security).
+- Moneander is not meant to stand openly on the internet, see [README](README.md#security).

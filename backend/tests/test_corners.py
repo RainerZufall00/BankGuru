@@ -7,7 +7,7 @@ import pytest
 from test_api import Client, account, anna, ben, book, category, space, upload  # noqa: F401
 from test_shares import MONTH, family
 
-from bankguru.ingest import set_balance
+from moneander.ingest import set_balance
 
 TODAY = date.today()
 
