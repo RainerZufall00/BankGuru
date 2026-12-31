@@ -190,7 +190,7 @@ The app in the folder `ios` shows overview, transactions, trips, contracts and a
 
 **AI on the device:** Apple's model suggests a category for open transactions, you confirm it with one tap. The model needs a device with Apple Intelligence, so at least an iPhone 15 Pro or an iPad with M1 or A17 Pro. Everything else works without it. The app does not use the larger model on Apple's servers, `ios/check-on-device.sh` checks that in every build. Under "More" you can see whether the model is working or why not.
 
-**Installing with a Mac:** open `ios/Moneander.xcodeproj` in Xcode 26 or later. Under "Signing & Capabilities", choose your team and enter a bundle ID of your own, for example `com.yourname.moneander`. Connect the iPhone or iPad and press "Run". With a free Apple ID the app works for 7 days, then you install it again. With a paid developer membership it lasts a year.
+**Installing with a Mac:** open `ios/Moneander.xcodeproj` in Xcode 27 or later. Under "Signing & Capabilities", choose your team and enter a bundle ID of your own, for example `com.yourname.moneander`. Connect the iPhone or iPad and press "Run". With a free Apple ID the app works for 7 days, then you install it again. With a paid developer membership it lasts a year.
 
 **Installing through TestFlight:** the easiest way if you have a paid Apple developer account. A version works for 90 days. This is prepared, but not yet tested with a real account.
 
