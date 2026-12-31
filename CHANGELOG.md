@@ -6,6 +6,10 @@ Every version says whether it changes the database. If it does, you can only go 
 
 ## [Unreleased]
 
+## [0.3.0] – 2026-12-31
+
+Looks ahead: what is really free, what has to be cancelled soon, and which bank no longer delivers. Bank connections are still only tested with imitated banks.
+
 ### Added
 
 - **Free until the end of the month:** the overview takes into account which contracts, standing orders and regular income are still to come, and lists them.

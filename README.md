@@ -223,8 +223,8 @@ The [releases](https://github.com/RainerZufall00/BankGuru/releases) say what is 
 | Image | What you get |
 |---|---|
 | `latest` | the newest release |
-| `0.2` | the newest release that starts with 0.2, so only fixes |
-| `0.2.0` | exactly this release |
+| `0.3` | the newest release that starts with 0.3, so only fixes |
+| `0.3.0` | exactly this release |
 | `edge` | every change in `main` that passed all tests, renewed once a week. For trying things out. |
 
 "More" → "My login" shows the version that is running.
