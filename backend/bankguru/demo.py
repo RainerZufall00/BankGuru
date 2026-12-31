@@ -190,8 +190,9 @@ def fill(today: date | None = None) -> None:
             (user, spaces["Family"]),
         )
         conn.execute(
-            "INSERT INTO contract_choices (transaction_id, name, months) SELECT id, 'Autoversicherung', 12 FROM transactions WHERE purpose = ?",
-            (YEARLY,),
+            """INSERT INTO contract_choices (transaction_id, name, months, term_until, renews, notice, notice_unit)
+               SELECT id, 'Autoversicherung', 12, ?, 12, 1, 'months' FROM transactions WHERE purpose = ?""",
+            (str(today + timedelta(days=50)), YEARLY),  # so that it has to be cancelled soon
         )
         for space in spaces.values():
             engine.recategorize_open(conn, space)

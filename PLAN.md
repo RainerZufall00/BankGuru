@@ -207,10 +207,10 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - Eingänge mit eigenen Kategorien, anklickbar wie die Ausgaben
 - Geführtes Verbinden von Banken mit Vor- und Nachteilen, dunkle Ansicht
 
-**9. Vorausschau** (geplant für Version 0.3.0)
-- **Wirklich verfügbar bis Monatsende:** „Noch übrig“ zieht die erkannten Abbuchungen ab, die in diesem Monat noch kommen. Bisher stehen sie nur daneben.
-- **Kündigungsfristen:** Laufzeit und Frist am Vertrag eintragen, rechtzeitig vorher eine Erinnerung im Browser und auf dem iPhone. Aus den Umsätzen lassen sich beide nicht erkennen.
-- **Hinweis bei gestörtem Abruf:** Läuft eine Freigabe ab oder schlägt der automatische Abruf fehl, steht das bisher nur unter „Konten“. Es gehört auf die Übersicht und als Mitteilung aufs iPhone, damit nicht unbemerkt wochenlang Umsätze fehlen.
+**9. Vorausschau** (gebaut für Version 0.3.0)
+- **Wirklich verfügbar bis Monatsende:** Die Übersicht zieht ab, was an erkannten Verträgen und Daueraufträgen noch kommt, und rechnet erwartetes Gehalt dazu. Alltagsausgaben wie Lebensmittel schätzt BankGuru nicht.
+- **Kündigungsfristen:** Laufzeit und Frist trägst du am Vertrag ein, denn aus den Umsätzen lassen sie sich nicht erkennen. 30 Tage vor dem letzten Tag kommt eine Erinnerung im Browser und auf dem iPhone.
+- **Hinweis bei gestörtem Abruf:** Läuft eine Freigabe ab, klappt der automatische Abruf nicht oder wurde ein Konto zwei Wochen nicht abgerufen, steht das auf der Übersicht und kommt als Mitteilung aufs iPhone.
 
 ## Gibt es das schon?
 

@@ -136,6 +136,8 @@ legend { padding: 0; font-weight: 500; }
 .card { padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; }
 .box { padding: 14px 16px; border-radius: 12px; background: var(--soft); }
 .box.warn { background: var(--warn); }
+.attention > div + div { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.attention .actions { margin-top: 10px; }
 .problem { padding: 12px 14px; border-radius: 10px; background: var(--bad); color: var(--on-bad); overflow-wrap: anywhere; }
 .problem.banner { padding: max(12px, env(safe-area-inset-top)) var(--side) 12px; border-radius: 0; }
 .rows { border-top: 1px solid var(--ink); }
@@ -166,6 +168,7 @@ details summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
 .hero-line { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 40px; }
 .hero h1 { max-width: 22ch; font-size: clamp(32px, 3.6vw, 48px); line-height: 1.08; text-wrap: balance; }
 .hero-text { margin-top: 10px; color: #d4e9e7; }
+.hero-text + .hero-text { margin-top: 2px; }
 .months { display: flex; align-items: center; gap: 6px; font-size: 18px; }
 .starts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px; }
 .starts > a { margin: 0; padding: 20px; border: 1px solid var(--line); border-radius: 14px; text-decoration: none; color: var(--ink); }
@@ -198,6 +201,7 @@ details summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
 .big { font-size: 58px; line-height: 1.05; font-weight: 500; letter-spacing: -0.03em; }
 .share { display: flex; gap: 2px; height: 14px; margin-top: 16px; }
 .share div { flex: 1 1 0; border-radius: 7px; }
+.share .due, .legend .due { background: repeating-linear-gradient(135deg, #f2fbf9 0 3px, #5f8f93 3px 6px); }
 .legend { margin-top: 10px; font-size: 15px; }
 .legend span { display: flex; align-items: center; gap: 7px; }
 .legend i { width: 9px; height: 9px; border-radius: 5px; }

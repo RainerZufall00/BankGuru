@@ -67,4 +67,6 @@ export const kinds: Record<string, string> = {
   giro: tr('Girokonto'), savings: tr('Tagesgeld, Sparkonto'), card: tr('Kreditkarte'), depot: tr('Depot'), cash: tr('Bargeld'),
 }
 export const rhythms: Record<number, string> = { 1: tr('monatlich'), 2: tr('alle 2 Monate'), 3: tr('vierteljährlich'), 6: tr('halbjährlich'), 12: tr('jährlich') }
+/** By how many months a contract goes on when nobody cancels it. */
+export const renewals: Record<number, string> = { 1: tr('1 Monat'), 3: tr('3 Monate'), 6: tr('6 Monate'), 12: tr('1 Jahr'), 24: tr('2 Jahre') }
 export const sides: Record<string, string> = { expense: tr('Ausgaben'), income: tr('Einnahmen'), saving: tr('Sparen & Anlegen') }

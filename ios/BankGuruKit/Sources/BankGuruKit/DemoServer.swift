@@ -103,6 +103,8 @@ private struct DemoData {
     private var lastFetch: String
     private var job = Job(id: "demo", state: "done", message: "", prompt: nil, notes: [], result: .init(new: 0, unsure: nil))
     private var hasFetched = false
+    /// What was answered to the one deadline: cancelled, or goes on
+    private var isCancelled: Bool?
     /// Always the same sequence, so that the demo looks the same every time.
     private var seed: UInt64 = 11
 
@@ -220,6 +222,9 @@ private struct DemoData {
             return try json(booking(entries[n]))
         case ("GET", "accounts", 1): return try json(places.map(account))
         case ("GET", "contracts", 1): return try json(contracts(space))
+        case ("POST", "contracts", 3):
+            isCancelled = try read([String: Bool].self, body)["cancelled"]
+            return Data("{}".utf8)
         case ("GET", "wealth", 1): return try json(Wealth(points: months.indices.map { wealth(space, $0) }))
         case ("GET", "connections", 1): return try json([BankConnection(id: 1, name: tr("Demo-Bank"), lastSync: lastFetch, error: nil)])
         case ("POST", "connections", 3), ("GET", "jobs", 2), ("POST", "jobs", 3): return try json(fetch(parts.last ?? ""))
@@ -315,22 +320,45 @@ private struct DemoData {
             e.date.hasPrefix(month) && e.flow == "transfer" && e.amount < 0 && seen.contains(e.account) && e.other.map { seen.contains($0) && place($0).kind != "giro" } == true
         }
         let review = newest.filter { seen.contains($0.account) && isOpen($0) }
+        let due = month == months[6] ? coming(space) : []
+        let start = result.left > 0 ? result.left : -result.missing
+        let plus = due.reduce(0) { $0 + max($1.amount, 0) }, minus = due.reduce(0) { $0 - min($1.amount, 0) }
+        let forecast = due.isEmpty ? nil : Forecast(now: start, income: plus, costs: minus, free: start + plus - minus)
         return Overview(
             month: month, income: income, expense: expense, saving: saving, earned: earned, spent: spent, saved: saved,
             left: result.left,
             limits: limits.filter { space == nil || $0.0 == space }.map { home, name, limit in
                 Limit(spaceId: home, categoryId: category(name, home)?.id, name: name, limit: limit, spent: max(0, -(totals(month, visible(home))[Key(name: name)] ?? 0)))
             },
-            coming: month != months[6] ? [] : contracts(space).filter { $0.amount < 0 && $0.next?.hasPrefix(month) == true }.map {
-                Due(id: $0.id, name: $0.name, amount: $0.amount, steady: true, next: $0.next!)
-            },
+            coming: due,
             trips: trips.filter { $0.separate && (space == nil || $0.space == space) }.compactMap { t in
                 let (during, around) = suggested(t)
                 return during.isEmpty && around.isEmpty ? nil : Waiting(id: t.id, name: t.name, count: during.count + around.count)
             },
             firstMonth: months[0], lastMonth: months[6], review: review.prefix(5).map(booking), reviewCount: review.count,
             fromSavings: 0, fromBalance: result.missing, returned: 0, balance: history.last?.balance, balanceBefore: history.dropLast().last?.balance,
-            history: history, shifted: moved.map(booking))
+            history: history, shifted: moved.map(booking), forecast: forecast,
+            deadlines: month != months[6] ? [] : contracts(space).compactMap { c in
+                guard let t = c.term, t.remind else { return nil }
+                return Deadline(id: c.id, name: c.name, deadline: t.deadline!, end: t.end, renews: t.renews)
+            },
+            banks: [])
+    }
+
+    /// Contracts and standing orders that are not paid yet this month
+    private func coming(_ space: Int?) -> [Due] {
+        var due = contracts(space).filter { $0.next?.hasPrefix(months[6]) == true }.map {
+            Due(id: $0.id, name: $0.name, amount: $0.amount, steady: true, next: $0.next!, counts: $0.amount, transfer: false)
+        }
+        func standing(_ id: Int, _ day: Int, _ amount: Int, _ name: String) {
+            let next = Self.day(months[6], day)
+            if next > today { due.append(Due(id: id, name: name, amount: amount, steady: true, next: next, counts: amount, transfer: true)) }
+        }
+        if space != 2 { standing(101, 3, -30_000, tr("Tagesgeld")) }
+        // Within the view this only moves money between the accounts.
+        if space == 1 { standing(102, 5, -65_000, tr("Haushaltskonto")) }
+        if space == 2 { standing(103, 5, 65_000, tr("Girokonto")) }
+        return due.sorted { ($0.next, $0.name) < ($1.next, $1.name) }
     }
 
     /// Whoever saves or spends more than is left takes it from the balance.
@@ -371,8 +399,17 @@ private struct DemoData {
                 id: n + 1, name: r.payee, category: r.category, amount: r.amount, months: 1, monthly: r.amount, steady: true,
                 next: isPaid ? Self.day(Format.shift(month: months[6], by: 1), r.day) : now,
                 last: isPaid ? now : Self.day(months[5], r.day),
-                change: r.before.map { .init(since: Self.day(months[5], r.day), before: $0) }, ended: false, hidden: false)
+                change: r.before.map { .init(since: Self.day(months[5], r.day), before: $0) }, ended: false, hidden: false,
+                term: r.payee == tr("Sicher Versicherung") ? term : nil)
         }
+    }
+
+    /// Two weeks are left to cancel this one.
+    private var term: Contract.Term {
+        let last = Self.shift(today, 14), end = Self.shift(today, 44)
+        return .init(
+            until: end, end: end, deadline: isCancelled == true ? nil : last, renews: 12, stops: isCancelled == true,
+            cancelled: isCancelled == true, remind: isCancelled == nil)
     }
 
     /// Four shares are bought every month.

@@ -98,5 +98,6 @@ def test_salary_and_last_day_of_month(world, giro):
 
 def test_coming_only_this_month(world, giro):
     book(world.conn, giro, [(back(n, 28), -5000, "Telekom") for n in range(1, 6)])
-    names = [c["name"] for c in contracts.coming(world.conn, [world.anna_space])]
+    mine = [world.anna_space]
+    names = [c["name"] for c in contracts.coming(world.conn, mine, contracts.find(world.conn, mine), mine)]
     assert names == (["Telekom"] if TODAY.day <= 28 + 5 else [])

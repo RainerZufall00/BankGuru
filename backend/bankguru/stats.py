@@ -24,12 +24,11 @@ from datetime import date, timedelta
 from statistics import median
 
 from . import depots, tags
-from .db import placeholders
+from .db import SAVING_KINDS, SPENDING_KINDS, placeholders
 from .texts import tr
 
 # A shared booking is only visible in the other space while it is an ordinary, existing one.
 SHARED = "t.deleted = 0 AND t.flow = 'normal'"
-SPENDING_KINDS = ("giro", "card", "cash")
 OPEN = "Noch offen"
 OPEN_INCOME = "Noch offene Eingänge"
 SAVING = "Sparen & Anlegen"
@@ -125,7 +124,7 @@ def lines(conn, spaces: list[int], first: str, last: str, by_size: bool = True) 
                 continue
             if r["target_space"] not in spaces:
                 kind, name = _moved(r["amount"])
-            elif r["target_kind"] in ("savings", "depot"):
+            elif r["target_kind"] in SAVING_KINDS:
                 kind, name = "saving", tr(SAVING)
             else:
                 continue
@@ -133,9 +132,7 @@ def lines(conn, spaces: list[int], first: str, last: str, by_size: bool = True) 
             if r["amount"] < 0:
                 line.shifted = too_much(r["space_id"], line) if r["shifted"] is None else bool(r["shifted"])
             elif kind != "saving":  # seen from the space that receives it
-                line.shifted = (
-                    r["target_kind"] in ("savings", "depot") if r["shifted"] is None else bool(r["shifted"])
-                )
+                line.shifted = r["target_kind"] in SAVING_KINDS if r["shifted"] is None else bool(r["shifted"])
                 line.shifted = line.shifted or r["shifted"] is None and too_much(r["target_space"], line)
             result.append(line)
             continue

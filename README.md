@@ -6,10 +6,10 @@ Fetches, recognises and sorts your income and expenses by itself. Free, open sou
 
 <img src="docs/phone.png" alt="Start page on the phone" width="300">
 
-- **Overview:** where the money came from and went to this month, what was different from usual, what was left and what is on the accounts
+- **Overview:** where the money came from and went to this month, what was different from usual, what is really free until the end of the month and what is on the accounts
 - **Automatic categories:** your own rules, a list of known merchants and a small model on your server that learns from your decisions
 - **Bank access:** FinTS (DKB, Volksbank and others), the comdirect API and Enable Banking. BankGuru only reads, it cannot make transfers.
-- **Contracts:** finds running costs, shows the next payments and price increases
+- **Contracts:** finds running costs, shows the next payments and price increases, and reminds you in time to cancel
 - **Portfolios and wealth:** holdings from the bank or from a CSV file (Trade Republic, finanzen.net zero), and how they develop over time
 - **Moving from Actual Budget** with accounts, categories, rules and history, and import of CSV, CAMT and MT940
 - **Several people and spaces:** share a joint account directly with the people who should see it, or a single private transaction. Spaces such as "Family" can have monthly limits.
@@ -143,6 +143,24 @@ BANKGURU_OIDC_NAME=Authentik
 
 BankGuru only checks at sign-in whether somebody may still use the provider. If you take away someone's access there, delete the person in BankGuru, too.
 
+## Until the end of the month
+
+The overview shows what is really free: what is left today, minus the payments that are still to come this month, plus regular income such as a salary at the end of the month. "Still to come this month" lists all of them.
+
+- **What counts:** contracts and standing orders that BankGuru has recognised, so usually from the third payment on, or as soon as you mark a payment as a contract. Groceries and other everyday spending are not estimated.
+- **Yearly costs that you spread** count with the share of one month only.
+- **Payments that were due in the last days** still count until they show up, because the bank may book them later or the account has not been updated yet.
+
+## Contracts and notice periods
+
+BankGuru cannot see in the transactions how long a contract runs. Enter the end of the current term and the notice period at the contract, and the overview reminds you 30 days before the last day to cancel. "I have cancelled it" and "Let it go on" end the reminder. After a renewal BankGuru continues with the next term by itself.
+
+BankGuru cancels nothing for you, and it only counts with what you entered. If in doubt, your contract applies.
+
+## When a bank stops delivering
+
+The overview tells you if a permission expires within two weeks or has expired, if the automatic update has failed for a day or longer, and if an account that only updates at the push of a button has not been updated for two weeks. The iPhone app tells you, too.
+
 ## Joint accounts, reserves and yearly costs
 
 - **Joint accounts:** choose at the account who else sees it. These people then see the same balance and the same transactions as you. Only the person who connected the bank can update it.
@@ -164,7 +182,7 @@ A **tag** is only a label, for example for taxes. It changes nothing in the over
 
 ## iPhone app
 
-The app in the folder `ios` shows overview, transactions, trips, contracts and accounts, starts bank updates and reminds you of open transactions and monthly limits. You still manage rules, imports and new bank connections in the browser. It needs iOS 26 and speaks German and English like the iPhone.
+The app in the folder `ios` shows overview, transactions, trips, contracts and accounts, starts bank updates and reminds you of open transactions, monthly limits, notice periods and banks that stopped delivering. You still manage rules, imports and new bank connections in the browser. It needs iOS 26 and speaks German and English like the iPhone.
 
 <img src="docs/iphone.png" alt="Overview in the iPhone app" width="300">
 

@@ -6,6 +6,20 @@ Every version says whether it changes the database. If it does, you can only go 
 
 ## [Unreleased]
 
+### Added
+
+- **Free until the end of the month:** the overview takes into account which contracts, standing orders and regular income are still to come, and lists them.
+- **Notice periods:** enter the term of a contract, and BankGuru reminds you 30 days before the last day to cancel, in the browser and on the iPhone.
+- **Banks that stopped delivering:** the overview and the iPhone app tell you when a permission expires, the automatic update fails or an account has not been updated for two weeks.
+
+### Fixed
+
+- When importing a file on a slow connection, the page briefly showed "New account" although the known account was chosen. The import itself went to the right one.
+
+### Updating
+
+- The database is converted at the start, so make a backup first.
+
 ## [0.2.0] – 2026-12-31
 
 The first release. It is an early version: moving from Actual Budget has worked with a real export, but **no bank connection has been tested with a real account yet**, only with imitated banks.

@@ -130,6 +130,11 @@ public final class Server: @unchecked Sendable {
         _ = try await send("PATCH", "transactions/\(transaction)", body: ["duplicate": isSame])
     }
 
+    /// The answer to a deadline: cancelled, or it may go on.
+    public func decide(contract: Int, cancelled: Bool) async throws {
+        _ = try await send("POST", "contracts/\(contract)/decision", body: ["cancelled": cancelled])
+    }
+
     /// Returns the id. Days are written as 2027-05-31.
     public func addTrip(name: String, separate: Bool, start: String?, end: String?, space: Int) async throws -> Int {
         struct New: Encodable { let name: String, separate: Bool, start, end: String?, space_id: Int }

@@ -41,12 +41,38 @@ public struct Limit: Codable, Sendable, Hashable {
     public var title: String { name ?? tr("Alle Ausgaben") }
 }
 
-public struct Due: Codable, Sendable, Identifiable {
+/// Still to be paid or received this month
+public struct Due: Codable, Sendable, Hashable {
     public let id: Int
     public let name: String
     public let amount: Int
     public let steady: Bool
     public let next: String
+    // Older servers do not send these.
+    /// What it changes in the month, less than the amount when it is spread
+    public var counts: Int?
+    public var transfer: Bool?
+
+    public var title: String { transfer == true ? tr("Übertrag: \(name)") : name }
+}
+
+/// What of the month is really free, with everything that is still to come
+public struct Forecast: Codable, Sendable, Equatable {
+    public let now, income, costs, free: Int
+}
+
+/// A contract that goes on unless it is cancelled soon
+public struct Deadline: Codable, Sendable, Identifiable, Hashable {
+    public let id: Int
+    public let name, deadline, end: String
+    public let renews: Int
+}
+
+/// A bank that has stopped delivering, or will soon: expired, expiring, failing or forgotten
+public struct BankProblem: Codable, Sendable, Identifiable, Hashable {
+    public let id: Int
+    public let name, kind: String
+    public let days: Int
 }
 
 /// Bookings that may belong to a holiday.
@@ -107,6 +133,10 @@ public struct Overview: Codable, Sendable {
     public var history: [Past]?
     /// Reserves that moved between accounts, without counting in the month
     public var shifted: [Booking]?
+    // Only for the current month
+    public var forecast: Forecast?
+    public var deadlines: [Deadline]?
+    public var banks: [BankProblem]?
 
     /// More was spent and saved than came in.
     public var missing: Int { left == 0 ? fromBalance ?? 0 : 0 }
@@ -205,6 +235,14 @@ public struct Contract: Codable, Sendable, Identifiable {
         public let before: Int
     }
 
+    /// How long it runs; stops: it ends by itself or was cancelled
+    public struct Term: Codable, Sendable {
+        public let until, end: String
+        public let deadline: String?
+        public let renews: Int
+        public let stops, cancelled, remind: Bool
+    }
+
     public let id: Int
     public let name: String
     public let category: String?
@@ -214,6 +252,7 @@ public struct Contract: Codable, Sendable, Identifiable {
     public let last: String
     public let change: Change?
     public let ended, hidden: Bool
+    public var term: Term?
 }
 
 public struct WealthPoint: Codable, Sendable, Identifiable {

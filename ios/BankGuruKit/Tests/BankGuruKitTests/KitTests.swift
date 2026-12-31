@@ -24,7 +24,10 @@ final class KitTests: XCTestCase {
         XCTAssertEqual(try fixture("transactions", BookingPage.self).items.count, 4)
         XCTAssertNotNil(try fixture("group", [Booking].self)[0].shownAmount)
         XCTAssertEqual(try fixture("accounts", [Account].self).filter(\.isDepot).first?.holdings.count, 2)
-        XCTAssertEqual(try fixture("contracts", [Contract].self).count, 3)
+        let contracts: [Contract] = try fixture("contracts")
+        XCTAssertEqual(contracts.map { $0.term?.remind }, [nil, true, nil])
+        XCTAssertEqual(o.forecast?.free, 2724)
+        XCTAssertEqual(o.coming.map(\.title), ["Spotify AB", "Autoversicherung", tr("Übertrag: \("Tagesgeld")")])
         XCTAssertEqual(try fixture("wealth", Wealth.self).points.count, 4)
     }
 
@@ -41,6 +44,27 @@ final class KitTests: XCTestCase {
         XCTAssertEqual([detail.suggested.count, detail.around.count, detail.items.count], [1, 1, 3])
         XCTAssertEqual(detail.items[0].tags.map(\.name), ["Urlaub Gardasee"])
         XCTAssertEqual(Format.iso(Date(timeIntervalSince1970: 0), calendar: Calendar(identifier: .gregorian)).count, 10)
+    }
+
+    func testForecastAndTerms() throws {
+        try XCTSkipUnless(Texts.isGerman)
+        XCTAssertEqual(
+            Format.forecast(.init(now: 10_000, income: 0, costs: 2500, free: 7500)), "Stand heute 100\u{a0}€, es gehen noch etwa 25\u{a0}€ ab.")
+        XCTAssertEqual(
+            Format.forecast(.init(now: -10_000, income: 50_000, costs: 0, free: 40_000)), "Stand heute −100\u{a0}€, es kommen noch etwa 500\u{a0}€ dazu.")
+        func term(_ renews: Int, end: String = "2027-02-20", stops: Bool = false, cancelled: Bool = false) -> String {
+            Format.term(.init(until: "2027-02-20", end: end, deadline: stops ? nil : "2027-01-20", renews: renews, stops: stops, cancelled: cancelled, remind: false))
+        }
+        XCTAssertEqual(term(12), "kündbar bis 20.01.2027")
+        XCTAssertEqual(term(1), "kündbar bis 20.01.2027")
+        XCTAssertEqual(term(1, end: "2027-04-20"), "monatlich kündbar")
+        XCTAssertEqual(term(0, stops: true), "endet am 20.02.2027")
+        XCTAssertEqual(term(12, stops: true, cancelled: true), "gekündigt zum 20.02.2027")
+        let texts = [1, 6, 24].map { Format.deadline(.init(id: 1, name: "", deadline: "2027-01-20", end: "2027-02-20", renews: $0)) }
+        XCTAssertTrue(texts[0].contains("jeden Monat kündbar"))
+        XCTAssertTrue(texts[1].hasSuffix("am 20.02.2027 um 6 Monate.") && texts[2].hasSuffix("um 2 Jahre."))
+        XCTAssertEqual(Format.problem(.init(id: 1, name: "DKB", kind: "expiring", days: 1)), "Die Erlaubnis bei „DKB“ endet in 1 Tag. Erneuere sie im Browser.")
+        XCTAssertEqual(Set(["expired", "expiring", "failing", "forgotten"].map { Format.problem(.init(id: 1, name: "DKB", kind: $0, days: 0)) }).count, 4)
     }
 
     func testEnglish() throws {
@@ -122,8 +146,19 @@ final class KitTests: XCTestCase {
     func testNoticesComeOnce() throws {
         let o: Overview = try fixture("overview")
         var notices = Notices()
-        XCTAssertEqual(notices.update(with: o).map(\.id), ["offen", "limit"])
-        XCTAssertEqual(notices.update(with: o), [])
+        let day = Date(timeIntervalSince1970: 1_798_200_000)  // 2026-12-25
+        let told = notices.update(with: o, now: day)
+        XCTAssertEqual(told.map(\.id), ["offen", "limit", "bank", "frist"])
+        XCTAssertFalse(told.contains { $0.text.contains("DKB") || $0.text.contains("Autoversicherung") })
+        XCTAssertEqual(notices.update(with: o, now: day), [])
+        // The deadline once more in its last week
+        let late = day.addingTimeInterval(20 * 86_400)
+        XCTAssertEqual(notices.update(with: o, now: late).map(\.id), ["frist"])
+        XCTAssertEqual(notices.update(with: o, now: late), [])
+        // An older server knows neither.
+        var old = o
+        (old.banks, old.deadlines, old.forecast) = (nil, nil, nil)
+        XCTAssertEqual(notices.update(with: old, now: late), [])
         XCTAssertFalse(Notices().openCount > 0)
     }
 }
@@ -142,6 +177,14 @@ final class ServerTests: XCTestCase {
                 XCTAssertEqual(o.history?.last?.balance, o.balance, today)
                 XCTAssertEqual(o.shifted?.count, space == 2 ? 0 : 1, today)
                 XCTAssertFalse(o.income.isEmpty && space != 2, today)
+                // The forecast is what the list says, and the list only looks ahead.
+                XCTAssertEqual(o.forecast == nil, o.coming.isEmpty, today)
+                XCTAssertTrue(o.coming.allSatisfy { $0.next > today && $0.next.hasPrefix(o.month) }, today)
+                if let f = o.forecast {
+                    XCTAssertEqual(f.now, o.earned - o.spent - o.saved, today)
+                    XCTAssertEqual(f.free - f.now, o.coming.reduce(0) { $0 + ($1.counts ?? $1.amount) }, today)
+                }
+                XCTAssertEqual(o.deadlines?.count, space == 2 ? 0 : 1, today)
                 for (side, slices) in [("income", o.income), ("expense", o.expense), ("saving", o.saving)] {
                     for slice in slices {
                         let sum = try await demo.group(space: space, month: o.month, side: side, slice: slice).reduce(0) { $0 + $1.amount }
@@ -163,6 +206,11 @@ final class ServerTests: XCTestCase {
         let before = try await demo.overview(space: 1, month: month)
         XCTAssertEqual(before.reviewCount, 3)
         XCTAssertFalse(before.coming.isEmpty)
+        let deadline = try XCTUnwrap(before.deadlines?.first)
+        try await demo.decide(contract: deadline.id, cancelled: true)
+        let decided = try await demo.overview(space: 1, month: month), contracts = try await demo.contracts(space: 1)
+        XCTAssertEqual(decided.deadlines, [])
+        XCTAssertEqual(contracts.compactMap { $0.term?.cancelled }, [true])
         let first = before.review[0], choice = first.suggestions[0]
         let sorted = try await demo.sort(first.id, into: choice.id)
         XCTAssertEqual(sorted.category, choice.name)
