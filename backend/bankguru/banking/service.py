@@ -364,7 +364,10 @@ def _link_accounts(conn, job: Job, row, accounts: list[BankAccount]) -> dict[str
         """Enable Banking is only added to fetch in the background, so there it takes the account over."""
         match = same[account.external_id]
         if not match:
-            return "create"
+            # An account from Actual or a file has no IBAN, so only the user knows whether it is this one.
+            # "create" as the default would double everything in it.
+            loose = (u for u in usable if not u["iban"] and not u["source"] and u["kind"] != "depot")
+            return "ask" if account.kind != "depot" and any(loose) else "create"
         if account.kind == "depot" and not match["source"]:
             return "link"
         return "skip" if match["source"] and row["provider"] != "enablebanking" else "link"

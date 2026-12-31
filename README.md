@@ -54,6 +54,8 @@ docker exec bankguru python -m bankguru.demo
 
 BankGuru then compares the account balances with Actual. Every import can be undone. Budgets and scheduled transactions are not taken over.
 
+**Connecting the bank afterwards:** when BankGuru asks where the accounts of the bank should go, choose the one from Actual, not a new one. It then only fetches the last week before the end of the import and everything after it. What is already there is recognised by amount, day and text and keeps its category.
+
 ## Connecting a bank
 
 Under "Accounts" → "Connect a bank". BankGuru guides you through it step by step, with the advantages and disadvantages of each way for your bank. If a bank wants your approval for every update, BankGuru only updates at the push of a button, otherwise several times a day by itself.
@@ -198,7 +200,16 @@ docker compose pull
 docker compose up -d
 ```
 
-GitHub builds a new image after every change in `main` that passed all tests, and once a week. `latest` is the newest one. To stay on a certain state, replace `latest` with the full ID of its commit.
+The [releases](https://github.com/RainerZufall00/BankGuru/releases) say what is new and whether the database changes. You choose what to get with the end of the image name in `docker-compose.yml`:
+
+| Image | What you get |
+|---|---|
+| `latest` | the newest release |
+| `0.2` | the newest release that starts with 0.2, so only fixes |
+| `0.2.0` | exactly this release |
+| `edge` | every change in `main` that passed all tests, renewed once a week. For trying things out. |
+
+"More" → "My login" shows the version that is running.
 
 ## Security
 
@@ -209,7 +220,7 @@ GitHub builds a new image after every change in `main` that passed all tests, an
 - Do not put BankGuru on the open internet. Use a VPN from outside, for example WireGuard or Tailscale. On a rented server, set `BIND_ADDRESS=127.0.0.1`, because Docker otherwise opens the port past the firewall.
 - Create the first account right after starting. Until then, anyone who reaches the address can do it.
 - The container runs without special rights and can only write to `/data`, `/config` and `/backups`.
-- Dependabot proposes new versions of the packages once a week. Small updates are merged by themselves once all tests pass, except for the packages that talk to banks. They reach your server when you update it as described above.
+- Dependabot proposes new versions of the packages once a week. Small updates are merged by themselves once all tests pass, except for the packages that talk to banks. They reach your server with the next release.
 - Found a hole? Please report it as described in [SECURITY.md](SECURITY.md), not in a public issue.
 
 The [draft of the privacy policy](docs/privacy.md) ([German](docs/datenschutz.md)) says what the iPhone app does with data.
@@ -228,7 +239,12 @@ node e2e/run.cjs                                              # clicks through t
 
 **Your own image:** `docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build` builds it from this folder.
 
-**Changes** go to `main` through a pull request. It can be merged when the check "CI passed" is green.
+**Changes** go to `main` through a pull request. It can be merged when the check "CI passed" is green. What users notice goes into [CHANGELOG.md](CHANGELOG.md) under "Unreleased".
+
+**Releasing a version:**
+
+1. In a pull request, set the new version in `backend/bankguru/__init__.py` and give what is under "Unreleased" in the changelog a heading of its own with version and date.
+2. After merging it: "Actions" → "Server" → "Run workflow", and enter the version. If all tests pass, GitHub publishes the image and the release.
 
 **Texts:** the German text in the code is the key, the English one is in `backend/bankguru/texts.py`, `frontend/src/english.ts` and `ios/BankGuruKit/Sources/BankGuruKit/English.swift`. The tests and builds report what is missing.
 

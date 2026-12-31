@@ -4,9 +4,9 @@ BankGuru holds bank transactions and, if you want, bank logins. Thank you for re
 
 ## Reporting a vulnerability
 
-**Please do not open a public issue.** Report it privately on GitHub: *Security* tab of this repository → *Report a vulnerability*. Say what an attacker can do, how to reproduce it and which commit you tested. Please use invented data, never real account data or logins.
+**Please do not open a public issue.** Report it privately on GitHub: *Security* tab of this repository → *Report a vulnerability*. Say what an attacker can do, how to reproduce it and which version you tested. Please use invented data, never real account data or logins.
 
-Fixes go into the newest version only.
+Fixes go into a new release. Older ones are not changed.
 
 ## What counts
 

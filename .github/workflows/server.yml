@@ -2,15 +2,23 @@ name: Server
 
 # Tests the server and the web interface. Every part runs on its own, so the slowest one sets the time.
 # "CI passed" is the one check that main requires, dependabot-auto-merge.yml waits for it.
-# On main, the tested state is then published as the image that docker-compose.yml fetches.
+# On main, the tested state is then published as the image "edge".
+#
+# To release a version: Actions > Server > Run workflow, with the version from backend/bankguru/__init__.py.
+# When all tests pass, that publishes the image that docker-compose.yml fetches ("latest"), and a release with
+# the section of the version from CHANGELOG.md.
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, e.g. 0.2.0 (empty: only test and renew edge)"
+        default: ""
   push:
     branches: [main]
     paths-ignore: ["ios/**", "docs/**", "*.md", ".github/workflows/ios.yml"]
   pull_request:
   schedule:
-    # A package can turn out to have a hole without any change here. Also renews the image, with the fixes
+    # A package can turn out to have a hole without any change here. Also renews edge, with the fixes
     # of its base and the updates that Dependabot merged: GitHub starts nothing for those by itself.
     - cron: "17 4 * * 1"
 
@@ -19,7 +27,7 @@ permissions:
 
 concurrency:
   group: server-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }} # never stop a release halfway
 
 jobs:
   backend:
@@ -115,7 +123,7 @@ jobs:
 
   image:
     needs: passed
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: inputs.version || github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -125,6 +133,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Version prüfen und Namen des Images festlegen
+        id: name
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          image="ghcr.io/${GITHUB_REPOSITORY,,}" # must be lowercase
+          tags=(edge "$GITHUB_SHA")
+          if [ -n "$VERSION" ]; then
+            [ "$GITHUB_REF" = refs/heads/main ] || stop "Releases come from main, not from $GITHUB_REF"
+            [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "A version looks like 0.2.0, not like '$VERSION'"
+            grep -qxF "__version__ = \"$VERSION\"" backend/bankguru/__init__.py || stop "backend/bankguru/__init__.py has another version than $VERSION"
+            released=$(git ls-remote --tags origin "refs/tags/v$VERSION")
+            [ -z "$released" ] || stop "$VERSION is already released"
+            tags=("$VERSION" "${VERSION%.*}" latest)
+          fi
+          { echo "tags<<END"; printf "$image:%s\n" "${tags[@]}"; echo END; } | tee -a "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -132,18 +157,39 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - id: name # must be lowercase
-        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
           pull: true
-          tags: |
-            ${{ steps.name.outputs.image }}:latest
-            ${{ steps.name.outputs.image }}:${{ github.sha }}
+          tags: ${{ steps.name.outputs.tags }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ inputs.version || 'edge' }}
             org.opencontainers.image.licenses=AGPL-3.0-only
+
+  # On its own, so that nothing that takes part in the build may write to the repository.
+  release:
+    needs: image
+    if: inputs.version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          # Everything below the heading of this version, up to the next one; test_release.py makes sure that it is there.
+          awk -v heading="## [$VERSION]" 'index($0, "## [") == 1 { found = index($0, heading) == 1; next } found' CHANGELOG.md > notes.md
+          # "Latest" stays with the releases of the iPhone app: SideStore looks for its updates there.
+          options=(--latest=false)
+          [[ "$VERSION" != 0.* ]] || options+=(--prerelease)
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BankGuru $VERSION" --notes-file notes.md "${options[@]}"

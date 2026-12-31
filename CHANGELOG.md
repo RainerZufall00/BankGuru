@@ -1,0 +1,35 @@
+# Changelog
+
+What changes for people who use BankGuru. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a new second number can mean that you have to do something when updating, so read its notes first.
+
+Every version says whether it changes the database. If it does, you can only go back with a backup from before.
+
+## [Unreleased]
+
+## [0.2.0] – 2026-12-31
+
+The first release. It is an early version: moving from Actual Budget has worked with a real export, but **no bank connection has been tested with a real account yet**, only with imitated banks.
+
+### What it does
+
+- **Overview** of what came in, where it went, what was different from usual, what was left and what is on the accounts
+- **Automatic categories** from your own rules, a list of known merchants and a small model on your server that learns from your decisions. No cloud AI.
+- **Banks:** FinTS, the comdirect API, Enable Banking and, unofficially, the portfolio at Trade Republic. BankGuru only reads.
+- **Import** from Actual Budget with rules and history, from CSV, CAMT and MT940, and of portfolios at Trade Republic and finanzen.net zero
+- **Several people:** joint accounts, spaces such as "Family" with monthly limits, and sharing of single transactions
+- **Contracts, trips, tags, reserves and yearly costs**, so that a single month is not distorted
+- **Backups** in one encrypted file, also every night by itself, and open export as CSV and JSON
+- **Sign-in** with a password or through OIDC, in German and English, light and dark
+
+### Not tested yet
+
+- Real accounts at DKB, comdirect, Volksbank, Trade Republic and Enable Banking
+- Real files from Trade Republic and finanzen.net zero
+- The image for ARM, for example on a Raspberry Pi: it is built, but has never been started
+
+### Updating
+
+- If you already run an image from before this release, update as described in the [README](https://github.com/RainerZufall00/BankGuru#updating). The database is converted at the start, so make a backup first.
+- `latest` now only moves with a release. Every change that passed the tests is in `edge`.
+
+The name BankGuru is not final. If it changes before 1.0, the address of the image changes with it.
