@@ -11,9 +11,9 @@ on:
         type: boolean
         default: false
       testflight:
-        description: Send to TestFlight if all tests pass (needs the secrets from the README)
-        type: boolean
-        default: false
+        description: "TestFlight if all tests pass: only sign and check, or also upload (needs the secrets from the README)"
+        type: choice
+        options: ["no", "check", "upload"]
   pull_request:
     paths: ["ios/**", ".github/workflows/ios.yml"]
 
@@ -129,7 +129,7 @@ jobs:
 
   # On its own machine, so that nothing the tests install gets near the key.
   testflight:
-    if: inputs.testflight
+    if: inputs.testflight == 'check' || inputs.testflight == 'upload'
     needs: app
     runs-on: macos-26
     timeout-minutes: 25
@@ -137,26 +137,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: An TestFlight senden
+      - name: Signieren und an TestFlight senden
         env:
-          KEY: ${{ secrets.APPSTORE_KEY }}
-          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
-          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
-          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          set -o pipefail
-          for name in KEY KEY_ID ISSUER_ID TEAM_ID; do
-            [ -n "${!name}" ] || { echo "::error::Es fehlt ein Secret, siehe README: $name"; exit 1; }
-          done
-          mkdir -p out && (umask 077 && printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8")
-          trap 'rm -f "$RUNNER_TEMP/key.p8"' EXIT
-          xcodebuild archive -project ios/Moneander.xcodeproj -scheme Moneander -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath out/app.xcarchive CODE_SIGNING_ALLOWED=NO \
-            MARKETING_VERSION=0.1.${{ github.run_number }} CURRENT_PROJECT_VERSION=${{ github.run_number }} \
-            | grep -E "error:|ARCHIVE"
-          printf '{"method":"app-store-connect","destination":"upload","signingStyle":"automatic","teamID":"%s"}' "$TEAM_ID" > out/options.json
-          plutil -convert xml1 out/options.json -o out/options.plist
-          # Apple signs in the cloud, so no certificate has to be kept here.
-          xcodebuild -exportArchive -archivePath out/app.xcarchive -exportOptionsPlist out/options.plist -exportPath out/export \
-            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" \
-            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+          UPLOAD: ${{ inputs.testflight == 'upload' && '1' || '0' }}
+          SIGNING_CERTS_P12: ${{ secrets.SIGNING_CERTS_P12 }}
+          SIGNING_DEV_P12: ${{ secrets.SIGNING_DEV_P12 }}
+          SIGNING_CERTS_PASSWORD: ${{ secrets.SIGNING_CERTS_PASSWORD }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: ios/testflight.sh

@@ -195,9 +195,19 @@ The app in the folder `ios` shows overview, transactions, trips, contracts and a
 **Installing through TestFlight:** the easiest way if you have a paid Apple developer account. A version works for 90 days. This is prepared, but not yet tested with a real account.
 
 1. **Create the app:** [register](https://developer.apple.com/account/resources/identifiers/list) the bundle ID `io.github.rainerzufall00.moneander` with Apple, without any extra capabilities, and use it for a new app in App Store Connect. It belongs to one developer account, so a copy of this project needs its own in the Xcode project and in `ios/Info.plist`. It cannot be changed after the first upload, the name can.
-2. **Create a key:** in App Store Connect under "Users and Access" → "Integrations", a team key with the role "Admin". The file can only be downloaded once.
-3. **Enter the secrets:** on GitHub under "Settings" → "Secrets and variables" → "Actions": `APPSTORE_KEY` (content of the `.p8` file), `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID` and `APPLE_TEAM_ID`.
-4. **Send it:** "Actions" → "iOS-App" → "Run workflow" with the box for TestFlight ticked.
+2. **Enter the secrets:** on GitHub under "Settings" → "Secrets and variables" → "Actions". They belong to your developer account and not to one app, so the ones from another project of yours fit here, too.
+
+   | Secret | Value |
+   |---|---|
+   | `SIGNING_CERTS_P12` | your certificates "Apple Distribution" and "Apple Development" with their private keys, as one `.p12` file in base64 |
+   | `SIGNING_DEV_P12` | only if each certificate has its own file: the one with "Apple Development" |
+   | `SIGNING_CERTS_PASSWORD` | password of the `.p12` files |
+   | `ASC_KEY_P8` | content of the `.p8` file of a team key with the role "Admin", from App Store Connect → "Users and Access" → "Integrations" |
+   | `ASC_KEY_ID`, `ASC_ISSUER_ID` | shown there beside the key and above the list |
+   | `APPLE_TEAM_ID` | from your [developer account](https://developer.apple.com/account) |
+
+3. **Try it:** "Actions" → "iOS-App" → "Run workflow" with "check" for TestFlight. This signs the app and checks the signature, nothing is sent.
+4. **Send it:** the same with "upload". After the first time, add yourself as an internal tester in App Store Connect under "TestFlight".
 
 **Installing without a Mac and without a developer account:** GitHub builds and tests the app on a Mac with every pull request that changes `ios`. That is free in a public repository, in a private one it counts tenfold towards your free minutes. It is only signed with your own Apple ID:
 
