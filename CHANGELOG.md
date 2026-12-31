@@ -6,6 +6,15 @@ Every version says whether it changes the database. If it does, you can only go 
 
 ## [Unreleased]
 
+### Added
+
+- **Months on the phone:** arrows beside the month, or a swipe across the top of the overview, go one month back or forward. A tap on the month still lists all of them.
+- **Flow of money on the phone:** "Show the flow of money" puts the diagram sideways over the whole screen, even with the rotation lock on. A tap on a category leads to its payments. If you turn the phone instead, the overview shows the diagram as well.
+
+### Fixed
+
+- In English, the overview and the menu were slightly too wide for very narrow phones.
+
 ## [0.3.0] – 2026-12-31
 
 Looks ahead: what is really free, what has to be cancelled soon, and which bank no longer delivers. Bank connections are still only tested with imitated banks.

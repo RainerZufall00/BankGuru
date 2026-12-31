@@ -486,6 +486,8 @@ export const english: Record<string, string> = {
   '{0} ausgegeben': '{0} spent',
   '{0} gespart': '{0} saved',
   'Wohin es ging': 'Where it went',
+  'Geldfluss anzeigen': 'Show the flow of money',
+  'Geldfluss': 'Money flow',
   'Der Strich zeigt deinen normalen Monat.': 'The mark shows your normal month.',
   'Im {0} gibt es noch keine Ausgaben.': 'There are no expenses in {0} yet.',
   'Alle': 'All',

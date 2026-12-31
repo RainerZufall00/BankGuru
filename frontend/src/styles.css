@@ -87,9 +87,9 @@ section > * + * { margin-top: 12px; }
 .switch button[aria-pressed='true'] { background: #f2fbf9; color: var(--on-accent); font-weight: 500; }
 .bottom {
   position: fixed; inset: auto 0 0; z-index: 5; display: grid; grid-template-columns: repeat(5, auto);
-  padding: 2px 8px max(8px, env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--edge);
+  padding: 2px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); background: var(--surface); border-top: 1px solid var(--edge);
 }
-.bottom a { font-size: 15px; display: flex; align-items: center; justify-content: center; min-height: 48px; color: var(--muted); text-decoration: none; }
+.bottom a { font-size: min(15px, 3.7vw); display: flex; align-items: center; justify-content: center; min-height: 48px; color: var(--muted); text-decoration: none; }
 .bottom a[aria-current] { color: var(--ink); font-weight: 600; }
 .phone-top { padding: max(8px, env(safe-area-inset-top)) var(--side) 0; font-weight: 500; }
 
@@ -175,10 +175,10 @@ details summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
 .starts > a:hover { border-color: var(--curve); }
 .starts strong { display: block; margin-bottom: 4px; font-size: 19px; font-weight: 500; }
 .flow { display: flex; margin-top: 28px; }
-.flow-left { position: relative; flex: none; width: clamp(96px, 12vw, 160px); }
+.flow-left { position: relative; flex: none; width: clamp(120px, 12vw, 160px); }
 .flow-left button { position: absolute; right: 0; left: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; padding: 0 14px 0 0; border: 0; background: none; color: inherit; text-align: right; line-height: 1.25; }
-.flow-left button[aria-pressed='true'] *, .flow-left button:hover * { color: #ffcdb3; }
-.flow-left span { color: #b9d8d6; }
+.flow-left button[aria-pressed='true'] * { color: #ffcdb3; }
+.flow-left span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b9d8d6; }
 .flow-left strong { font-size: 20px; font-weight: 500; }
 .flow svg { flex: 1 1 200px; min-width: 0; height: 100%; display: block; }
 .flow path { cursor: pointer; }
@@ -186,8 +186,11 @@ details summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
 .flow-right button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0 0 0 12px; border: 0; background: transparent; color: inherit; text-align: left; }
 .flow-right .ellipsis { flex: 1; }
 .flow-right .num { font-weight: 500; }
-.flow-right button[aria-pressed='true'], .flow-right button:hover { color: #ffcdb3; }
+.flow-right button[aria-pressed='true'] { color: #ffcdb3; }
 .flow-right button[aria-pressed='true'] .ellipsis { font-weight: 600; }
+@media (hover: hover) {
+  .flow-left button:hover *, .flow-right button:hover { color: #ffcdb3; }
+}
 .review { padding: 18px 20px; border-radius: 14px; background: var(--warn); }
 .review .muted, .review a { color: var(--on-warn); }
 .review h2 { font-size: 21px; }
@@ -196,7 +199,30 @@ details summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
 .chip-select { width: 130px; min-height: 44px; border: 0; border-radius: 22px; font-weight: 500; }
 
 /* overview on the phone */
-.hero.small { padding: max(14px, env(safe-area-inset-top)) 20px 24px; }
+.hero.small { padding: max(14px, env(safe-area-inset-top)) var(--side) 24px; }
+.small .hero-line, .wide .hero-line { flex-wrap: nowrap; align-items: center; gap: 12px; }
+.small .hero-line > select, .wide .hero-line > select { flex: 0 1 auto; min-width: 0; text-overflow: ellipsis; }
+.small .months, .wide .months { flex: none; gap: 0; font-size: 16px; }
+.small .hero-line { gap: 4px; }
+.small .months { margin-right: -14px; }
+.small .months select, .wide .months select { appearance: none; text-align: center; text-align-last: center; }
+.small .round, .wide .round { border: 0; }
+.show-flow { gap: 10px; margin-top: 16px; border-color: #3b6870; background: transparent; color: inherit; }
+/* held sideways, or lying on its side: then the top of the phone is on the left */
+.hero.wide { --room: max(232px, 100dvh - 72px - env(safe-area-inset-bottom)); padding: 8px var(--side) calc(14px + env(safe-area-inset-bottom)); }
+.hero.wide h1 { flex: 1; max-width: none; font-size: 17px; line-height: 1.2; text-align: right; }
+.turned.hero {
+  --side: max(20px, env(safe-area-inset-top), env(safe-area-inset-bottom)); --room: max(232px, 100vw - 72px);
+  inset: 0 auto auto 100%; width: 100dvh; max-width: none; height: 100vw; max-height: none; margin: 0 !important; padding-bottom: 14px;
+  border-radius: 0; overflow: hidden; transform: rotate(90deg); transform-origin: 0 0; touch-action: none;
+}
+.turned .icon-button { margin: 0 -13px 0 0; }
+.month { min-width: 9.2em; text-align: center; }
+.wide .flow { margin-top: 6px; }
+.wide .flow-left { width: clamp(112px, 19%, 156px); }
+.wide .flow-left button { padding-right: 10px; }
+.wide .flow-left strong { font-size: 17px; }
+.wide .flow-right { flex-basis: 270px; }
 .hero.small h1 { margin-top: 10px; font-size: 17px; font-weight: 400; color: #d4e9e7; }
 .big { font-size: 58px; line-height: 1.05; font-weight: 500; letter-spacing: -0.03em; }
 .share { display: flex; gap: 2px; height: 14px; margin-top: 16px; }
@@ -216,7 +242,7 @@ details summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
 .bar-rows a { display: flex; justify-content: space-between; gap: 12px; min-height: 44px; align-items: center; color: inherit; text-decoration: none; }
 
 /* what was left: bars to both sides of zero */
-.balance { grid-template-columns: max-content minmax(60px, 1fr) max-content; display: grid; align-items: center; gap: 0 14px; }
+.balance { grid-template-columns: auto minmax(60px, 1fr) max-content; display: grid; align-items: center; gap: 0 14px; }
 .balance button { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 48px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; }
 .balance button:hover { background: var(--hover); }
 .balance button[aria-current] strong { font-weight: 600; }
@@ -308,15 +334,18 @@ dialog > * + *, dialog p + p { margin-top: 14px; }
 .login input:not([type=file]), .login select { border-color: transparent; color: var(--ink); }
 .login .button { width: 100%; }
 
-@media (max-width: 760px) {
+/* The same as usePhone in ui.tsx */
+@media (max-width: 760px), (orientation: landscape) and (min-width: 560px) and (max-height: 500px) and (pointer: coarse) {
+  :root { --side: max(20px, env(safe-area-inset-left), env(safe-area-inset-right)); overscroll-behavior-x: none; }
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
-  body:has(.login) { padding: 0; }
-  .page { padding: 20px 20px 28px; }
+  body:has(.login), body:has(.bottom.still) { padding: 0; }
+  .bottom.still { position: static; }
+  .page { padding: 20px var(--side) 28px; }
   h1 { font-size: 27px; }
   h2 { font-size: 20px; }
-  .review { border-radius: 0; padding: 14px 20px 16px; }
+  main > .review { border-radius: 0; padding: 14px var(--side) 16px; }
   .split-view { display: block; }
-  .split-view .list { padding-right: 20px; }
+  .split-view .list { padding-right: var(--side); }
   .tx thead, .tx td:first-child, .tx td:nth-child(3) { display: none; }
   .tx tbody th { padding-left: 0 !important; }
   .tx td:last-child { padding-right: 0 !important; }
@@ -326,6 +355,9 @@ dialog > * + *, dialog p + p { margin-top: 14px; }
   .more > * + * { margin-top: 12px; }
   .toast-place { bottom: calc(72px + env(safe-area-inset-bottom)); }
   .back { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; }
+}
+@media (pointer: fine) {
+  .show-flow { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .flow path { transition: fill 0.15s; }
