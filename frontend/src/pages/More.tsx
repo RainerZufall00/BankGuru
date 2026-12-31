@@ -353,7 +353,7 @@ function MyAccess({ signOut }: { signOut: () => void }) {
         </section>
       )}
       <Button onClick={signOut}>{tr('Abmelden')}</Button>
-      <p className="hint">{tr('BankGuru ist freie Software unter der AGPL-3.0.')}{' '}<a href="https://github.com/RainerZufall00/BankGuru" target="_blank" rel="noreferrer">{tr('Quellcode ansehen')}</a></p>
+      <p className="hint">{tr('BankGuru {0} ist freie Software unter der AGPL-3.0.', status?.version)}{' '}<a href="https://github.com/RainerZufall00/BankGuru" target="_blank" rel="noreferrer">{tr('Quellcode ansehen')}</a>, <a href="https://github.com/RainerZufall00/BankGuru/releases" target="_blank" rel="noreferrer">{tr('Neue Versionen')}</a></p>
     </>
   )
 }

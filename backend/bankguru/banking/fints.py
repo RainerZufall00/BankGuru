@@ -54,7 +54,7 @@ class Fints(Provider):
             customer_id=self.secrets.get("customer_id") or None,
             from_data=base64.b64decode(blob) if blob else None,
             product_id=product,
-            product_version=__version__,
+            product_version=__version__[:5],  # the standard allows no more
         )
         self.known: dict[str, dict] = {}
 

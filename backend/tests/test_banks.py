@@ -162,6 +162,13 @@ def test_fints_bank_starts_asking_during_automatic_fetch(conn, world, bank):
     assert (after["auto"], after["needs_approval"]) == (0, 1)
 
 
+def test_fints_takes_only_five_characters_as_version(conn, world, bank, monkeypatch):
+    monkeypatch.setattr("bankguru.banking.fints.__version__", "0.10.0")
+    job = service.start(fints(conn, world, bank), world.anna)
+    drive(job, [("choose", "900"), ("accounts", create_all(world.anna_space))])
+    assert job.state == "done", job.message
+
+
 def test_fints_wrong_pin_is_forgotten(conn, world, bank):
     cid = fints(conn, world, bank, pin="9999", auto=1)
     job = service.start(cid, world.anna)
