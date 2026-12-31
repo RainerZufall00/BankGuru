@@ -3,7 +3,7 @@ import MoneanderKit
 import CryptoKit
 import SwiftUI
 
-let privacyPolicy = URL(string: "https://github.com/RainerZufall00/BankGuru/blob/HEAD/docs/\(Texts.isGerman ? "datenschutz" : "privacy").md")!
+let privacyPolicy = URL(string: "https://github.com/RainerZufall00/Moneander/blob/HEAD/docs/\(Texts.isGerman ? "datenschutz" : "privacy").md")!
 
 struct LoginView: View {
     @Environment(Store.self) private var store

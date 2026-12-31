@@ -11,6 +11,7 @@ Every version says whether it changes the database. If it does, you can only go 
 - iPhone and iPad app: "Show the flow of money" opens the diagram that the web interface has. An iPhone turns the screen sideways for it, even when it is locked upright. Tap a category to see its transactions.
 
 ### Changed
+- The project is now at [github.com/RainerZufall00/Moneander](https://github.com/RainerZufall00/Moneander). Old links lead there. The address of the image stays the same.
 - The app is built with Xcode 27.2, as App Store Connect asks for from April 2027 on. It still runs on iOS 26.
 
 ## [0.5.0] – 2026-12-31
@@ -86,7 +87,7 @@ The first release. It is an early version: moving from Actual Budget has worked 
 
 ### Updating
 
-- If you already run an image from before this release, update as described in the [README](https://github.com/RainerZufall00/BankGuru#updating). The database is converted at the start, so make a backup first.
+- If you already run an image from before this release, update as described in the [README](https://github.com/RainerZufall00/Moneander#updating). The database is converted at the start, so make a backup first.
 - `latest` now only moves with a release. Every change that passed the tests is in `edge`.
 
 The name BankGuru is not final. If it changes before 1.0, the address of the image changes with it.

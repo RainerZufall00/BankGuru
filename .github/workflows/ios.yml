@@ -128,8 +128,13 @@ jobs:
           TAG: app-0.1.${{ github.run_number }}
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name Moneander-unsigniert
-          gh release create "$TAG" Moneander.ipa apps.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "App 0.1.${{ github.run_number }}" --generate-notes --latest
+          export GH_REPO="$GITHUB_REPOSITORY"
+          # "Latest" is always a release of the server.
+          gh release create "$TAG" Moneander.ipa --target "$GITHUB_SHA" --title "App 0.1.${{ github.run_number }}" --generate-notes --latest=false
+          # SideStore looks for updates always at the same place.
+          gh release view sidestore > /dev/null 2>&1 || gh release create sidestore --target "$GITHUB_SHA" --latest=false --prerelease \
+            --title "Source for SideStore" --notes "SideStore looks here for new versions of the app."
+          gh release upload sidestore apps.json --clobber
 
   # On its own machine, so that nothing the tests install gets near the key.
   testflight:

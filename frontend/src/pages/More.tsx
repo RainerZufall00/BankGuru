@@ -353,7 +353,7 @@ function MyAccess({ signOut }: { signOut: () => void }) {
         </section>
       )}
       <Button onClick={signOut}>{tr('Abmelden')}</Button>
-      <p className="hint">{tr('Moneander {0} ist freie Software unter der AGPL-3.0.', status?.version)}{' '}<a href="https://github.com/RainerZufall00/BankGuru" target="_blank" rel="noreferrer">{tr('Quellcode ansehen')}</a>, <a href="https://github.com/RainerZufall00/BankGuru/releases" target="_blank" rel="noreferrer">{tr('Neue Versionen')}</a></p>
+      <p className="hint">{tr('Moneander {0} ist freie Software unter der AGPL-3.0.', status?.version)}{' '}<a href="https://github.com/RainerZufall00/Moneander" target="_blank" rel="noreferrer">{tr('Quellcode ansehen')}</a>, <a href="https://github.com/RainerZufall00/Moneander/releases" target="_blank" rel="noreferrer">{tr('Neue Versionen')}</a></p>
     </>
   )
 }

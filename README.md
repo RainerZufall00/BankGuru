@@ -28,7 +28,7 @@ You need Docker with Compose, on a PC, a NAS or a Raspberry Pi with a 64-bit sys
 
 ```sh
 mkdir moneander && cd moneander
-curl -O https://raw.githubusercontent.com/RainerZufall00/BankGuru/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/RainerZufall00/Moneander/main/docker-compose.yml
 docker compose up -d
 ```
 
@@ -192,7 +192,7 @@ The app in the folder `ios` shows overview, transactions, trips, contracts and a
 
 **Installing with a Mac:** open `ios/Moneander.xcodeproj` in Xcode 27 or later. Under "Signing & Capabilities", choose your team and enter a bundle ID of your own, for example `com.yourname.moneander`. Connect the iPhone or iPad and press "Run". With a free Apple ID the app works for 7 days, then you install it again. With a paid developer membership it lasts a year.
 
-**Installing through TestFlight:** the easiest way if you have a paid Apple developer account. A version works for 90 days. This is prepared, but not yet tested with a real account.
+**Installing through TestFlight:** the easiest way if you have a paid Apple developer account. A version works for 90 days.
 
 1. **Create the app:** [register](https://developer.apple.com/account/resources/identifiers/list) the bundle ID `de.moneander.app` with Apple, without any extra capabilities, and use it for a new app in App Store Connect. It belongs to one developer account, so a copy of this project needs its own in the Xcode project and in `ios/Info.plist`. It cannot be changed after the first upload, the name can.
 2. **Enter the secrets:** on GitHub under "Settings" → "Secrets and variables" → "Actions". They belong to your developer account and not to one app, so the ones from another project of yours fit here, too.
@@ -213,7 +213,7 @@ The app in the folder `ios` shows overview, transactions, trips, contracts and a
 
 1. **Publish a version:** on GitHub under "Actions" → "iOS-App" → "Run workflow", tick the box for a release. If all tests pass, the app is then under "Releases". To try it out, the file `Moneander-unsigniert` at the end of every run is enough.
 2. **Set up SideStore:** once with a computer, for example with the program iloader on Windows, macOS or Linux.
-3. **Add the source:** in SideStore under "Sources", `https://github.com/RainerZufall00/BankGuru/releases/latest/download/apps.json`. From there you install the app and get updates.
+3. **Add the source:** in SideStore under "Sources", `https://github.com/RainerZufall00/Moneander/releases/download/sidestore/apps.json`. From there you install the app and get updates.
 
 With a free Apple ID the app works for 7 days. SideStore renews it on the iPhone itself, without a computer. AltStore and Sideloadly work, too, but need one regularly.
 
@@ -236,7 +236,7 @@ image: ghcr.io/rainerzufall00/moneander:latest
 
 The variables that start with `BANKGURU_` still work. If you want to switch to the new `docker-compose.yml`, stop the old container with `docker compose down` first (without `-v`, which would delete the data), and rename your variables, too.
 
-The [releases](https://github.com/RainerZufall00/BankGuru/releases) say what is new and whether the database changes. You choose what to get with the end of the image name in `docker-compose.yml`:
+The [releases](https://github.com/RainerZufall00/Moneander/releases) say what is new and whether the database changes. You choose what to get with the end of the image name in `docker-compose.yml`:
 
 | Image | What you get |
 |---|---|
