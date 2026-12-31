@@ -127,12 +127,17 @@ extension View {
 }
 
 private struct Readable: ViewModifier {
-    @State private var side: CGFloat = 0
+    @State private var sides: EdgeInsets?
 
     func body(content: Content) -> some View {
         content
-            .contentMargins(.horizontal, side > 20 ? side : nil, for: .scrollContent)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { side = ($0 - 700) / 2 }
+            .contentMargins(.leading, sides?.leading, for: .scrollContent)
+            .contentMargins(.trailing, sides?.trailing, for: .scrollContent)
+            .onGeometryChange(for: EdgeInsets?.self) { room in
+                let side = (room.size.width - 700) / 2, covered = room.safeAreaInsets
+                // The margins count from the edge of the screen, and on the left the sidebar may lie on top of the list
+                return side > 20 ? EdgeInsets(top: 0, leading: covered.leading + side, bottom: 0, trailing: covered.trailing + side) : nil
+            } action: { sides = $0 }
     }
 }
 
