@@ -6,6 +6,10 @@ Every version says whether it changes the database. If it does, you can only go 
 
 ## [Unreleased]
 
+## [0.5.0] – 2026-12-31
+
+A new name and logo, and the app for the iPad. When updating, one line in your stack has to be changed, see below. The database does not change. Fetching from comdirect now works with a real account, the other banks are still only tested with imitated ones.
+
 ### Changed
 
 - **New name:** BankGuru is now called Moneander and has a new logo. The image has moved to `ghcr.io/rainerzufall00/moneander`, the old address gets no more updates.
