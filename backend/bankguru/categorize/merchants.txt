@@ -25,7 +25,13 @@ education: volkshochschule, vhs, udemy, coursera, duolingo, babbel, universitaet
 loans: kreditrate, ratenkredit, tilgung, darlehen, darlehensrate, santander consumer, targobank, easycredit, teambank, creditplus, bafoeg rueckzahlung, consors finanz, smava, auxmoney, leasing, leasingrate
 saving: trade republic, scalable capital, scalable, finanzen net zero, finanzen zero, baader bank, flatex, flatexdegiro, degiro, smartbroker, justtrade, consorsbank depot, wertpapierabrechnung, wertpapierkauf, wertpapiersparplan, sparplan, etf sparplan, vl sparen, bausparen, bausparvertrag, schwaebisch hall, wuestenrot, bitpanda, bitvavo, coinbase, kraken, weltsparen, raisin, sparrate, fondssparplan, union investment, deka, dws
 # Only looked at for money coming in:
-+salary: gehalt, lohn, lohn gehalt, bezuege, besoldung, verguetung, entgeltabrechnung, gehaltszahlung, lohnzahlung, ausbildungsverguetung, rente, rentenversicherung, renten service, pension
++salary: gehalt, lohn, lohn gehalt, bezuege, besoldung, verguetung, entgeltabrechnung, gehaltszahlung, lohnzahlung, ausbildungsverguetung, weihnachtsgeld, urlaubsgeld, bonuszahlung
++pension: rente, rentenversicherung, renten service, pension, arbeitslosengeld, buergergeld, wohngeld, krankengeld, bafoeg
++tax_refund: steuererstattung, steuerbescheid, finanzamt, finanzkasse, est veranl
++rental_income: miete, kaltmiete, warmmiete, mietzahlung
++side_income: honorar, nebentaetigkeit, aufwandsentschaedigung, uebungsleiterpauschale
++sales: kleinanzeigen, momox, rebuy, zoxs, flohmarkt
++money_gifts: geldgeschenk, geburtstag, geburtstagsgeschenk, weihnachtsgeschenk, geschenk
 +child_benefit: kindergeld, familienkasse, elterngeld, unterhaltsvorschuss, kinderzuschlag
 +interest: zinsen, habenzinsen, zinszahlung, dividende, ausschuettung, ertragsgutschrift, zinsgutschrift, zinsabschluss
-+refund: erstattung, rueckerstattung, steuererstattung, steuerbescheid, rueckzahlung, gutschrift storno, retoure, refund, reisekostenabrechnung, reisekosten, spesen
++refund: erstattung, rueckerstattung, rueckzahlung, gutschrift storno, retoure, refund, reisekostenabrechnung, reisekosten, spesen

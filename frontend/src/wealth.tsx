@@ -72,11 +72,11 @@ export function WealthChart() {
             onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} onKeyDown={keys} onBlur={() => setAt(null)}>
             {width > 0 && (
               <svg width={width} height={HEIGHT} aria-hidden="true">
-                {lines.map((v) => <g key={v}><line x1={left} x2={width} y1={y(v)} y2={y(v)} stroke="#dbe6e6" /><text x={left - 10} y={y(v) + 5} textAnchor="end">{eur(v, true)}</text></g>)}
+                {lines.map((v) => <g key={v}><line x1={left} x2={width} y1={y(v)} y2={y(v)} stroke="var(--line)" /><text x={left - 10} y={y(v) + 5} textAnchor="end">{eur(v, true)}</text></g>)}
                 {points.map((p, i) => i % every === 0 && i < points.length - 1 && <text key={p.date} x={x(i)} y={HEIGHT - 6}>{monthName(p.date).slice(0, 3)} {p.date.slice(2, 4)}</text>)}
-                <path d={line} fill="none" stroke="#2f7f86" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-                {shown && <line x1={x(points.indexOf(shown))} x2={x(points.indexOf(shown))} y1={TOP} y2={HEIGHT - BOTTOM} stroke="#7f9a9d" />}
-                <circle cx={x(shown ? points.indexOf(shown) : points.length - 1)} cy={y((shown ?? last).total)} r="5" fill="#2f7f86" stroke="#fff" strokeWidth="2" />
+                <path d={line} fill="none" stroke="var(--curve)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+                {shown && <line x1={x(points.indexOf(shown))} x2={x(points.indexOf(shown))} y1={TOP} y2={HEIGHT - BOTTOM} stroke="var(--field)" />}
+                <circle cx={x(shown ? points.indexOf(shown) : points.length - 1)} cy={y((shown ?? last).total)} r="5" fill="var(--curve)" stroke="var(--page)" strokeWidth="2" />
               </svg>
             )}
             {shown && (

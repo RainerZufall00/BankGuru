@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
+from . import contracts
 from .categorize import engine
 from .categorize.text import clean_payee, words
 from .db import tx
@@ -143,6 +144,9 @@ def ingest(conn, account_id: int, bookings: list[Booking], source: str, import_i
             result.added.append((new, b))
             taken.add(new)
         engine.categorize(conn, result.new)
+        if result.new:
+            space = conn.execute("SELECT space_id FROM accounts WHERE id = ?", (account_id,)).fetchone()[0]
+            contracts.spread(conn, [space])
     return result
 
 

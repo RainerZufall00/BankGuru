@@ -3,7 +3,8 @@ import { api, change, refresh, type Account, type Category, type Tx, useApi } fr
 import { day, eur, euroInput, fullDay, parseEuro, plural, rhythms, signed, today } from '../format'
 import { tr } from '../i18n'
 import { CategoryOptions, DuplicateChoice, useDecide } from '../review'
-import { Button, Confirm, Dialog, Field, Form, go, useAction, usePhone, Problem } from '../ui'
+import { Button, Check, Confirm, Dialog, Field, Form, go, Link, Problem, useAction, usePhone } from '../ui'
+import { SpreadCheck } from './Contracts'
 import { useView } from '../view'
 import { TagLine } from './Trips'
 
@@ -148,6 +149,11 @@ function Detail({ id, close }: { id: number; close: () => void }) {
         <div className="rows">{t.splits.map((s, i) => <div key={i}><span className="grow">{s.category ?? tr('Ohne Kategorie')} <span className="muted">{s.note}</span></span><span className="num">{eur(s.amount)}</span></div>)}</div>
       )}
       {why && !t.duplicate && <div className="box"><strong>{why}</strong><p>{reason.replace(/^(Regel|Gelernt): /, '')}</p></div>}
+      {typeof t.reserves === 'boolean' && (
+        <Check checked={t.reserves} disabled={busy} onChange={(on) => run(() => change('PATCH', `/transactions/${t.id}`, { reserves: on }))}
+          label={<>{tr('Nur umgeschichtet')} <small>{t.reserves ? tr('Zählt nicht im Monat, weil das Geld schon vorher da war. Nur dein Kontostand ändert sich.') : tr('Zählt als in diesem Monat gespart. Setze das Häkchen, wenn das Geld schon vorher da war.')}</small></>} />
+      )}
+      {t.spread && <div className="box"><strong>{tr('Auf {0} Monate verteilt', t.spread)}</strong><p>{tr('In der Übersicht zählen jeden Monat etwa {0}.', eur(Math.abs(t.amount) / t.spread, true))} <Link to="/vertraege">{tr('Beim Vertrag ändern')}</Link></p></div>}
       <div className="stack">
         {suggestion && <Button look="main" disabled={busy} onClick={() => decide(t, suggestion.id)}>{tr('{0} übernehmen', suggestion.name)}</Button>}
         {decided && t.cat_source !== 'rule' && t.payee && <Button look="main" disabled={busy} onClick={() => always(t)}>{tr('Immer so einordnen')}</Button>}
@@ -270,11 +276,13 @@ function ShareDialog({ t, all, onClose }: { t: Tx; all: Category[]; onClose: () 
 function ContractDialog({ t, onClose }: { t: Tx; onClose: () => void }) {
   const { busy, run } = useAction()
   const [months, setMonths] = useState('1')
+  const [spread, setSpread] = useState(false)
   return (
     <Dialog title={tr('Als Vertrag merken')} onClose={onClose}>
-      <Form onSubmit={() => run(async () => { await change('PUT', `/contracts/${t.id}`, { months: Number(months) }); onClose(); go('/vertraege') })}>
+      <Form onSubmit={() => run(async () => { await change('PUT', `/contracts/${t.id}`, { months: Number(months), ...(months === '1' || t.amount > 0 ? {} : { spread }) }); onClose(); go('/vertraege') })}>
         <p>{tr('„{0}“ erscheint dann unter „Verträge“, zusammen mit früheren Zahlungen in ähnlicher Höhe.', title(t))}</p>
         <Field label={tr('Wird gezahlt')}>{(id) => <select id={id} value={months} onChange={(e) => setMonths(e.target.value)}>{Object.entries(rhythms).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
+        {t.amount < 0 && <SpreadCheck months={Number(months)} amount={t.amount} on={spread} set={setSpread} />}
         <Button look="main" type="submit" disabled={busy}>{tr('Übernehmen')}</Button>
       </Form>
     </Dialog>
@@ -303,7 +311,7 @@ function TransferDialog({ t, onClose }: { t: Tx; onClose: () => void }) {
   return (
     <Dialog title={tr('Als Umbuchung markieren')} onClose={onClose}>
       <Form onSubmit={() => run(async () => { await change('PATCH', `/transactions/${t.id}`, { transfer: true, transfer_account_id: other ? Number(other) : null }); onClose() })}>
-        <p>{tr('Der Betrag zählt dann weder als Ausgabe noch als Einnahme. Geht er auf ein Tagesgeldkonto oder Depot, erscheint er unter „Sparen & Anlegen“.')}</p>
+        <p>{tr('Der Betrag zählt dann weder als Ausgabe noch als Einnahme. Geht er auf ein Tagesgeldkonto oder Depot, erscheint er unter „Sparen & Anlegen“. Rücklagen, die schon vorher da waren, zählen nur als umgeschichtet.')}</p>
         <Field label={t.amount < 0 ? tr('Wohin ging das Geld?') : tr('Woher kam das Geld?')}>
           {(id) => (
             <select id={id} value={other} onChange={(e) => setOther(e.target.value)}>

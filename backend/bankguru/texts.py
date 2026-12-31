@@ -236,9 +236,13 @@ ENGLISH = {
     "Mit dieser Anmeldung ist noch kein Konto verknüpft. Melde dich mit deinem Passwort an und verknüpfe es unter „Mehr“, „Mein Zugang“.": "No account is linked to this login yet. Sign in with your password and link it under “More”, “My login”.",
     "In diesem Bereich liegen noch Konten. Verschiebe oder lösche sie zuerst.": "There are still accounts in this space. Move or delete them first.",
     "Das ist dein einziger Bereich.": "This is your only space.",
+    "Gemeinsam": "Shared",
+    "{} ruft hier Konten bei der Bank ab und muss sie zuerst in einen anderen Bereich verschieben.": "{} fetches accounts from the bank here and has to move them to another space first.",
+    "{} ruft dieses Konto bei der Bank ab und kann als einzige Person ändern, wer es sieht.": "{} fetches this account from the bank and is the only person who can change who sees it.",
     "Du bist inzwischen nicht mehr angemeldet. Bitte versuche es noch einmal.": "You are no longer signed in. Please try again.",
     "Privat": "Private",
     # transactions, categories, portfolios, trips
+    "Diesen Vertrag gibt es nicht mehr. Lade die Seite neu.": "This contract no longer exists. Reload the page.",
     "Freigegeben": "Shared",
     "Für diese Position lässt sich kein Kurs eintragen.": "No price can be entered for this position.",
     "Der Wert lässt sich nur bei Depots eintragen, die du von Hand führst.": "The value can only be entered for portfolios that you keep by hand.",
@@ -259,7 +263,7 @@ ENGLISH = {
     "Dieser Umsatz ist schon für einen anderen Bereich freigegeben.": "This transaction is already shared with another space.",
     # overview
     "Noch offen": "Not categorised",
-    "Sonstige Eingänge": "Other money in",
+    "Noch offene Eingänge": "Money in, not categorised",
     "Übertrag in anderen Bereich": "Transfer to another space",
     "Übertrag aus anderem Bereich": "Transfer from another space",
     "Sparen & Anlegen": "Saving & investing",

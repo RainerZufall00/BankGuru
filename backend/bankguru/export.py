@@ -191,6 +191,7 @@ def as_json(conn, spaces: list[int]) -> bytes:
                 "tag_ids": [g["id"] for g in t["tags"]],
                 "transfer_account_id": t["transfer_account_id"],
                 "transfer_id": t["transfer_id"],
+                "reserves": None if t["shifted"] is None else bool(t["shifted"]),
                 "raw_payee": t["raw_payee"],
                 "counter_iban": t["counter_iban"],
                 "creditor_id": t["creditor_id"],
@@ -199,9 +200,9 @@ def as_json(conn, spaces: list[int]) -> bytes:
             for t in _bookings(conn, spaces)
         ],
         "contracts": [
-            c | {"hidden": bool(c["hidden"])}
+            c | {"hidden": bool(c["hidden"]), "spread": bool(c["spread"])}
             for c in rows(
-                f"""SELECT transaction_id, name, months, hidden FROM contract_choices WHERE transaction_id IN
+                f"""SELECT transaction_id, name, months, hidden, spread FROM contract_choices WHERE transaction_id IN
                     (SELECT id FROM transactions WHERE deleted = 0 AND {in_accounts})"""
             )
         ],

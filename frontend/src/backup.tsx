@@ -3,6 +3,7 @@ import { api, type AutoBackup, change, download, useApi } from './api'
 import { megabytes, moment, plural } from './format'
 import { lang, setLang, tr } from './i18n'
 import { Button, Confirm, Dialog, Field, Form, Problem, useAction, useToast } from './ui'
+import { setTheme, theme, type Theme } from './theme'
 import { useView } from './view'
 
 const SHORTEST = 10
@@ -157,6 +158,19 @@ export function Restore({ ask, done }: { ask: boolean; done: () => void }) {
       {sure && <Confirm title={tr('Alles ersetzen?')} action={tr('Ersetzen')} onYes={send} onClose={() => setSure(false)}
         text={tr('Der Stand der Sicherung ersetzt alles auf diesem Server, auch die Daten der anderen Personen. Danach müssen sich alle neu anmelden.')} />}
     </>
+  )
+}
+
+export function ThemeField() {
+  const [chosen, setChosen] = useState(theme)
+  return (
+    <Field label={tr('Ansicht')}>
+      {(id) => (
+        <select id={id} value={chosen} onChange={(e) => { setTheme(e.target.value as Theme); setChosen(e.target.value as Theme) }}>
+          <option value="auto">{tr('Wie das Gerät')}</option><option value="light">{tr('Hell')}</option><option value="dark">{tr('Dunkel')}</option>
+        </select>
+      )}
+    </Field>
   )
 }
 

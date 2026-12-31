@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
 
-from .. import contracts, stats, tags
+from .. import contracts, spaces, stats, tags
 from ..categorize import defaults, engine, rules
 from ..db import placeholders, tx
 from ..ingest import set_balance
@@ -27,6 +27,7 @@ from .deps import (
     own_transaction,
     space_ids,
 )
+from .people import known_users
 
 router = APIRouter(prefix="/api")
 
@@ -47,7 +48,9 @@ def overview(conn: Conn, user: User, space: str = "all", month: Month | None = N
     first, last = stats.month_range(conn, spaces)
     review, count = _review(conn, user, spaces)
     coming = contracts.coming(conn, spaces) if month == str(date.today())[:7] else []
-    return stats.overview(conn, spaces, month) | {
+    found = stats.overview(conn, spaces, month)
+    return found | {
+        "shifted": _items(conn, user, found["shifted"], spaces),
         "limits": stats.limits(conn, spaces, month),
         "coming": coming,
         "trips": tags.running(conn, spaces, space_ids(conn, user)),
@@ -139,7 +142,7 @@ def _items(conn, user, ids: list[int], spaces: list[int] | None = None) -> list[
     shown = (
         "id", "date", "amount", "payee", "raw_payee", "purpose", "notes", "counter_iban", "booking_text",
         "source", "account_id", "account", "space_id", "category_id", "category", "cat_source", "cat_reason",
-        "flow", "transfer_account",
+        "flow", "transfer_account", "spread",
     )  # fmt: skip
     # Told anew, because a rule's text depends on the language.
     known = {s: engine.names(conn, s) for s in {r["space_id"] for r in rows if r["rule_id"]}}
@@ -158,7 +161,7 @@ def _items(conn, user, ids: list[int], spaces: list[int] | None = None) -> list[
                 "raw_payee": "", "purpose": "", "notes": "", "cat_reason": "", "account": tr("Freigegeben"),
                 "space_id": r["share_space"], "category_id": r["share_category_id"], "category": r["share_category"],
                 "open": False, "splits": [], "suggestions": [], "share": None,
-                "shared": {"by": r["share_user"], "mine": bool(r["mine"])},
+                "shared": {"by": r["share_user"], "mine": bool(r["mine"])}, "spread": r["spread"],
             }  # fmt: skip
             continue
         item = {k: r[k] for k in shown} | {"cat_reason": reasons.get(r["rule_id"]) or tr(r["cat_reason"])}
@@ -282,7 +285,7 @@ def transaction(tx_id: int, conn: Conn, user: User):
     ).fetchone():
         return _items(conn, user, [tx_id], mine)[0]
     own_transaction(conn, user, tx_id)
-    return _items(conn, user, [tx_id])[0]
+    return _items(conn, user, [tx_id])[0] | {"reserves": stats.reserves(conn, tx_id)}
 
 
 class Split(BaseModel):
@@ -301,6 +304,7 @@ class TxChange(BaseModel):
     transfer: bool | None = None
     transfer_account_id: int | None = None
     duplicate: bool | None = None
+    reserves: bool | None = None  # only moved, not saved from this month's money
 
 
 @router.patch("/transactions/{tx_id}")
@@ -317,6 +321,13 @@ def change_transaction(tx_id: int, body: TxChange, conn: Conn, user: User):
             conn.execute("UPDATE transactions SET payee = ? WHERE id = ?", (body.payee, tx_id))
         if body.notes is not None:
             conn.execute("UPDATE transactions SET notes = ? WHERE id = ?", (body.notes, tx_id))
+        if body.reserves is not None:
+            mine = space_ids(conn, user)
+            conn.execute(
+                f"""UPDATE transactions SET shifted = ? WHERE id IN (?, ?) AND account_id IN
+                    (SELECT id FROM accounts WHERE space_id IN ({placeholders(mine)}))""",
+                (int(body.reserves), tx_id, t["transfer_id"], *mine),
+            )
         if body.transfer:
             if body.transfer_account_id:
                 own_account(conn, user, body.transfer_account_id)
@@ -356,7 +367,7 @@ def change_transaction(tx_id: int, body: TxChange, conn: Conn, user: User):
                 "UPDATE transactions SET cat_source = 'manual', cat_reason = 'Von dir aufgeteilt' WHERE id = ?",
                 (tx_id,),
             )
-    return _items(conn, user, [tx_id])[0]
+    return _items(conn, user, [tx_id])[0] | {"reserves": stats.reserves(conn, tx_id)}
 
 
 class Share(BaseModel):
@@ -413,10 +424,10 @@ def change_share(tx_id: int, body: ShareCategory, conn: Conn, user: User):
 def _clear(conn, tx_id: int) -> None:
     """Back to undecided; a linked counterpart loses its link, too."""
     conn.execute("DELETE FROM splits WHERE transaction_id = ?", (tx_id,))
-    conn.execute("UPDATE transactions SET transfer_id = NULL WHERE transfer_id = ?", (tx_id,))
+    conn.execute("UPDATE transactions SET transfer_id = NULL, shifted = NULL WHERE transfer_id = ?", (tx_id,))
     conn.execute(
         """UPDATE transactions SET category_id = NULL, cat_source = NULL, cat_reason = '', rule_id = NULL,
-           transfer_account_id = NULL, transfer_id = NULL,
+           transfer_account_id = NULL, transfer_id = NULL, shifted = NULL,
            flow = CASE flow WHEN 'opening' THEN 'opening' ELSE 'normal' END WHERE id = ?""",
         (tx_id,),
     )
@@ -725,14 +736,14 @@ def accounts(conn: Conn, user: User):
             {k: h[k] for k in ("isin", "name", "quantity", "value", "cost", "as_of")}
         )
     rows = conn.execute(
-        f"""SELECT a.*, s.name AS space, c.id AS connection_id, c.last_sync, c.user_id AS owner,
+        f"""SELECT a.*, s.name AS space, c.id AS connection_id, c.last_sync, c.user_id AS owner, u.username AS owner_name,
               b.account_id IS NULL AND EXISTS (SELECT 1 FROM trades t WHERE t.account_id = a.id) AS from_file,
               (SELECT coalesce(sum(amount), 0) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0) AS booked,
               (SELECT max(date) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0
                  AND t.flow != 'opening') AS newest
             FROM accounts a JOIN spaces s ON s.id = a.space_id
             LEFT JOIN bank_accounts b ON b.account_id = a.id
-            LEFT JOIN connections c ON c.id = b.connection_id
+            LEFT JOIN connections c ON c.id = b.connection_id LEFT JOIN users u ON u.id = c.user_id
             WHERE a.space_id IN ({marks}) ORDER BY a.closed, a.kind = 'depot', s.shared, a.id""",
         mine,
     ).fetchall()
@@ -746,6 +757,7 @@ def accounts(conn: Conn, user: User):
             # Someone else's bank connection may feed a shared account.
             "connection_id": r["connection_id"] if r["owner"] == user["id"] else None,
             "connected": r["connection_id"] is not None,
+            "fetched_by": r["owner_name"] if r["owner"] not in (None, user["id"]) else None,
             "holdings": holdings.get(r["id"], []),
             "from_file": bool(r["from_file"]),
         }
@@ -757,6 +769,9 @@ class AccountBody(BaseModel):
     name: Name
     kind: Kind
     space_id: int
+    # Who sees it besides me, instead of space_id. If that needs a new space, it gets this name.
+    people: Annotated[list[int], Field(max_length=100)] | None = None
+    space_name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] = ""
     in_stats: bool = True
     closed: bool = False
 
@@ -765,13 +780,19 @@ class NewAccount(AccountBody):
     balance: Cents = 0
 
 
+def _home(conn, user, body: AccountBody) -> int:
+    if body.people is None:
+        return own_space(conn, user, body.space_id)
+    return spaces.of_people(conn, set(known_users(conn, {*body.people, user["id"]})), body.space_name)
+
+
 @router.post("/accounts")
 def add_account(body: NewAccount, conn: Conn, user: User):
-    own_space(conn, user, body.space_id)
     with tx(conn):
+        home = _home(conn, user, body)
         new = conn.execute(
             "INSERT INTO accounts (space_id, name, kind, in_stats) VALUES (?, ?, ?, ?)",
-            (body.space_id, body.name, body.kind, int(body.in_stats)),
+            (home, body.name, body.kind, int(body.in_stats)),
         ).lastrowid
         if body.kind == "depot":
             set_balance(conn, new, body.balance, str(date.today()))
@@ -781,25 +802,31 @@ def add_account(body: NewAccount, conn: Conn, user: User):
                    VALUES (?, ?, ?, 'Anfangsbestand', 'manual', 'opening')""",
                 (new, str(date.today()), body.balance),
             )
-    return {"id": new}
+    return {"id": new, "space_id": home}
 
 
 @router.put("/accounts/{account_id}")
 def change_account(account_id: int, body: AccountBody, conn: Conn, user: User):
     with tx(conn):
         old = own_account(conn, user, account_id)
-        own_space(conn, user, body.space_id)
-        if body.space_id != old["space_id"]:
+        home = _home(conn, user, body)
+        if home != old["space_id"]:
+            for owner, name in spaces.fetched_by(conn, old["space_id"], account_id).items():
+                if owner != user["id"]:  # it would be taken away from the person who brings it
+                    raise HTTPException(
+                        400,
+                        f"{name} ruft dieses Konto bei der Bank ab und kann als einzige Person ändern, wer es sieht.",
+                    )
             conn.execute(
                 "DELETE FROM shares WHERE space_id = ? AND transaction_id IN (SELECT id FROM transactions WHERE account_id = ?)",
-                (body.space_id, account_id),
+                (home, account_id),
             )
-            _move_categories(conn, account_id, body.space_id)
+            _move_categories(conn, account_id, home)
         conn.execute(
             "UPDATE accounts SET name = ?, kind = ?, space_id = ?, in_stats = ?, closed = ? WHERE id = ?",
-            (body.name, body.kind, body.space_id, int(body.in_stats), int(body.closed), account_id),
+            (body.name, body.kind, home, int(body.in_stats), int(body.closed), account_id),
         )
-    return {"ok": True}
+    return {"space_id": home}
 
 
 def _move_categories(conn, account_id: int, space_id: int) -> None:
@@ -810,6 +837,7 @@ def _move_categories(conn, account_id: int, space_id: int) -> None:
             OR id IN (SELECT category_id FROM splits WHERE transaction_id IN {here})""",
         (account_id, account_id),
     ).fetchall()
+    moved = {}
     for c in used:
         same = conn.execute(
             """SELECT id FROM categories WHERE space_id = ? AND kind = ? AND (name = ? COLLATE NOCASE OR key = ?)
@@ -824,6 +852,7 @@ def _move_categories(conn, account_id: int, space_id: int) -> None:
                 (space_id, c["name"], c["kind"]),
             ).lastrowid
         )
+        moved[c["id"]] = new
         conn.execute(
             "UPDATE transactions SET category_id = ? WHERE account_id = ? AND category_id = ?",
             (new, account_id, c["id"]),
@@ -832,7 +861,33 @@ def _move_categories(conn, account_id: int, space_id: int) -> None:
             f"UPDATE splits SET category_id = ? WHERE category_id = ? AND transaction_id IN {here}",
             (new, c["id"], account_id),
         )
+    _copy_rules(conn, account_id, space_id, moved)
     conn.execute("UPDATE transactions SET rule_id = NULL, suggestions = '[]' WHERE account_id = ?", (account_id,))
+
+
+def _copy_rules(conn, account_id: int, space_id: int, moved: dict[int, int]) -> None:
+    """What sorted these bookings so far goes on doing so in the new space.
+
+    Only rules about a single thing: a list of names could tell the others about private bookings.
+    """
+    known = {r["conditions"] for r in conn.execute("SELECT conditions FROM rules WHERE space_id = ?", (space_id,))}
+    for r in conn.execute(
+        "SELECT * FROM rules WHERE enabled = 1 AND id IN (SELECT rule_id FROM transactions WHERE account_id = ?)",
+        (account_id,),
+    ).fetchall():
+        conditions, actions = json.loads(r["conditions"]), json.loads(r["actions"])
+        if len(conditions) != 1 or any(isinstance(c.get("value"), list) for c in conditions):
+            continue
+        parts = [p for p in conditions + actions if p.get("field") in ("category", "account")]
+        if any(p["field"] == "account" or p["value"] not in moved for p in parts):
+            continue
+        for p in parts:
+            p["value"] = moved[p["value"]]
+        if json.dumps(conditions) not in known:
+            conn.execute(
+                "INSERT INTO rules (space_id, stage, conditions_op, conditions, actions) VALUES (?, ?, ?, ?, ?)",
+                (space_id, r["stage"], r["conditions_op"], json.dumps(conditions), json.dumps(actions)),
+            )
 
 
 @router.delete("/accounts/{account_id}")

@@ -76,4 +76,14 @@ public enum Format {
         let by = euro(abs(diff), whole: true)
         return diff > 0 ? tr("\(by) mehr als in einem normalen Monat") : tr("\(by) weniger als in einem normalen Monat")
     }
+
+    /// What is on the accounts, beside what is left of the month.
+    public static func balance(_ o: Overview, now: Date = Date()) -> String? {
+        guard let balance = o.balance, let before = o.balanceBefore else { return nil }
+        let diff = balance - before, by = euro(abs(diff), whole: true), all = euro(balance, whole: true)
+        let change = abs(diff) < 50 ? tr("so viel wie am Monatsanfang")
+            : diff > 0 ? tr("\(by) mehr als am Monatsanfang") : tr("\(by) weniger als am Monatsanfang")
+        return o.month == month(of: now)
+            ? tr("Auf deinen Alltagskonten sind jetzt \(all), \(change).") : tr("Am Monatsende waren \(all) auf deinen Alltagskonten, \(change).")
+    }
 }

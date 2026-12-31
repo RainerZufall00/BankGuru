@@ -6,16 +6,18 @@ Fetches, recognises and sorts your income and expenses by itself. Free, open sou
 
 <img src="docs/phone.png" alt="Start page on the phone" width="300">
 
-- **Overview:** where the money went this month and what was different from usual
+- **Overview:** where the money came from and went to this month, what was different from usual, what was left and what is on the accounts
 - **Automatic categories:** your own rules, a list of known merchants and a small model on your server that learns from your decisions
 - **Bank access:** FinTS (DKB, Volksbank and others), the comdirect API and Enable Banking. BankGuru only reads, it cannot make transfers.
 - **Contracts:** finds running costs, shows the next payments and price increases
 - **Portfolios and wealth:** holdings from the bank or from a CSV file (Trade Republic, finanzen.net zero), and how they develop over time
 - **Moving from Actual Budget** with accounts, categories, rules and history, and import of CSV, CAMT and MT940
-- **Several people and spaces:** for example "Private" for each person and "Family" for all, with monthly limits and sharing of single private transactions
+- **Several people and spaces:** share a joint account directly with the people who should see it, or a single private transaction. Spaces such as "Family" can have monthly limits.
 - **Trips and projects** with their total cost, kept apart from the normal month, and free tags
+- **Reserves and yearly costs** that do not distort a single month
 - **Backup and open export:** everything in one encrypted file, also every night by itself, or as CSV and JSON for other programs
 - **iPhone app** with suggestions from Apple's AI model, which runs on the iPhone itself
+- **Light and dark**, following the device or as you choose
 - **Sign-in** with a password or through your own identity provider (OIDC)
 
 **Status:** early version. All bank connections are tested against imitated banks, not yet with real accounts. The iPhone app is tested in the simulator. Its AI suggestions are not tested at all, because the model does not answer there. The [plan](PLAN.md) (in German) lists what comes next.
@@ -38,7 +40,7 @@ Do not open the port to the internet without protection. A VPN is a good way to 
 
 **Language:** BankGuru follows the language of the browser. You can choose German or English on the sign-in page and under "More" → "My login".
 
-**Just looking around:** this command fills an empty installation with invented data (name `demo`, password `demo-passwort`). To clean up, `docker compose down -v` deletes everything again.
+**Just looking around:** this command fills an empty installation with invented data (name `demo`, password `demo-passwort`, and `mia` with the same password as a second person). To clean up, `docker compose down -v` deletes everything again.
 
 ```sh
 docker exec bankguru python -m bankguru.demo
@@ -54,7 +56,7 @@ BankGuru then compares the account balances with Actual. Every import can be und
 
 ## Connecting a bank
 
-Under "Accounts" → "Connect a bank". If a bank wants your approval for every update, BankGuru only updates at the push of a button, otherwise several times a day by itself.
+Under "Accounts" → "Connect a bank". BankGuru guides you through it step by step, with the advantages and disadvantages of each way for your bank. If a bank wants your approval for every update, BankGuru only updates at the push of a button, otherwise several times a day by itself.
 
 | Way | Preparation | Who sees the transactions? |
 |---|---|---|
@@ -138,6 +140,14 @@ BANKGURU_OIDC_NAME=Authentik
 | `BANKGURU_PASSWORD_LOGIN=0` | Turns off signing in with a password. Link your account first. |
 
 BankGuru only checks at sign-in whether somebody may still use the provider. If you take away someone's access there, delete the person in BankGuru, too.
+
+## Joint accounts, reserves and yearly costs
+
+- **Joint accounts:** choose at the account who else sees it. These people then see the same balance and the same transactions as you. Only the person who connected the bank can update it.
+- **Reserves:** a transfer to your savings that is larger than what a normal month leaves over counts as "moved around". It changes the account, but not the month. You can decide this for each transfer yourself.
+- **Taking money back from savings** only fills what is missing in the month. It never counts as income.
+- **What was left:** the overview shows it for the last months, together with the balance of your everyday accounts (current accounts, credit cards and cash).
+- **Yearly costs:** under "Contracts" you can spread a payment such as the car insurance over its months. This changes only the statistics, never the balance.
 
 ## Trips and tags
 

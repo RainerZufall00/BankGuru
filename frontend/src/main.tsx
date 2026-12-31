@@ -2,12 +2,14 @@ import '@fontsource/outfit/400.css'
 import '@fontsource/outfit/500.css'
 import '@fontsource/outfit/600.css'
 import './styles.css'
+import './theme'
 import { Component, StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, ApiError, onSignedOut, refresh, type Job, type Me, type Status, useApi } from './api'
 import { today } from './format'
 import { tr } from './i18n'
-import { Accounts, finishEnable } from './pages/Accounts'
+import { Accounts } from './pages/Accounts'
+import { Connect, finishEnable } from './pages/Connect'
 import { Contracts } from './pages/Contracts'
 import { Login } from './pages/Login'
 import { More } from './pages/More'
@@ -62,7 +64,7 @@ function Shell({ signOut }: { signOut: () => void }) {
   const [sync, setSync] = useState<{ key: number; start: () => Promise<Job> } | null>(null)
   if (!me) return error ? <main className="page"><Problem text={error} /><Button look="main" onClick={refresh}>{tr('Noch einmal versuchen')}</Button></main> : null
   const valid = stored === 'all' || me.spaces.some((s) => String(s.id) === stored)
-  const space = valid ? stored : String(me.spaces[0]?.id ?? 'all')
+  const space = valid ? stored : String(me.start)
   const setSpace = (s: string) => {
     localStorage.setItem('space', s)
     setStored(s)
@@ -99,10 +101,11 @@ function Shell({ signOut }: { signOut: () => void }) {
       )}
       <Guard key={path}>{home ? <Overview />
         : path === '/umsaetze' ? <Transactions key={url.searchParams.get('id')} query={url.searchParams} />
-        : path === '/konten' ? <Accounts query={url.searchParams} />
+        : path === '/konten' ? <Accounts />
+        : path === '/konten/verbinden' ? <Connect query={url.searchParams} />
         : path === '/vertraege' ? <Contracts />
         : path.startsWith('/mehr') ? <More section={path.split('/')[2] ?? ''} item={path.split('/')[3] ?? ''} signOut={signOut} />
-        : path === '/eb' ? <BackFromBank query={url.search} show={view.showJob} />
+        : path === '/eb' ? <BackFromBank query={url.search} />
         : <main className="page"><h1>{tr('Diese Seite gibt es nicht')}</h1><Link to="/">{tr('Zur Übersicht')}</Link></main>}</Guard>
       {phone && <nav className="bottom" aria-label={tr('Hauptmenü')}>{links}</nav>}
       {sync && <SyncDialog key={sync.key} start={sync.start} onClose={() => setSync(null)} />}
@@ -111,13 +114,13 @@ function Shell({ signOut }: { signOut: () => void }) {
 }
 
 /** Where Enable Banking sends the user after the login at the bank. */
-function BackFromBank({ query, show }: { query: string; show: (jobId: string) => void }) {
+function BackFromBank({ query }: { query: string }) {
   const [error, setError] = useState('')
   useEffect(() => {
     // The code works only once; taking it out of the address keeps a reload from trying again.
     if (!query) return go('/konten')
     history.replaceState(null, '', '/eb')
-    finishEnable(query).then((job) => { go('/konten'); show(job.id) }, (e) => setError(e.message))
+    finishEnable(query).then((job) => go(`/konten/verbinden?job=${job.id}`), (e) => setError(e.message))
     // eslint-disable-next-line
   }, [])
   return <main className="page"><h1>{tr('Bank verbinden')}</h1>{error ? <><Problem text={error} /><Link to="/konten">{tr('Zu den Konten')}</Link></> : <p className="waiting">{tr('Schließe die Verbindung ab …')}</p>}</main>

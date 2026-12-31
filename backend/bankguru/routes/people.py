@@ -11,8 +11,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field, StringConstraints
 
-from .. import __version__, autobackup, oidc, security
-from ..categorize import defaults
+from .. import __version__, autobackup, oidc, security, spaces
 from ..config import settings
 from ..db import tx
 from ..texts import tr
@@ -90,15 +89,8 @@ def _create_user(conn, name: str, password: str | None, admin: bool) -> int:
         ).lastrowid  # fmt: skip
     except sqlite3.IntegrityError:
         raise HTTPException(400, "Diesen Namen gibt es schon.") from None
-    _create_space(conn, tr("Privat"), [user_id], shared=False)
+    spaces.create(conn, tr("Privat"), [user_id])
     return user_id
-
-
-def _create_space(conn, name: str, users: list[int], shared: bool) -> int:
-    space_id = conn.execute("INSERT INTO spaces (name, shared) VALUES (?, ?)", (name, int(shared))).lastrowid
-    conn.executemany("INSERT INTO members VALUES (?, ?)", [(space_id, u) for u in users])
-    defaults.create_for(conn, space_id)
-    return space_id
 
 
 # --- login --------------------------------------------------------------------------------
@@ -179,9 +171,10 @@ def _set_password(conn, user_id: int, password: str) -> None:
 
 @router.get("/me")
 def me(conn: Conn, user: User):
-    spaces = conn.execute(
-        """SELECT s.id, s.name, s.shared, s.month_limit FROM spaces s JOIN members m ON m.space_id = s.id
-           WHERE m.user_id = ? ORDER BY s.shared, s.id""",
+    mine = conn.execute(
+        """SELECT s.id, s.name, s.shared, s.month_limit,
+             EXISTS (SELECT 1 FROM accounts a WHERE a.space_id = s.id AND NOT a.closed) AS used
+           FROM spaces s JOIN members m ON m.space_id = s.id WHERE m.user_id = ? ORDER BY s.shared, s.id""",
         (user["id"],),
     ).fetchall()
     members = conn.execute(
@@ -197,14 +190,16 @@ def me(conn: Conn, user: User):
         "has_password": bool(user["has_password"]),
         "oidc_linked": conn.execute("SELECT 1 FROM oidc_links WHERE user_id = ?", (user["id"],)).fetchone()
         is not None,
+        # Shown first: whoever only sees a shared account should not start in an empty space.
+        "start": next((s["id"] for s in mine if s["used"]), mine[0]["id"]),
         "spaces": [
-            dict(s)
+            {k: s[k] for k in ("id", "name", "shared", "month_limit")}
             | {
                 "members": [
                     {"id": m["id"], "username": m["username"]} for m in members if m["space_id"] == s["id"]
                 ]
             }
-            for s in spaces
+            for s in mine
         ],
     }
 
@@ -400,8 +395,8 @@ class SpaceBody(BaseModel):
 @router.post("/spaces")
 def add_space(body: SpaceBody, conn: Conn, user: User):
     with tx(conn):
-        users = _known_users(conn, {*body.members, user["id"]})
-        return {"id": _create_space(conn, body.name, users, shared=len(users) > 1)}
+        users = known_users(conn, {*body.members, user["id"]})
+        return {"id": spaces.create(conn, body.name, users)}
 
 
 @router.put("/spaces/{space_id}")
@@ -409,13 +404,19 @@ def change_space(space_id: int, body: SpaceBody, conn: Conn, user: User):
     own_space(conn, user, space_id)
     with tx(conn):
         # You stay a member yourself, otherwise a space could be left without anyone.
-        users = _known_users(conn, {*body.members, user["id"]})
+        users = known_users(conn, {*body.members, user["id"]})
+        for owner, name in spaces.fetched_by(conn, space_id).items():
+            if owner not in users:  # their bank login would go on feeding accounts that they no longer see
+                raise HTTPException(
+                    400,
+                    f"{name} ruft hier Konten bei der Bank ab und muss sie zuerst in einen anderen Bereich verschieben.",
+                )
         conn.execute(
             "UPDATE spaces SET name = ?, shared = ? WHERE id = ?", (body.name, int(len(users) > 1), space_id)
         )
         conn.execute("DELETE FROM members WHERE space_id = ?", (space_id,))
         conn.executemany("INSERT INTO members VALUES (?, ?)", [(space_id, u) for u in users])
-        _give_everyone_a_space(conn)
+        spaces.give_everyone_one(conn)
     return {"ok": True}
 
 
@@ -428,17 +429,11 @@ def delete_space(space_id: int, conn: Conn, user: User):
         if conn.execute("SELECT count(*) FROM members WHERE user_id = ?", (user["id"],)).fetchone()[0] < 2:
             raise HTTPException(400, "Das ist dein einziger Bereich.")
         conn.execute("DELETE FROM spaces WHERE id = ?", (space_id,))
-        _give_everyone_a_space(conn)
+        spaces.give_everyone_one(conn)
     return {"ok": True}
 
 
-def _give_everyone_a_space(conn) -> None:
-    """Whoever was taken out of their last space starts again with an empty one of their own."""
-    for r in conn.execute("SELECT id FROM users WHERE id NOT IN (SELECT user_id FROM members)").fetchall():
-        _create_space(conn, tr("Privat"), [r["id"]], shared=False)
-
-
-def _known_users(conn, wanted: set[int]) -> list[int]:
+def known_users(conn, wanted: set[int]) -> list[int]:
     known = {r[0] for r in conn.execute("SELECT id FROM users")}
     if not wanted <= known:
         raise HTTPException(400, "Diese Person gibt es nicht.")

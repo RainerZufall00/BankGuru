@@ -21,6 +21,11 @@ final class WalkThrough: XCTestCase {
         wait(for: [sorted], timeout: 10)
         app.swipeUp()
         shot("22-demo-unten")
+        let left = app.staticTexts["Was übrig blieb"]
+        for _ in 0..<5 where !(left.exists && left.isHittable) { app.swipeUp() }
+        app.swipeUp()
+        find(left)
+        shot("27-demo-was-uebrig-blieb")
         app.tabBars.buttons["Umsätze"].tap()
         find(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Marktstand'")).firstMatch)
         shot("23-demo-umsaetze")
@@ -36,7 +41,7 @@ final class WalkThrough: XCTestCase {
         find(app.staticTexts["Davor oder danach gebucht"])
         shot("26-demo-urlaub")
         app.tabBars.buttons["Übersicht"].tap()
-        app.swipeDown()
+        for _ in 0..<8 where !(app.buttons["Beenden"].exists && app.buttons["Beenden"].isHittable) { app.swipeDown() }
         find(app.buttons["Beenden"]).tap()
         find(app.staticTexts["Adresse deines Servers"])
     }
@@ -111,7 +116,7 @@ final class WalkThrough: XCTestCase {
         app.searchFields.firstMatch.tap()
         app.searchFields.firstMatch.typeText("geschenke")
         find(app.buttons["Geschenke & Spenden"].firstMatch).tap()
-        let sorted = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Oma"])
+        let sorted = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Marktstand"])
         wait(for: [sorted], timeout: 10)
         app.swipeUp()
         shot("04-uebersicht-unten")
@@ -122,10 +127,13 @@ final class WalkThrough: XCTestCase {
         search.typeText("geschenk")
         let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Oma'")).firstMatch
         find(found)
+        // The one from above, sorted by hand
+        find(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Marktstand' AND label CONTAINS 'Geschenke & Spenden'")).firstMatch)
         shot("05-suche")
         found.tap()
         find(app.navigationBars["Umsatz"])
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Geschenke'")).firstMatch.exists)
+        // Money that comes in as a present is recognised by itself.
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Geldgeschenke'")).firstMatch.exists)
         shot("06-umsatz")
 
         app.tabBars.buttons["Verträge"].tap()

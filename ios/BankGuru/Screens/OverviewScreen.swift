@@ -29,8 +29,10 @@ struct OverviewScreen: View {
                         }
                     }
                     Spending(o: o)
+                    if let moved = o.shifted, !moved.isEmpty { Shifted(moved: moved) }
                     if !o.limits.isEmpty { Section(tr("Monatslimits")) { ForEach(o.limits, id: \.self) { LimitRow(limit: $0) } } }
                     if !o.coming.isEmpty { Coming(due: o.coming) }
+                    if let history = o.history, history.count > 1 { WhatWasLeft(history: history.suffix(6).reversed()) }
                 }
                 .ideas(for: o.review)
                 .toolbar { MonthMenu(first: o.firstMonth, last: o.lastMonth) }
@@ -96,8 +98,8 @@ private struct Hero: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(o.left < 0 ? tr("Mehr ausgegeben, als hereinkam") : tr("Noch übrig")).foregroundStyle(.white.opacity(0.85))
-            Text(Format.euro(abs(o.left), whole: true)).font(.system(.largeTitle, weight: .semibold)).monospacedDigit()
+            Text(title).foregroundStyle(.white.opacity(0.85))
+            Text(Format.euro(o.missing > 0 ? o.missing : abs(o.left), whole: true)).font(.system(.largeTitle, weight: .semibold)).monospacedDigit()
             GeometryReader { room in
                 let whole = Double(max(1, max(o.earned, o.spent + max(0, o.saved))))
                 HStack(spacing: 2) {
@@ -113,10 +115,17 @@ private struct Hero: View {
                 VStack(alignment: .leading) { legend }
             }
             .font(.footnote)
+            if let text = Format.balance(o) { Text(text).font(.footnote).foregroundStyle(.white.opacity(0.85)) }
         }
         .foregroundStyle(.white)
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
+    }
+
+    private var title: String {
+        if o.left < 0 { return tr("Mehr ausgegeben, als hereinkam") }
+        if o.missing > 0 { return tr("Mehr ausgegeben und gespart, als hereinkam") }
+        return o.month == Format.month(of: Date()) ? tr("Noch übrig") : tr("Übrig geblieben")
     }
 
     @ViewBuilder private var legend: some View {
@@ -169,6 +178,8 @@ private struct Spending: View {
                         Line(amount: Format.euro(g.amount, whole: true)) { Text(g.name) }
                     }
                 }
+                if let used = o.fromSavings, used > 0 { Line(amount: Format.euro(used, whole: true)) { Text(tr("Vom Ersparten")) } }
+                if let used = o.fromBalance, used > 0 { Line(amount: Format.euro(used, whole: true)) { Text(tr("Vom Kontostand")) } }
             }
         }
     }
@@ -195,6 +206,48 @@ private struct LimitRow: View {
     }
 }
 
+private struct Shifted: View {
+    let moved: [Booking]
+
+    var body: some View {
+        Section {
+            ForEach(moved) { b in NavigationLink(value: b) { BookingRow(booking: b) } }
+        } header: {
+            Text(tr("Umgeschichtet"))
+        } footer: {
+            Text(tr("Das ändert nur, wo dein Geld liegt. Im Monat zählt es weder als Ausgabe noch als gespart."))
+        }
+    }
+}
+
+private struct WhatWasLeft: View {
+    let history: [Overview.Past]
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        Section {
+            ForEach(history) { past in
+                Button { store.month = past.month } label: {
+                    Line(amount: Format.euro(past.left, whole: true)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Format.month(past.month))
+                            if let text = past.month == Format.month(of: Date()) ? tr("bisher") : past.balance.map({ tr("Konten danach \(Format.euro($0, whole: true))") }) {
+                                Text(text).font(.footnote).foregroundStyle(Color.secondary)
+                            }
+                        }
+                    }
+                    .foregroundStyle(past.left < 0 ? Color.above : .primary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        } header: {
+            Text(tr("Was übrig blieb"))
+        } footer: {
+            Text(tr("Was übrig bleibt, liegt auf deinen Alltagskonten, also Girokonto, Kreditkarte und Bargeld. Gespartes ist schon abgezogen."))
+        }
+    }
+}
+
 private struct Coming: View {
     let due: [Due]
 
@@ -215,21 +268,28 @@ private struct SliceScreen: View {
 
     var body: some View {
         Loaded(key: side.slice.id) {
-            try await $0.group(space: side.space, month: side.month, side: side.side, slice: side.slice)
+            // Of a holiday all bookings, whatever the month.
+            guard let trip = side.slice.tag else { return try await $0.group(space: side.space, month: side.month, side: side.side, slice: side.slice) }
+            return try await $0.trip(trip).1.items
         } content: { bookings in
             List {
                 Section {
                     ForEach(bookings) { b in NavigationLink(value: b) { BookingRow(booking: b, amount: b.shownAmount) } }
                 } header: {
-                    Text([Format.euro(side.slice.amount), Format.compare(side.slice)].filter { !$0.isEmpty }.joined(separator: ", "))
-                        .textCase(nil)
+                    Text(header(bookings)).textCase(nil)
                 }
                 if let trip = side.slice.tag {
-                    NavigationLink(tr("Gesamtkosten ansehen"), value: TripLink(id: trip, name: side.slice.name))
+                    NavigationLink(tr("Zuordnen und bearbeiten"), value: TripLink(id: trip, name: side.slice.name))
                 }
             }
         }
         .navigationTitle(side.slice.name)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func header(_ bookings: [Booking]) -> String {
+        guard side.slice.tag != nil else { return [Format.euro(side.slice.amount), Format.compare(side.slice)].filter { !$0.isEmpty }.joined(separator: ", ") }
+        let total = -bookings.reduce(0) { $0 + $1.amount }
+        return tr("Insgesamt \(Format.euro(total)), davon \(Format.euro(side.slice.amount)) im \(Format.month(side.month)).")
     }
 }

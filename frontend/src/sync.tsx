@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { api, refresh, type Job, type Prompt } from './api'
 import { plural } from './format'
 import { tr } from './i18n'
+import { type Home, useHomes, WhoSees } from './people'
 import { Button, Dialog, Field, Form, Problem } from './ui'
 import { useView } from './view'
 
-/** Follows a running bank fetch and puts the bank's questions to the user. */
-export function SyncDialog({ start, onClose }: { start: () => Promise<Job>; onClose: () => void }) {
+/** Follows a running bank fetch. */
+export function useJob(start: () => Promise<Job>) {
   const [job, setJob] = useState<Job | null>(null)
   const [error, setError] = useState('')
 
@@ -35,20 +36,39 @@ export function SyncDialog({ start, onClose }: { start: () => Promise<Job>; onCl
       stop = true
       clearTimeout(timer)
     }
-    // Only once per dialog.
+    // Only once per fetch.
     // eslint-disable-next-line
   }, [])
 
-  const over = !!error || job?.state === 'done' || job?.state === 'error'
-  const close = () => {
+  const failed = !!error || job?.state === 'error'
+  const over = failed || job?.state === 'done'
+  const cancel = () => {
     if (job && !over) api('POST', `/jobs/${job.id}/cancel`).catch(() => {})
     refresh()
-    onClose()
   }
+  return { job, error, setError, failed, over, cancel }
+}
+
+export function SyncDialog({ start, onClose }: { start: () => Promise<Job>; onClose: () => void }) {
+  const state = useJob(start)
+  const { over, failed } = state
+  const close = () => { state.cancel(); onClose() }
+  return (
+    <Dialog title={failed ? tr('Abruf nicht möglich') : over ? tr('Abruf fertig') : tr('Konto abrufen')} onClose={close}>
+      <JobSteps state={state} />
+      <div className="actions">
+        <Button look={over ? 'main' : 'plain'} onClick={close}>{over ? tr('Schließen') : tr('Abbrechen')}</Button>
+      </div>
+    </Dialog>
+  )
+}
+
+/** Puts the bank's questions to the user and says how it went. */
+export function JobSteps({ state: { job, error, setError, failed } }: { state: ReturnType<typeof useJob> }) {
   const { new: added = 0, unsure = 0, depots = 0, accounts = [] } = job?.result ?? {}
   return (
-    <Dialog title={over ? (error || job?.state === 'error' ? tr('Abruf nicht möglich') : tr('Abruf fertig')) : tr('Konto abrufen')} onClose={close}>
-      {error || job?.state === 'error' ? (
+    <>
+      {failed ? (
         <Problem text={error || job!.message} />
       ) : job?.state === 'done' ? (
         <p>
@@ -62,10 +82,7 @@ export function SyncDialog({ start, onClose }: { start: () => Promise<Job>; onCl
         <p className="waiting" role="status">{job?.message ?? tr('Abruf startet')} …</p>
       )}
       {job?.notes.map((n) => <p key={n} className="hint">{n}</p>)}
-      <div className="actions">
-        <Button look={over ? 'main' : 'plain'} onClick={close}>{over ? tr('Schließen') : tr('Abbrechen')}</Button>
-      </div>
-    </Dialog>
+    </>
   )
 }
 
@@ -115,30 +132,35 @@ function Question({ prompt, answer }: { prompt: Prompt; answer: (value: unknown)
 }
 
 function ChooseAccounts({ prompt, send }: { prompt: Prompt; send: (v: unknown) => void }) {
-  const { me, space } = useView()
-  const home = me.spaces.some((s) => String(s.id) === space) ? space : String(me.spaces[0].id)
+  const homes = useHomes()
   const [target, setTarget] = useState<Record<string, string>>(() =>
-    Object.fromEntries(prompt.accounts!.map((a) => [a.external_id, { link: `link:${a.match}`, create: `new:${home}`, skip: 'skip:' }[a.suggestion]])))
+    Object.fromEntries(prompt.accounts!.map((a) => [a.external_id, { link: `link:${a.match}`, create: 'new', skip: 'skip' }[a.suggestion]])))
   const [names, setNames] = useState<Record<string, string>>({})
+  const [places, setPlaces] = useState<Record<string, Home>>({})
   const submit = () =>
     send(Object.fromEntries(prompt.accounts!.map((a) => {
       const [action, id] = target[a.external_id].split(':')
-      if (action === 'link') return [a.external_id, { action: 'link', account_id: Number(id) }]
-      if (action === 'new') return [a.external_id, { action: 'create', space_id: Number(id), name: names[a.external_id] || a.name }]
+      if (action === 'link') return [a.external_id, { action, account_id: Number(id) }]
+      if (action === 'new') return [a.external_id, { action: 'create', ...homes.body(places[a.external_id] ?? homes.start()), name: names[a.external_id] || a.name }]
       return [a.external_id, { action: 'skip' }]
     })))
   return (
     <Form onSubmit={submit}>
       <p>{prompt.text}</p>
       {prompt.accounts!.map((a) => (
-        <fieldset key={a.external_id}>
+        <fieldset key={a.external_id} className="card">
           <legend>{a.name}{a.iban && <span className="muted"> …{a.iban.slice(-4)}</span>}</legend>
-          <TargetSelect label={tr('Ziel für {0}', a.name)} value={target[a.external_id]} existing={prompt.existing!}
-            onChange={(v) => setTarget({ ...target, [a.external_id]: v })} />
+          <select aria-label={tr('Ziel für {0}', a.name)} value={target[a.external_id]} onChange={(e) => setTarget({ ...target, [a.external_id]: e.target.value })}>
+            <option value="new">{tr('Als neues Konto übernehmen')}</option>
+            <KnownAccounts existing={prompt.existing!} />
+            <option value="skip">{tr('Nicht übernehmen')}</option>
+          </select>
           {a.suggestion === 'skip' && <p className="hint">{tr('Dieses Konto rufst du schon über „{0}“ ab.', prompt.existing!.find((e) => e.id === a.match)?.source)}</p>}
-          {target[a.external_id].startsWith('new') && (
-            <input aria-label={tr('Name für {0}', a.name)} value={names[a.external_id] ?? a.name}
-              onChange={(e) => setNames({ ...names, [a.external_id]: e.target.value })} />
+          {target[a.external_id] === 'new' && (
+            <>
+              <Field label={tr('Name')}>{(id) => <input id={id} aria-label={tr('Name für {0}', a.name)} value={names[a.external_id] ?? a.name} onChange={(e) => setNames({ ...names, [a.external_id]: e.target.value })} />}</Field>
+              <WhoSees busy homes={homes} home={places[a.external_id] ?? homes.start()} onChange={(h) => setPlaces({ ...places, [a.external_id]: h })} />
+            </>
           )}
         </fieldset>
       ))}
@@ -147,14 +169,17 @@ function ChooseAccounts({ prompt, send }: { prompt: Prompt; send: (v: unknown) =
   )
 }
 
+const KnownAccounts = ({ existing }: { existing: { id: number; name: string; space: string; source?: string | null }[] }) =>
+  existing.map((e) => <option key={e.id} value={`link:${e.id}`}>{tr('Zu „{0}“ ({1}{2})', e.name, e.space, e.source && tr(', bisher über {0}', e.source))}</option>)
+
 export function TargetSelect({ label, value, existing, onChange }: {
-  label: string; value: string; existing: { id: number; name: string; space: string; source?: string | null }[]; onChange: (v: string) => void
+  label: string; value: string; existing: { id: number; name: string; space: string }[]; onChange: (v: string) => void
 }) {
   const { me } = useView()
   return (
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       {me.spaces.map((s) => <option key={s.id} value={`new:${s.id}`}>{tr('Neues Konto in „{0}“', s.name)}</option>)}
-      {existing.map((e) => <option key={e.id} value={`link:${e.id}`}>{tr('Zu „{0}“ ({1}{2})', e.name, e.space, e.source && tr(', bisher über {0}', e.source))}</option>)}
+      <KnownAccounts existing={existing} />
       <option value="skip:">{tr('Nicht übernehmen')}</option>
     </select>
   )
