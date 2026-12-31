@@ -4,8 +4,8 @@ import zipfile
 
 import pytest
 
-from bankguru.importers import actual, files
-from bankguru.ingest import Booking
+from moneander.importers import actual, files
+from moneander.ingest import Booking
 
 DKB = """"Girokonto";"DE02120300000000202051"
 "Zeitraum:";"01.12.2026 - 20.12.2026"

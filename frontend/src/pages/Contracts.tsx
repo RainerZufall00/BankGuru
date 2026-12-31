@@ -37,7 +37,7 @@ export function Contracts() {
       <h1>{tr('Verträge')}</h1>
       {costs.length > 0 && <p><span className="amount">{eur(monthly)}</span> <span className="muted">{tr('im Monat für {0}, {1} im Jahr', plural(costs.length, tr('Vertrag'), tr('Verträge')), eur(monthly * 12, true))}</span></p>}
       <SpreadOffer found={costs.filter((c) => c.months > 1 && c.spread === null)} />
-      {costs.length ? list(costs) : <p>{tr('Noch keine Verträge erkannt. BankGuru findet sie, sobald eine Zahlung einige Male regelmäßig vorkommt.')}</p>}
+      {costs.length ? list(costs) : <p>{tr('Noch keine Verträge erkannt. Moneander findet sie, sobald eine Zahlung einige Male regelmäßig vorkommt.')}</p>}
       {income.length > 0 && <section><h2>{tr('Regelmäßige Eingänge')}</h2>{list(income)}</section>}
       {ended.length > 0 && <details><summary>{plural(ended.length, tr('beendeter Vertrag'), tr('beendete Verträge'))}</summary>{list(ended)}</details>}
       {hidden.length > 0 && <details><summary>{plural(hidden.length, tr('ausgeblendeter Eintrag'), tr('ausgeblendete Einträge'))}</summary>{list(hidden)}</details>}
@@ -84,7 +84,7 @@ type TermInput = Pick<Term, 'until' | 'renews' | 'notice' | 'unit' | 'cancelled'
 function TermFields({ term, set }: { term: TermInput; set: (t: TermInput) => void }) {
   return (
     <>
-      <Field label={tr('Läuft bis')} hint={tr('Das Ende der jetzigen Laufzeit steht in deinem Vertrag. Trag es ein, und BankGuru erinnert dich 30 Tage vor dem letzten Tag zum Kündigen.')}>
+      <Field label={tr('Läuft bis')} hint={tr('Das Ende der jetzigen Laufzeit steht in deinem Vertrag. Trag es ein, und Moneander erinnert dich 30 Tage vor dem letzten Tag zum Kündigen.')}>
         {(id) => <input id={id} type="date" min="2000-01-01" max="2099-12-31" value={term.until} onChange={(e) => set({ ...term, until: e.target.value })} />}
       </Field>
       {term.until && (

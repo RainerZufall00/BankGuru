@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from bankguru import __version__
+from moneander import __version__
 
 ROOT = Path(__file__).parents[2]
 

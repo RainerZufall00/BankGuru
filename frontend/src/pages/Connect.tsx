@@ -20,7 +20,7 @@ const isBroker = (b: Bank) => b.id === 'traderepublic' || b.id === 'zero'
 
 function about(way: Way, bank: Bank, options: Options): { name: string; text: string; good: string[]; bad: string[] } {
   const direct = tr('Deine Umsätze gehen nur von der Bank zu deinem Server.')
-  const login = tr('BankGuru bekommt deine Zugangsdaten. Die PIN musst du aber nicht speichern.')
+  const login = tr('Moneander bekommt deine Zugangsdaten. Die PIN musst du aber nicht speichern.')
   switch (way) {
     case 'fints':
       return {
@@ -39,13 +39,13 @@ function about(way: Way, bank: Bank, options: Options): { name: string; text: st
       }
     case 'enablebanking':
       return {
-        name: tr('Automatisch über Enable Banking'), text: tr('Ein Dienstleister, der die Umsätze bei der Bank abholt und an BankGuru weitergibt.'),
+        name: tr('Automatisch über Enable Banking'), text: tr('Ein Dienstleister, der die Umsätze bei der Bank abholt und an Moneander weitergibt.'),
         good: [tr('Läuft mehrmals am Tag von selbst im Hintergrund.'), tr('Deine PIN gibst du nur bei der Bank ein.')],
         bad: [tr('Deine Umsätze gehen über diesen Dienstleister.'), tr('Depots sind nicht dabei.'), tr('Die Erlaubnis erneuerst du etwa alle 180 Tage.'), ...(options.enablebanking ? [] : [tr('Du brauchst dort einmalig ein kostenloses Konto.')])],
       }
     case 'traderepublic':
       return {
-        name: tr('Automatisch über einen inoffiziellen Zugang'), text: tr('BankGuru liest Bestand, Kurse und Guthaben wie die Web-App.'),
+        name: tr('Automatisch über einen inoffiziellen Zugang'), text: tr('Moneander liest Bestand, Kurse und Guthaben wie die Web-App.'),
         good: [tr('Der Wert deines Depots ist aktuell.'), tr('Nach einer Freigabe läuft es bis zu 24 Stunden von selbst.')],
         bad: [
           tr('Trade Republic bietet dafür keine offizielle Schnittstelle. Der Zugang kann jederzeit ausfallen, und Trade Republic könnte ihn untersagen oder dein Konto deswegen einschränken.'),
@@ -95,11 +95,11 @@ function preparation(way: Way, bank: Bank, options: Options): ReactNode[] {
       return [tr('Lege Handynummer und PIN deines Trade-Republic-Kontos bereit.'), tr('Halte dein Handy bereit, um die Anmeldung in der App zu bestätigen.')]
     case 'file':
       return isBroker(bank)
-        ? [tr('Lade bei deinem Anbieter alle Käufe und Verkäufe als CSV-Datei herunter, am besten über den ganzen Zeitraum.'), tr('Wähle die Datei auf der nächsten Seite aus. BankGuru zeigt dir, was darin steht, bevor etwas gespeichert wird.')]
+        ? [tr('Lade bei deinem Anbieter alle Käufe und Verkäufe als CSV-Datei herunter, am besten über den ganzen Zeitraum.'), tr('Wähle die Datei auf der nächsten Seite aus. Moneander zeigt dir, was darin steht, bevor etwas gespeichert wird.')]
         : [
             tr('Melde dich im Onlinebanking an und öffne die Umsätze des Kontos.'),
             tr('Wähle einen möglichst langen Zeitraum und lade die Umsätze als CSV-, CAMT- oder MT940-Datei herunter.'),
-            tr('Wähle die Datei auf der nächsten Seite aus. BankGuru zeigt dir, was darin steht, bevor etwas gespeichert wird.'),
+            tr('Wähle die Datei auf der nächsten Seite aus. Moneander zeigt dir, was darin steht, bevor etwas gespeichert wird.'),
           ]
   }
 }
@@ -134,7 +134,7 @@ export function Connect({ query }: { query: URLSearchParams }) {
       </ol>
       {step === 0 && (
         <>
-          <p>{tr('Welche Bank möchtest du verbinden? BankGuru liest nur Umsätze und Kontostände, Überweisungen sind nicht möglich.')}</p>
+          <p>{tr('Welche Bank möchtest du verbinden? Moneander liest nur Umsätze und Kontostände, Überweisungen sind nicht möglich.')}</p>
           <div className="starts ways">{BANKS.map((b) => <button key={b.id} type="button" onClick={() => next(() => setBank(b))}><strong>{b.name}</strong><span>{b.about}</span></button>)}</div>
         </>
       )}
@@ -163,7 +163,7 @@ export function Connect({ query }: { query: URLSearchParams }) {
           <h2>{about(way!, bank!, options).name}</h2>
           <ol className="numbered">{preparation(way!, bank!, options).map((p, i) => <li key={i}>{p}</li>)}</ol>
           {way === 'fints' && !options.fints_product_id && (
-            <div className="box"><strong>{tr('Du musst nicht auf die Produkt-ID warten')}</strong><p>{tr('Fange mit einer Datei aus dem Onlinebanking an. Wenn du die Bank später verbindest, erkennt BankGuru Umsätze, die schon da sind.')}</p>
+            <div className="box"><strong>{tr('Du musst nicht auf die Produkt-ID warten')}</strong><p>{tr('Fange mit einer Datei aus dem Onlinebanking an. Wenn du die Bank später verbindest, erkennt Moneander Umsätze, die schon da sind.')}</p>
               <button type="button" className="text-button" onClick={() => next(() => setWay('file'))}>{tr('Mit einer Datei anfangen')}</button></div>
           )}
           <div className="actions">
@@ -206,7 +206,7 @@ function Fetch({ id, done, again, retry }: { id: string; done: () => void; again
       )}
       {job?.state === 'done' && (
         <>
-          <p>{mine?.auto ? tr('Ab jetzt holt BankGuru neue Umsätze von selbst.')
+          <p>{mine?.auto ? tr('Ab jetzt holt Moneander neue Umsätze von selbst.')
             : mine?.needs_approval === false && mine.provider === 'fints' ? tr('Deine Bank verlangt nicht jedes Mal eine Freigabe. Unter „Konten“ kannst du deshalb „Automatisch abrufen“ einschalten.')
             : tr('Neue Umsätze holst du ab jetzt unter „Konten“ mit „Jetzt abrufen“.')}</p>
           <div className="actions">
@@ -246,7 +246,7 @@ function useConnect(started: Started) {
 }
 
 const KeepPin = ({ on, set }: { on: boolean; set: (v: boolean) => void }) => (
-  <Check checked={on} onChange={set} label={<>{tr('PIN verschlüsselt speichern')}{' '}<small>{tr('Ohne Häkchen fragt BankGuru bei jedem Abruf danach.')}</small></>} />
+  <Check checked={on} onChange={set} label={<>{tr('PIN verschlüsselt speichern')}{' '}<small>{tr('Ohne Häkchen fragt Moneander bei jedem Abruf danach.')}</small></>} />
 )
 
 function FintsForm({ options, first, started }: { options: Options; first: number; started: Started }) {
@@ -266,7 +266,7 @@ function FintsForm({ options, first, started }: { options: Options; first: numbe
             <Field label={tr('Produkt-ID')}>{(id) => <input id={id} autoComplete="off" value={product} onChange={(e) => setProduct(e.target.value)} />}</Field>
             <Button look="main" type="submit" disabled={saving || !product.trim()}>{tr('Weiter')}</Button>
           </>
-        ) : <p>{tr('Eintragen kann sie, wer BankGuru verwaltet.')}</p>}
+        ) : <p>{tr('Eintragen kann sie, wer Moneander verwaltet.')}</p>}
       </Form>
     )
   }
@@ -354,7 +354,7 @@ function EnableForm({ options, renew, started }: { options: Options; renew?: Con
   if (url) {
     return (
       <Form onSubmit={() => run(async () => started(await finishEnable(pasted)))}>
-        <p>{tr('Melde dich jetzt bei deiner Bank an und erlaube den Lesezugriff. Danach landest du wieder bei BankGuru.')}</p>
+        <p>{tr('Melde dich jetzt bei deiner Bank an und erlaube den Lesezugriff. Danach landest du wieder bei Moneander.')}</p>
         <a className="button accent" href={url} target="_blank" rel="noreferrer">{tr('Zur Anmeldung bei der Bank')}</a>
         <Field label={tr('Du siehst danach eine Fehlerseite?')} hint={tr('Kopiere die vollständige Adresse aus der Adresszeile des Browsers hierher.')}>
           {(id) => <input id={id} placeholder="https://…/eb?code=…" value={pasted} onChange={(e) => setPasted(e.target.value)} />}

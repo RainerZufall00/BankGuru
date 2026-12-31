@@ -9,13 +9,13 @@ from fastapi.testclient import TestClient
 from test_banks import APP, FakeEnable
 from test_files import CAMT, DKB
 
-from bankguru import stats
-from bankguru.app import app
-from bankguru.banking import enablebanking
-from bankguru.config import settings
-from bankguru.routes import people
+from moneander import stats
+from moneander.app import app
+from moneander.banking import enablebanking
+from moneander.config import settings
+from moneander.routes import people
 
-HEADERS = {"X-Requested-With": "bankguru"}
+HEADERS = {"X-Requested-With": "moneander"}
 PASSWORD = "sehr geheim 123"
 EXPORT = Path(__file__).parent / "fixtures/actual-export.zip"
 
@@ -78,7 +78,7 @@ def category(c, name, space_id=None):
 
 def test_setup_login_logout(anna):
     assert anna.ok("GET", "/status")["ready"]
-    assert anna.fails("POST", "/setup", json={"username": "Eve", "password": PASSWORD}) == "BankGuru ist schon eingerichtet."
+    assert anna.fails("POST", "/setup", json={"username": "Eve", "password": PASSWORD}) == "Moneander ist schon eingerichtet."
     me = anna.ok("GET", "/me")
     assert me["is_admin"] and [s["name"] for s in me["spaces"]] == ["Privat"]
     assert "10 Zeichen" in anna.fails("POST", "/password", 422, json={"old": PASSWORD, "new": "kurz"})
@@ -113,13 +113,13 @@ def test_only_the_built_interface_is_served(tmp_path, monkeypatch):
     page, script = tmp_path / "index.html", tmp_path / "a.js"
     page.write_text("page")
     script.write_text("script")
-    monkeypatch.setattr("bankguru.app.FILES", {"index.html": page, "assets/a.js": script})
+    monkeypatch.setattr("moneander.app.FILES", {"index.html": page, "assets/a.js": script})
     c = client()
     assert c.get("/assets/a.js").text == "script" and "immutable" in c.get("/assets/a.js").headers["cache-control"]
     for path in ("/", "/umsaetze", "/assets", "/../../etc/passwd", "/%2e%2e/%2e%2e/etc/passwd", "/%2fetc/passwd",
                  "/assets/..%2f..%2fapp.py", "/a%00b", "/" + "x" * 5000):  # fmt: skip
         assert (c.get(path).status_code, c.get(path).text) == (200, "page"), path[:40]
-    monkeypatch.setattr("bankguru.app.FILES", {})
+    monkeypatch.setattr("moneander.app.FILES", {})
     assert c.get("/").status_code == 404
 
 
@@ -342,7 +342,7 @@ def test_actual_import_and_undo(anna):
     before = {c["name"] for c in anna.ok("GET", "/categories")}
     done = anna.ok("POST", "/import/actual/commit",
                    json={"token": p["token"], "accounts": accounts, "rules": [r["id"] for r in p["rules"]]})  # fmt: skip
-    assert {b["name"]: b["bankguru"] for b in done["balances"]} == {"DKB Giro": 189269, "Tagesgeld": 520000, "Trade Republic": 265000}
+    assert {b["name"]: b["moneander"] for b in done["balances"]} == {"DKB Giro": 189269, "Tagesgeld": 520000, "Trade Republic": 265000}
     assert {a["name"]: a["balance"] for a in anna.ok("GET", "/accounts")} == {"DKB Giro": 189269, "Tagesgeld": 520000, "Trade Republic": 265000}
     assert len(anna.ok("GET", "/rules")) == 6
     october = anna.ok("GET", "/overview?month=2026-10")
@@ -353,7 +353,7 @@ def test_actual_import_and_undo(anna):
 
 
 def test_undo_keeps_what_the_bank_confirmed(anna, conn):
-    from bankguru.ingest import Booking, ingest
+    from moneander.ingest import Booking, ingest
 
     p = upload(anna, "/import/file", DKB.encode())
     target = {"index": 0, "action": "create", "space_id": space(anna), "name": "DKB"}

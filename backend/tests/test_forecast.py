@@ -5,9 +5,9 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from test_api import account, anna, ben, book, space  # noqa: F401
 
-from bankguru import contracts, stats
-from bankguru.banking import service
-from bankguru.ingest import Booking, ingest
+from moneander import contracts, stats
+from moneander.banking import service
+from moneander.ingest import Booking, ingest
 
 
 class Day(date):

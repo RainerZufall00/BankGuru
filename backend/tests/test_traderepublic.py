@@ -8,8 +8,8 @@ import pytest
 import requests
 from test_banks import connection, drive, row
 
-from bankguru import depots, security
-from bankguru.banking import service
+from moneander import depots, security
+from moneander.banking import service
 
 HOST = "https://api.traderepublic.com"
 ETF, STOCK, BOND, ODD = "IE00B4L5Y983", "DE0007164600", "XS2010029663", "LU0000000001"
@@ -166,7 +166,7 @@ def test_authenticator_and_depot_number(conn, world, trade):
 
 
 @pytest.mark.parametrize("refuse, words", [
-    ((422, "MOBILE_APP_VERSION_NOT_SUPPORTED"), "Update von BankGuru"),
+    ((422, "MOBILE_APP_VERSION_NOT_SUPPORTED"), "Update von Moneander"),
     ((429, "TOO_MANY_REQUESTS"), "Zu viele Versuche"),
     ((400, "MISSING_REQUIRED_HEADER"), "MISSING_REQUIRED_HEADER"),
     ((503, ""), "nicht erreichbar"),
@@ -193,7 +193,7 @@ def test_wrong_pin_and_declined(conn, world, trade):
 
 def test_silent_prices(conn, world, trade, monkeypatch):
     trade.silent = ("cash",)
-    monkeypatch.setattr("bankguru.banking.traderepublic.ANSWER_SECONDS", 0.2)
+    monkeypatch.setattr("moneander.banking.traderepublic.ANSWER_SECONDS", 0.2)
     job = service.start(connect_trade(conn, world), world.anna)
     drive(job, [into(world.anna_space)])
     assert "nicht erreichbar" in job.message and conn.execute("SELECT count(*) FROM holdings").fetchone()[0] == 0
@@ -219,8 +219,8 @@ def test_takes_over_a_depot_from_files(conn, world, trade):
 
 
 def test_old_database(tmp_path, monkeypatch):
-    from bankguru import db
-    from bankguru.config import settings
+    from moneander import db
+    from moneander.config import settings
 
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     everything = db.MIGRATIONS

@@ -7,8 +7,8 @@ import json
 from test_api import anna, ben, client, space  # noqa: F401
 from test_files import DKB
 
-from bankguru import security
-from bankguru.importers import files
+from moneander import security
+from moneander.importers import files
 
 YNAB = (
     '"Account","Flag","Date","Payee","Category Group/Category","Category Group","Category","Memo","Outflow","Inflow","Cleared"\n'
@@ -107,7 +107,7 @@ def test_csv(anna):  # noqa: F811
     found = rows(anna)
     assert list(found[0]) == [
         "date", "account", "payee", "purpose", "notes", "category", "type", "amount", "currency", "tags", "space",
-        "account_iban", "counter_iban", "transfer_account", "booking_text", "bankguru_id",
+        "account_iban", "counter_iban", "transfer_account", "booking_text", "moneander_id",
     ]  # fmt: skip
     shop = [r for r in found if r["payee"] == "Kaufhaus Ä"]
     assert [(r["category"], r["amount"], r["notes"]) for r in shop] == [
@@ -142,7 +142,7 @@ def test_own_csv_comes_back(anna, ben):  # noqa: F811
 def test_json(anna):  # noqa: F811
     fill(anna)
     data = json.loads(anna.get("/api/export/all.json").content)
-    assert data["format"] == "bankguru-export" and data["version"] == 1
+    assert data["format"] == "moneander-export" and data["version"] == 1
     assert [a["name"] for a in data["accounts"]] == ["Giro", "Tagesgeld"]
     names = {c["id"]: c["name"] for c in data["categories"]}
     shop = next(t for t in data["transactions"] if t["payee"] == "Kaufhaus Ä")

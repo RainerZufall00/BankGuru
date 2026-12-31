@@ -12,7 +12,7 @@ from pathlib import Path
 
 def describe(info: dict, size: int, repo: str, tag: str) -> dict:
     name = info.get("CFBundleDisplayName") or info["CFBundleName"]
-    raw = f"https://raw.githubusercontent.com/{repo}/{tag}/ios/BankGuru/Assets.xcassets/AppIcon.appiconset/icon.png"
+    raw = f"https://raw.githubusercontent.com/{repo}/{tag}/ios/Moneander/Assets.xcassets/AppIcon.appiconset/icon.png"
     version = {
         "version": info["CFBundleShortVersionString"],
         "buildVersion": info["CFBundleVersion"],
@@ -27,7 +27,7 @@ def describe(info: dict, size: int, repo: str, tag: str) -> dict:
         "bundleIdentifier": info["CFBundleIdentifier"],
         "developerName": repo.split("/")[0],
         "subtitle": "Income and expenses on your own server",
-        "localizedDescription": "Shows the data of your own BankGuru server. Without one there is a demo.",
+        "localizedDescription": "Shows the data of your own Moneander server. Without one there is a demo.",
         "iconURL": raw,
         "versions": [version],
         # The stores refuse an app that asks for more than what is declared here.

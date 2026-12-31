@@ -11,8 +11,8 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from test_api import anna, ben, client  # noqa: F401
 
-from bankguru import oidc
-from bankguru.config import settings
+from moneander import oidc
+from moneander.config import settings
 
 ISSUER = "https://sso.example/app/"
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -47,14 +47,14 @@ class Provider:
             return self.reply(keys=[key | {"kid": "k1", "use": "sig", "alg": "RS256"}])
         assert (method, path) == ("POST", "token")
         if "client_secret_basic" in self.methods:
-            assert auth == ("bankguru", "geheim") and "client_secret" not in data
+            assert auth == ("moneander", "geheim") and "client_secret" not in data
         else:
             assert auth is None and data["client_secret"] == "geheim"
         q = self.codes.pop(data["code"])
         digest = hashlib.sha256(data["code_verifier"].encode()).digest()
         assert base64.urlsafe_b64encode(digest).rstrip(b"=").decode() == q["code_challenge"]
         now = int(time.time())
-        claims = {"iss": ISSUER, "aud": "bankguru", "iat": now, "exp": now + 300, "nonce": q["nonce"]}
+        claims = {"iss": ISSUER, "aud": "moneander", "iat": now, "exp": now + 300, "nonce": q["nonce"]}
         key = "geheim" * 8 if self.alg == "HS256" else self.key
         return self.reply(
             id_token=jwt.encode(claims | self.person | self.changes, key, self.alg, headers={"kid": "k1"})
@@ -79,7 +79,7 @@ def nobody():
 @pytest.fixture
 def sso(monkeypatch):
     values = {
-        "oidc_issuer": ISSUER, "oidc_client_id": "bankguru", "oidc_client_secret": "geheim",
+        "oidc_issuer": ISSUER, "oidc_client_id": "moneander", "oidc_client_secret": "geheim",
         "oidc_name": "Heim-Login", "public_url": "https://guru.example",
     }  # fmt: skip
     for key, value in values.items():
@@ -123,7 +123,7 @@ def test_unknown_people_stay_out(anna, sso, monkeypatch):  # noqa: F811
     # Even with automatic accounts, an equal name does not open the existing account.
     monkeypatch.setattr(settings, "oidc_auto_create", True)
     sso.person["preferred_username"] = "Anna"
-    assert "gibt es in BankGuru schon" in back(c, sso)
+    assert "gibt es in Moneander schon" in back(c, sso)
     c.fails("GET", "/me", 401)
 
 
@@ -217,29 +217,29 @@ def app_login(provider, browser=None):
     browser = browser or client()
     first = browser.get("/api/oidc/app", params={"challenge": oidc._challenge(VERIFIER)}, follow_redirects=False)
     assert first.status_code == 303
-    if first.headers["location"].startswith("bankguru://"):
+    if first.headers["location"].startswith("moneander://"):
         return first.headers["location"]
     last = browser.get(provider.approve(first.headers["location"]), follow_redirects=False)
-    assert last.status_code == 303 and "bankguru=" not in last.headers.get("set-cookie", "")
+    assert last.status_code == 303 and "moneander=" not in last.headers.get("set-cookie", "")
     return last.headers["location"]
 
 
 def test_login_in_the_app(anna, sso):  # noqa: F811
     back(anna, sso, link=True)
-    code = app_login(sso).removeprefix("bankguru://anmeldung?code=")
+    code = app_login(sso).removeprefix("moneander://anmeldung?code=")
     phone = client()
     phone.ok("POST", "/oidc/app", json={"code": code, "verifier": VERIFIER})
     assert phone.ok("GET", "/me")["username"] == "Anna"
     client().fails("POST", "/oidc/app", json={"code": code, "verifier": VERIFIER})  # once only
     # Another app that catches the address does not know the verifier, and the code is gone after that.
-    code = app_login(sso).removeprefix("bankguru://anmeldung?code=")
+    code = app_login(sso).removeprefix("moneander://anmeldung?code=")
     client().fails("POST", "/oidc/app", json={"code": code, "verifier": "x" * 50})
     client().fails("POST", "/oidc/app", json={"code": code, "verifier": VERIFIER})
 
 
 def test_app_login_tells_what_went_wrong(anna, sso, monkeypatch):  # noqa: F811
     address = unquote(app_login(sso))
-    assert address.startswith("bankguru://anmeldung?fehler=") and "noch kein Konto" in address
+    assert address.startswith("moneander://anmeldung?fehler=") and "noch kein Konto" in address
     client().fails("GET", "/oidc/app?challenge=short", 422)
     monkeypatch.setattr(settings, "oidc_issuer", "")
     assert "nicht eingerichtet" in unquote(app_login(sso))

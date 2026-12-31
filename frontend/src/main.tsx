@@ -48,7 +48,7 @@ function App() {
     check()
   }, [])
   if (state === 'loading') return null
-  if (state === 'offline') return <main className="page"><p>{tr('BankGuru ist gerade nicht erreichbar.')}</p><Button look="main" onClick={check}>{tr('Noch einmal versuchen')}</Button></main>
+  if (state === 'offline') return <main className="page"><p>{tr('Moneander ist gerade nicht erreichbar.')}</p><Button look="main" onClick={check}>{tr('Noch einmal versuchen')}</Button></main>
   if (state !== 'in') return <Login key={state} status={status!} first={state === 'setup'} done={() => setState('in')} restored={check} />
   return <Shell signOut={async () => { await api('POST', '/logout').catch(() => {}); setState('login') }} />
 }
@@ -84,7 +84,7 @@ function Shell({ signOut }: { signOut: () => void }) {
     <ViewContext value={view}>
       {!phone && (
         <header className="top">
-          <Link to="/" className="brand">BankGuru</Link>
+          <Link to="/" className="brand"><img src="/logo.svg" alt="" />Moneander</Link>
           <nav aria-label={tr('Hauptmenü')}>{links}</nav>
           {me.spaces.length > 1 && (
             <div className="switch" role="group" aria-label={tr('Bereich')}>

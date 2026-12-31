@@ -1,6 +1,6 @@
 # Builds the image from this folder instead of fetching it:
 # docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 services:
-  bankguru:
-    image: bankguru:local
+  moneander:
+    image: moneander:local
     build: .

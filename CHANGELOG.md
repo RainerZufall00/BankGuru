@@ -1,10 +1,25 @@
 # Changelog
 
-What changes for people who use BankGuru. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a new second number can mean that you have to do something when updating, so read its notes first.
+What changes for people who use Moneander, called BankGuru up to version 0.4. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions follow [Semantic Versioning](https://semver.org/). Before 1.0, a new second number can mean that you have to do something when updating, so read its notes first.
 
 Every version says whether it changes the database. If it does, you can only go back with a backup from before.
 
 ## [Unreleased]
+
+### Changed
+
+- **New name:** BankGuru is now called Moneander and has a new logo. The image has moved to `ghcr.io/rainerzufall00/moneander`, the old address gets no more updates.
+- In the export, `bankguru_id` is now `moneander_id`, and the format of the JSON file is `moneander-export`. Files from before can still be imported.
+
+### Added
+
+- **iPad:** the app now fills the screen of an iPad. The overview has two columns, a transaction opens beside the list, and the tabs can become a sidebar.
+
+### Updating
+
+- **Change one line in your stack:** `image: ghcr.io/rainerzufall00/moneander:latest`. Leave everything else as it is, above all the name of the stack, because the data belongs to it. The variables that start with `BANKGURU_`, the database, the key and all backups stay valid.
+- Everyone has to sign in once more. If you added the app to a home screen, add it again to get the new name and picture.
+- The database does not change.
 
 ## [0.4.0] – 2026-12-31
 

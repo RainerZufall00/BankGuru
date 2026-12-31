@@ -5,8 +5,8 @@ import re
 import pytest
 from test_api import HEADERS, PASSWORD, anna, ben, client  # noqa: F401
 
-from bankguru import security
-from bankguru.routes import banks, contracts, data, depots, imports, money, people, tags
+from moneander import security
+from moneander.routes import banks, contracts, data, depots, imports, money, people, tags
 
 ROUTES = [
     (method, route.path.removeprefix("/api"))
@@ -109,7 +109,7 @@ def test_nothing_of_other_people(anna, ben, conn):  # noqa: F811
         ("GET", "/backup/auto", None, None),
         ("PUT", "/backup/auto", None, {"every": 1, "keep": 1, "password": PASSWORD}),
         ("DELETE", "/backup/auto", None, None),
-        ("GET", "/backup/files/{name}", "bankguru-2026-01-01-000000.backup", None),
+        ("GET", "/backup/files/{name}", "moneander-2026-01-01-000000.backup", None),
         ("POST", "/users", None, {"username": "x", "password": PASSWORD}),
         *[
             ("GET", f"{path}{'&' if '?' in path else '?'}space={space}", None, None)

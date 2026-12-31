@@ -10,7 +10,7 @@ cookie = ""
 
 def call(method, path, body=None):
     global cookie
-    head = {"X-Requested-With": "bankguru", "Content-Type": "application/json", "Cookie": cookie}
+    head = {"X-Requested-With": "moneander", "Content-Type": "application/json", "Cookie": cookie}
     request = urllib.request.Request(BASE + path, json.dumps(body).encode() if body else None, head, method=method)
     with urllib.request.urlopen(request, timeout=10) as answer:
         cookie = (answer.headers["Set-Cookie"] or cookie).split(";")[0]

@@ -1,6 +1,6 @@
-# BankGuru: grober Plan
+# Moneander: grober Plan
 
-Stand: 28.12.2026
+Stand: 31.12.2026. Bis Version 0.4 hieß die App BankGuru.
 
 ## Ziel
 
@@ -53,7 +53,7 @@ Trade Republic und Zero sind reine Depots. Dort reicht ein gelegentlicher Import
 - **Enable Banking** (PSD2) kann Girokonten im Hintergrund abrufen, mit neuer Freigabe etwa alle 180 Tage. Dafür laufen die Umsätze über einen Drittanbieter, und Depots gibt es dort nicht.
 
 **Entschieden:**
-- Braucht ein Zugang bei jedem Abruf eine Bestätigung, wird er **nur auf Knopfdruck** aktualisiert. BankGuru löst dort nie von selbst eine Freigabe aus.
+- Braucht ein Zugang bei jedem Abruf eine Bestätigung, wird er **nur auf Knopfdruck** aktualisiert. Moneander löst dort nie von selbst eine Freigabe aus.
 - Alle anderen Zugänge laufen automatisch im Hintergrund.
 - **Enable Banking ist fester Bestandteil**, nicht nur eine Notlösung. Pro Konto wählt man den Weg selbst.
 - Jedes Konto hat genau eine aktive Quelle, damit keine Dubletten entstehen. Bei der DKB geht z. B. das Girokonto automatisch über Enable Banking und das Depot auf Knopfdruck über FinTS.
@@ -68,7 +68,7 @@ Trade Republic und Zero sind reine Depots. Dort reicht ein gelegentlicher Import
 
 **Regeln und Historie lassen sich beide übernehmen.** Der Export aus Actual ist eine ZIP-Datei mit einer normalen SQLite-Datenbank, in der alles steht. Das Format habe ich am offiziellen Paket (Version 26.12) geprüft, noch nicht an einem echten Export.
 
-| Aus Actual | In BankGuru |
+| Aus Actual | In Moneander |
 |---|---|
 | Konten, Kategorien, Kategoriegruppen | wird übernommen, Konten ordnest du einem Bereich zu |
 | Umsätze mit Notizen, Aufteilungen und Umbuchungen | komplette Historie |
@@ -181,13 +181,14 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - Trade Republic über `pytr`: Bestand, Kurse und Guthaben, nach Freigabe bis zu 24 Stunden automatisch
 - Noch offen: freiwillige Kursabfrage für finanzen.net zero
 
-**5. iOS-App** (gebaut, Test auf einem echten iPhone offen)
+**5. iOS-App** (gebaut, Test auf einem echten iPhone und iPad offen)
 - Übersicht, Umsätze, Verträge, Konten und Bankabruf
 - Vorschläge vom lokalen KI-Modell für offene Umsätze, bestätigt wird von Hand
 - Mitteilungen über offene Umsätze und Monatslimits, erzeugt auf dem iPhone und ohne Dienst dazwischen
+- Auf dem iPad: Übersicht in zwei Spalten, Umsatzliste und Umsatz nebeneinander, Seitenleiste
 - Noch offen: wie gut das Modell deutsche Buchungstexte versteht
 - Bau und Tests laufen bei GitHub, veröffentlicht wird per Knopfdruck unter „Actions“, installiert über TestFlight oder SideStore
-- Ziel ist der App Store. Offen sind dafür der Name, die Angaben zur verantwortlichen Person in der Datenschutzerklärung, Apples Zustimmung zur Demo statt eines Testzugangs und die Lizenz
+- Ziel ist der App Store. Offen sind dafür die Angaben zur verantwortlichen Person in der Datenschutzerklärung, Apples Zustimmung zur Demo statt eines Testzugangs und die Lizenz
 
 **6. Urlaube und Tags** (gebaut)
 - Urlaube und Projekte als eigener Posten mit Gesamtkosten, ohne den normalen Monat und die Limits zu verändern
@@ -208,7 +209,7 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - Geführtes Verbinden von Banken mit Vor- und Nachteilen, dunkle Ansicht
 
 **9. Vorausschau** (gebaut für Version 0.3.0)
-- **Wirklich verfügbar bis Monatsende:** Die Übersicht zieht ab, was an erkannten Verträgen und Daueraufträgen noch kommt, und rechnet erwartetes Gehalt dazu. Alltagsausgaben wie Lebensmittel schätzt BankGuru nicht.
+- **Wirklich verfügbar bis Monatsende:** Die Übersicht zieht ab, was an erkannten Verträgen und Daueraufträgen noch kommt, und rechnet erwartetes Gehalt dazu. Alltagsausgaben wie Lebensmittel schätzt Moneander nicht.
 - **Kündigungsfristen:** Laufzeit und Frist trägst du am Vertrag ein, denn aus den Umsätzen lassen sie sich nicht erkennen. 30 Tage vor dem letzten Tag kommt eine Erinnerung im Browser und auf dem iPhone.
 - **Hinweis bei gestörtem Abruf:** Läuft eine Freigabe ab, klappt der automatische Abruf nicht oder wurde ein Konto zwei Wochen nicht abgerufen, steht das auf der Übersicht und kommt als Mitteilung aufs iPhone.
 
@@ -218,7 +219,7 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - **[SWEN](https://maltewinckler.github.io/swen)**: FinTS und lokal lernende Zuordnung, aber als doppelte Buchführung. Depots konnte ich nicht belegen.
 - **[Sure](https://github.com/we-promise/sure)** (AGPL-3.0): Nachfolger von Maybe Finance, mit Investments und Enable Banking als Beta.
 
-**Entscheidung:** BankGuru wird eine eigene App mit eigener Oberfläche.
+**Entscheidung:** Moneander wird eine eigene App mit eigener Oberfläche.
 
 ## Risiken
 
@@ -236,4 +237,4 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 
 1. Welches iPhone ist vorhanden? Ein iPhone 15 Pro, das reicht für das lokale Modell.
 2. Worauf läuft der Container, z. B. NAS, Raspberry Pi oder Mini-PC?
-3. Bleibt der Name? „BankGuru“ liegt nah an „Finanzguru“, laut Impressum eine eingetragene Marke, und „Bank“ ist als Bezeichnung in Deutschland geschützt (§ 39 KWG). Vor einer Veröffentlichung klären.
+3. Ist der Name „Moneander“ frei? Eine Websuche fand keine gleichnamige App. Vor der Veröffentlichung im App Store und im Markenregister nachsehen.

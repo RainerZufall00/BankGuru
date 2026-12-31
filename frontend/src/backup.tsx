@@ -24,7 +24,7 @@ export function DataPage({ signedOut }: { signedOut: () => void }) {
         <p className="hint">{tr('Enthalten: {0}. Die Dateien sind nicht verschlüsselt.', shown)}</p>
       </section>
       {me.is_admin ? <><Backup /><Automatic /><section><h2>{tr('Wiederherstellen')}</h2><Restore ask done={signedOut} /></section></>
-        : <p className="hint">{tr('Vollständige Sicherungen macht, wer BankGuru verwaltet.')}</p>}
+        : <p className="hint">{tr('Vollständige Sicherungen macht, wer Moneander verwaltet.')}</p>}
     </>
   )
 }
@@ -82,10 +82,10 @@ function Automatic() {
   return (
     <section>
       <h2>{tr('Automatische Sicherung')}</h2>
-      {data.failed && <Problem text={tr('Letzter Versuch {0}: {1} BankGuru versucht es jede Stunde wieder.', moment(data.failed.at), data.failed.text)} />}
+      {data.failed && <Problem text={tr('Letzter Versuch {0}: {1} Moneander versucht es jede Stunde wieder.', moment(data.failed.at), data.failed.text)} />}
       {data.on ? (
-        <p>{data.every === 1 ? tr('BankGuru sichert jede Nacht. Es bleiben höchstens {0}.', kept) : tr('BankGuru sichert einmal pro Woche. Es bleiben höchstens {0}.', kept)}{!data.failed && data.next && ' ' + tr('Das nächste Mal: {0}.', moment(data.next))}</p>
-      ) : <p>{tr('BankGuru kann nachts von selbst sichern und alte Sicherungen wieder löschen. Die Dateien sind mit deinem Passwort verschlüsselt.')}</p>}
+        <p>{data.every === 1 ? tr('Moneander sichert jede Nacht. Es bleiben höchstens {0}.', kept) : tr('Moneander sichert einmal pro Woche. Es bleiben höchstens {0}.', kept)}{!data.failed && data.next && ' ' + tr('Das nächste Mal: {0}.', moment(data.next))}</p>
+      ) : <p>{tr('Moneander kann nachts von selbst sichern und alte Sicherungen wieder löschen. Die Dateien sind mit deinem Passwort verschlüsselt.')}</p>}
       {data.files.length > 0 && (
         <>
           <div className="rows">
@@ -121,7 +121,7 @@ function AutomaticDialog({ now, onClose }: { now: AutoBackup; onClose: () => voi
     <Dialog title={tr('Automatische Sicherung')} onClose={onClose}>
       <Form onSubmit={save}>
         <Field label={tr('Wie oft')}>{(id) => <select id={id} value={every} onChange={(e) => setEvery(e.target.value)}><option value="1">{tr('Jede Nacht')}</option><option value="7">{tr('Einmal pro Woche')}</option></select>}</Field>
-        <Field label={tr('Wie viele Sicherungen bleiben')} hint={tr('Kommt eine neue dazu, löscht BankGuru die älteste.')}>{(id) => <input id={id} type="number" min={1} max={99} required value={keep} onChange={(e) => setKeep(e.target.value)} />}</Field>
+        <Field label={tr('Wie viele Sicherungen bleiben')} hint={tr('Kommt eine neue dazu, löscht Moneander die älteste.')}>{(id) => <input id={id} type="number" min={1} max={99} required value={keep} onChange={(e) => setKeep(e.target.value)} />}</Field>
         <NewPassword label={now.on ? tr('Neues Passwort') : tr('Passwort für die Sicherungen')} onChange={setPassword}
           hint={now.on ? tr('Leer lassen, wenn es bleiben soll. Ältere Sicherungen öffnest du weiter mit dem alten Passwort.') : tr('Mindestens 10 Zeichen. Schreib es auf: Ohne dieses Passwort lässt sich keine Sicherung mehr öffnen.')} />
         <div className="actions">

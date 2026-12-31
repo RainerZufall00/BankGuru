@@ -4,7 +4,7 @@
 <dict>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>de.bankguru.app.refresh</string>
+		<string>io.github.rainerzufall00.moneander.refresh</string>
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
@@ -14,7 +14,7 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>BankGuru connects to your own server in your home network.</string>
+	<string>Moneander connects to your own server in your home network.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

@@ -4,9 +4,9 @@ from decimal import Decimal
 import pytest
 from test_api import anna, ben, book, category, space, upload  # noqa: F401
 
-from bankguru import depots
-from bankguru.importers import files
-from bankguru.ingest import set_balance
+from moneander import depots
+from moneander.importers import files
+from moneander.ingest import set_balance
 
 TR_HEAD = (
     "datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency,"
@@ -172,7 +172,7 @@ def test_incomplete_file_and_wrong_target(anna):  # noqa: F811
 
 def test_savings_plan_becomes_a_transfer(world):
     """Money sent to Trade Republic is recognised by the IBAN in the broker's file."""
-    from bankguru.ingest import Booking, ingest
+    from moneander.ingest import Booking, ingest
 
     giro = world.account(world.anna_space, iban="DE02120300000000202051")
     ingest(

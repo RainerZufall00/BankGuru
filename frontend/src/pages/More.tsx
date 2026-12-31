@@ -52,7 +52,7 @@ function Rules() {
   if (!rules) return <Problem text={error} />
   return (
     <>
-      <p>{tr('Regeln haben Vorrang vor allem, was BankGuru selbst erkennt. Passen mehrere, gewinnt die genaueste. Am schnellsten legst du sie bei einem Umsatz mit „Immer so einordnen“ an.')}</p>
+      <p>{tr('Regeln haben Vorrang vor allem, was Moneander selbst erkennt. Passen mehrere, gewinnt die genaueste. Am schnellsten legst du sie bei einem Umsatz mit „Immer so einordnen“ an.')}</p>
       {rules.length > 8 && <input type="search" aria-label={tr('Regeln durchsuchen')} placeholder={tr('Regeln durchsuchen')} value={q} onChange={(e) => setQ(e.target.value)} />}
       <PerSpace>
         {(spaceId) => {
@@ -254,12 +254,12 @@ function Spaces() {
       <div className="rows">
         {people?.map((p) => (
           <div key={p.id}>
-            <span className="grow">{p.username}{p.is_admin ? <small>{tr('verwaltet BankGuru')}</small> : null}</span>
+            <span className="grow">{p.username}{p.is_admin ? <small>{tr('verwaltet Moneander')}</small> : null}</span>
             {me.is_admin && p.id !== me.id && <button type="button" className="text-button" onClick={() => setPerson(p)}>{tr('Verwalten')}</button>}
           </div>
         ))}
       </div>
-      {me.is_admin ? <Button onClick={() => setPerson('new')}>{tr('Person anlegen')}</Button> : <p className="hint">{tr('Neue Personen legt an, wer BankGuru verwaltet.')}</p>}
+      {me.is_admin ? <Button onClick={() => setPerson('new')}>{tr('Person anlegen')}</Button> : <p className="hint">{tr('Neue Personen legt an, wer Moneander verwaltet.')}</p>}
       {edit && <SpaceDialog start={edit} people={people ?? []} onClose={() => setEdit(null)} />}
       {person && <PersonDialog person={person === 'new' ? null : person} onClose={() => setPerson(null)} />}
     </>
@@ -353,7 +353,7 @@ function MyAccess({ signOut }: { signOut: () => void }) {
         </section>
       )}
       <Button onClick={signOut}>{tr('Abmelden')}</Button>
-      <p className="hint">{tr('BankGuru {0} ist freie Software unter der AGPL-3.0.', status?.version)}{' '}<a href="https://github.com/RainerZufall00/BankGuru" target="_blank" rel="noreferrer">{tr('Quellcode ansehen')}</a>, <a href="https://github.com/RainerZufall00/BankGuru/releases" target="_blank" rel="noreferrer">{tr('Neue Versionen')}</a></p>
+      <p className="hint">{tr('Moneander {0} ist freie Software unter der AGPL-3.0.', status?.version)}{' '}<a href="https://github.com/RainerZufall00/BankGuru" target="_blank" rel="noreferrer">{tr('Quellcode ansehen')}</a>, <a href="https://github.com/RainerZufall00/BankGuru/releases" target="_blank" rel="noreferrer">{tr('Neue Versionen')}</a></p>
     </>
   )
 }

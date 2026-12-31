@@ -4,9 +4,9 @@ import time
 
 import pytest
 
-from bankguru.categorize import engine, learner, merchants, rules
-from bankguru.categorize.text import clean_payee, normalize
-from bankguru.ingest import Booking, ingest
+from moneander.categorize import engine, learner, merchants, rules
+from moneander.categorize.text import clean_payee, normalize
+from moneander.ingest import Booking, ingest
 
 
 @pytest.mark.parametrize(
@@ -50,7 +50,7 @@ def test_merchants(payee, purpose, amount, key):
 
 
 def test_merchant_list_is_consistent():
-    from bankguru.categorize.defaults import DEFAULTS
+    from moneander.categorize.defaults import DEFAULTS
 
     out, incoming, _ = merchants._index()
     assert set(out.values()) | set(incoming.values()) <= {d[0] for d in DEFAULTS}

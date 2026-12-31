@@ -4,7 +4,7 @@ name: Server
 # "CI passed" is the one check that main requires, dependabot-auto-merge.yml waits for it.
 # On main, the tested state is then published as the image "edge".
 #
-# To release a version: Actions > Server > Run workflow, with the version from backend/bankguru/__init__.py.
+# To release a version: Actions > Server > Run workflow, with the version from backend/moneander/__init__.py.
 # When all tests pass, that publishes the image that docker-compose.yml fetches ("latest"), and a release with
 # the section of the version from CHANGELOG.md.
 on:
@@ -103,11 +103,11 @@ jobs:
           COMPOSE_FILE: docker-compose.yml:docker-compose.build.yml
         run: |
           docker compose up -d --build --wait --wait-timeout 90
-          docker exec bankguru python -m bankguru.demo
-          docker exec bankguru test -w /backups
+          docker exec moneander python -m moneander.demo
+          docker exec moneander test -w /backups
           curl -fs http://127.0.0.1:8000/api/status
       - if: failure()
-        run: docker logs bankguru
+        run: docker logs moneander
 
   # Always runs, because a skipped check would count as passed.
   passed:
@@ -139,12 +139,12 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           stop() { echo "::error::$1"; exit 1; }
-          image="ghcr.io/${GITHUB_REPOSITORY,,}" # must be lowercase
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/moneander" # must be lowercase
           tags=(edge "$GITHUB_SHA")
           if [ -n "$VERSION" ]; then
             [ "$GITHUB_REF" = refs/heads/main ] || stop "Releases come from main, not from $GITHUB_REF"
             [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "A version looks like 0.2.0, not like '$VERSION'"
-            grep -qxF "__version__ = \"$VERSION\"" backend/bankguru/__init__.py || stop "backend/bankguru/__init__.py has another version than $VERSION"
+            grep -qxF "__version__ = \"$VERSION\"" backend/moneander/__init__.py || stop "backend/moneander/__init__.py has another version than $VERSION"
             released=$(git ls-remote --tags origin "refs/tags/v$VERSION")
             [ -z "$released" ] || stop "$VERSION is already released"
             tags=("$VERSION" "${VERSION%.*}" latest)
@@ -192,4 +192,4 @@ jobs:
           # "Latest" stays with the releases of the iPhone app: SideStore looks for its updates there.
           options=(--latest=false)
           [[ "$VERSION" != 0.* ]] || options+=(--prerelease)
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "BankGuru $VERSION" --notes-file notes.md "${options[@]}"
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Moneander $VERSION" --notes-file notes.md "${options[@]}"

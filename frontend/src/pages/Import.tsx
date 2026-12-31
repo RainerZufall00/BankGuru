@@ -12,7 +12,7 @@ interface ActualPreview {
   token: string; accounts: ActualAccount[]; rules: { id: string; text: string; result: string }[]
   refused_rules: { text: string; reason: string }[]; schedules: number; splits: number; broken_splits: number
 }
-interface Done { new?: number; known?: number; unsure?: number; trades?: number; incomplete?: boolean; transactions?: number; rules?: number; categories?: number; transfers?: number; balances?: { name: string; actual: number; bankguru: number }[] }
+interface Done { new?: number; known?: number; unsure?: number; trades?: number; incomplete?: boolean; transactions?: number; rules?: number; categories?: number; transfers?: number; balances?: { name: string; actual: number; moneander: number }[] }
 interface Past { id: number; source: string; filename: string; created_at: string; undone_at: string | null; summary: Done }
 
 export function Import() {
@@ -48,7 +48,7 @@ export function Import() {
         </section>
         <section className="card">
           <h2>{tr('Kontoauszug')}</h2>
-          <p>{tr('CSV-Dateien von DKB, comdirect und Volksbank sowie CAMT- und MT940-Dateien. Schon vorhandene Umsätze erkennt BankGuru wieder.')}</p>
+          <p>{tr('CSV-Dateien von DKB, comdirect und Volksbank sowie CAMT- und MT940-Dateien. Schon vorhandene Umsätze erkennt Moneander wieder.')}</p>
           <FileInput label={tr('Datei wählen')} accept=".csv,.xml,.zip,.sta,.mta,.txt" busy={busy} pick={(f) => send('/import/file', f, setFile)} />
         </section>
         <section className="card">
@@ -58,7 +58,7 @@ export function Import() {
         </section>
         <section className="card">
           <h2>{tr('Andere Programme')}</h2>
-          <p>{tr('Eine CSV-Datei aus YNAB, einem anderen BankGuru oder den meisten anderen Programmen. Mehrere Konten in einer Datei trennt BankGuru, und deine Kategorien kannst du mitnehmen.')}</p>
+          <p>{tr('Eine CSV-Datei aus YNAB, einem anderen Moneander oder den meisten anderen Programmen. Mehrere Konten in einer Datei trennt Moneander, und deine Kategorien kannst du mitnehmen.')}</p>
           <FileInput label={tr('CSV-Datei wählen')} accept=".csv,.txt" busy={busy} pick={(f) => send('/import/file', f, setFile)} />
         </section>
       </div>
@@ -77,17 +77,17 @@ function FileInput({ label, accept, busy, pick }: { label: string; accept: strin
 }
 
 function Report({ done }: { done: Done }) {
-  const wrong = done.balances?.filter((b) => b.actual !== b.bankguru) ?? []
+  const wrong = done.balances?.filter((b) => b.actual !== b.moneander) ?? []
   const added = done.transactions ?? done.new ?? 0
   return (
     <section className="box" role="status">
       <strong>{tr('Import fertig')}</strong>
       <p>
-        {tr('{0}{1} übernommen{2}{3}{4}.', plural(added, tr('Umsatz'), tr('Umsätze')), !!done.trades && ' ' + tr('und {0}', plural(done.trades, tr('Kauf oder Verkauf'), tr('Käufe und Verkäufe'))), done.rules !== undefined && tr(', dazu {0}', plural(done.rules, tr('Regel'), tr('Regeln'))), done.known ? tr(', {0} kannte BankGuru schon', done.known) : '', done.unsure ? tr(', {0} davon möglicherweise doppelt', done.unsure) : '')}
+        {tr('{0}{1} übernommen{2}{3}{4}.', plural(added, tr('Umsatz'), tr('Umsätze')), !!done.trades && ' ' + tr('und {0}', plural(done.trades, tr('Kauf oder Verkauf'), tr('Käufe und Verkäufe'))), done.rules !== undefined && tr(', dazu {0}', plural(done.rules, tr('Regel'), tr('Regeln'))), done.known ? tr(', {0} kannte Moneander schon', done.known) : '', done.unsure ? tr(', {0} davon möglicherweise doppelt', done.unsure) : '')}
       </p>
       {done.incomplete && <p>{tr('In der Datei stehen mehr Verkäufe als Käufe, der Anfang fehlt also. Exportiere am besten noch einmal den ganzen Zeitraum. Was schon da ist, wird nicht doppelt angelegt.')}</p>}
       {done.balances && (wrong.length
-        ? <p>{tr('Bei')}{' '}{wrong.map((b) => tr('{0} (Actual {1}, BankGuru {2})', b.name, eur(b.actual), eur(b.bankguru))).join(', ')}{' '}{tr('stimmt die Summe nicht überein. Mache den Import am besten rückgängig und melde den Fehler.')}</p>
+        ? <p>{tr('Bei')}{' '}{wrong.map((b) => tr('{0} (Actual {1}, Moneander {2})', b.name, eur(b.actual), eur(b.moneander))).join(', ')}{' '}{tr('stimmt die Summe nicht überein. Mache den Import am besten rückgängig und melde den Fehler.')}</p>
         : <p>{tr('Alle Kontosummen stimmen mit Actual überein.')}</p>)}
       <Link to="/">{tr('Zur Übersicht')}</Link>
     </section>
@@ -146,7 +146,7 @@ function FileTargets({ data, accounts, done, cancel }: { data: { token: string; 
           {fields(String(s.index), nameOf(s), s.kind)}
         </fieldset>
       ))}
-      {known > 0 && <Check checked={sort} onChange={setSort} label={<>{tr('Kategorien aus der Datei übernehmen')} <small>{tr('Fehlende legt BankGuru an. Ohne Häkchen ordnet es alles selbst ein.')}</small></>} />}
+      {known > 0 && <Check checked={sort} onChange={setSort} label={<>{tr('Kategorien aus der Datei übernehmen')} <small>{tr('Fehlende legt Moneander an. Ohne Häkchen ordnet es alles selbst ein.')}</small></>} />}
       <div className="actions"><Button look="main" type="submit" disabled={busy || !any}>{busy ? tr('Importiere …') : tr('Importieren')}</Button><Button onClick={cancel}>{tr('Abbrechen')}</Button></div>
     </Form>
   )
@@ -186,7 +186,7 @@ function ActualTargets({ data, accounts, done, cancel }: { data: ActualPreview; 
       )}
       {(data.schedules > 0 || data.broken_splits > 0) && (
         <p className="hint">
-          {data.schedules > 0 && tr('{0} in Actual, BankGuru kennt noch keine.', plural(data.schedules, tr('geplante Buchung bleibt'), tr('geplante Buchungen bleiben'))) + ' '}
+          {data.schedules > 0 && tr('{0} in Actual, Moneander kennt noch keine.', plural(data.schedules, tr('geplante Buchung bleibt'), tr('geplante Buchungen bleiben'))) + ' '}
           {data.broken_splits > 0 && tr('{0} als ganzer Betrag übernommen.', plural(data.broken_splits, tr('unvollständige Aufteilung wird'), tr('unvollständige Aufteilungen werden')))}
         </p>
       )}

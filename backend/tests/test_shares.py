@@ -4,7 +4,7 @@ from datetime import date
 
 from test_api import account, anna, ben, book, category, client, space  # noqa: F401
 
-from bankguru.stats import FROM_OTHER, OPEN, TO_OTHER
+from moneander.stats import FROM_OTHER, OPEN, TO_OTHER
 
 TODAY = str(date.today())
 MONTH = TODAY[:7]
@@ -124,7 +124,7 @@ def test_limits(anna, ben):  # noqa: F811
 
 
 def test_contracts_over_the_api(anna, ben):  # noqa: F811
-    from bankguru.contracts import add_months
+    from moneander.contracts import add_months
 
     acc = account(anna)
     today = date.today()
