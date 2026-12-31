@@ -16,6 +16,42 @@ final class WalkThrough: XCTestCase {
         find(app.staticTexts["Demo mit erfundenen Daten"])
         find(app.staticTexts["Was war das?"])
         shot("21-demo-uebersicht")
+        // Through the months, with the arrows and by swiping; there is nothing after this one.
+        let back = app.buttons["Vorheriger Monat"], next = app.buttons["Nächster Monat"]
+        let card = app.descendants(matching: .any)["card"].firstMatch
+        func isLatest(_ wanted: Bool) {
+            wait(for: [expectation(for: NSPredicate(format: "isEnabled == %@", NSNumber(value: !wanted)), evaluatedWith: next)], timeout: 10)
+        }
+        isLatest(true)
+        back.tap()
+        isLatest(false)
+        shot("50-demo-vormonat")
+        card.swipeRight()
+        next.tap()
+        isLatest(false)
+        card.swipeLeft()
+        isLatest(true)
+        // The flow of money turns the screen, although the phone is held upright, and back again.
+        flow("52-demo-geldfluss")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        app.swipeRight()
+        isLatest(false)
+        shot("53-demo-geldfluss-vormonat")
+        let rent = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Miete & Wohnen'")).firstMatch
+        find(rent).swipeLeft()
+        isLatest(true)
+        app.buttons["Schließen"].tap()
+        find(card)
+        XCTAssertLessThan(app.frame.width, app.frame.height)
+        flow()
+        back.tap()
+        find(rent).tap()
+        find(app.navigationBars["Miete & Wohnen"])
+        XCTAssertLessThan(app.frame.width, app.frame.height)
+        shot("54-demo-aus-dem-geldfluss")
+        app.navigationBars.buttons.firstMatch.tap()
+        find(next).tap()
+        isLatest(true)
         app.buttons["Restaurant & Lieferdienst"].firstMatch.tap()
         let sorted = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Marktstand"])
         wait(for: [sorted], timeout: 10)
@@ -99,6 +135,8 @@ final class WalkThrough: XCTestCase {
         find(app.staticTexts["Was war das?"])
         XCTAssertTrue(find(app.staticTexts["Wohin es ging"]).isHittable)
         shot("41-ipad-uebersicht")
+        flow("47-ipad-geldfluss")
+        app.buttons["Schließen"].tap()
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
         XCTAssertTrue(find(app.staticTexts["Wohin es ging"]).isHittable)
@@ -252,6 +290,14 @@ final class WalkThrough: XCTestCase {
         shot("14-abmelden")
         app.buttons.matching(identifier: "Abmelden").allElementsBoundByIndex.last { $0.isHittable }?.tap()
         find(app.staticTexts["Adresse deines Servers"])
+    }
+
+    @MainActor
+    private func flow(_ picture: String? = nil) {
+        find(app.buttons["Geldfluss anzeigen"]).tap()
+        find(app.buttons["Schließen"])
+        sleep(1)  // until it has turned
+        if let picture { shot(picture) }
     }
 
     @MainActor @discardableResult

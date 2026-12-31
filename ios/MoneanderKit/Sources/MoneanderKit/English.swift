@@ -344,6 +344,14 @@ extension Texts {
         "Umsätze warten": "Transactions are waiting",
         "{0} auf eine Kategorie.": "{0} for a category.",
         "Monatslimit erreicht": "Monthly limit reached",
+        "Vorheriger Monat": "Previous month",
+        "Nächster Monat": "Next month",
+        "Geldfluss anzeigen": "Show the flow of money",
+        "Schließen": "Close",
+        "Weitere Kategorien": "More categories",
+        "Weitere Eingänge": "Other income",
+        "Geht noch ab": "Still to be paid",
+        "Noch frei": "Free",
         "Über dem Limit: {0}": "Over the limit: {0}",
     ]
 }

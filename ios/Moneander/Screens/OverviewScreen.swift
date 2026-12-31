@@ -5,11 +5,17 @@ struct OverviewScreen: View {
     @Environment(Store.self) private var store
     @Environment(\.horizontalSizeClass) private var width
     @Environment(\.dynamicTypeSize) private var size
+    @State private var path = NavigationPath()
+    @State private var showsFlow = false
+    /// What was tapped in the flow of money, to be opened as soon as that is closed
+    @State private var chosen: Side?
+    /// Counts how often to go back up
+    @State private var top = 0
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             let space = store.space, month = store.month
-            Loaded(key: "\(space ?? 0) \(month)") { try await $0.overview(space: space, month: month) } content: { o in
+            Loaded(key: "\(space ?? 0) \(month)", keeps: true) { try await $0.overview(space: space, month: month) } content: { o in
                 Group {
                     if width == .regular, !size.isAccessibilitySize {
                         HStack(spacing: 0) {
@@ -20,8 +26,18 @@ struct OverviewScreen: View {
                         List { news(o); spending(o); outlook(o) }
                     }
                 }
+                .id(top)
                 .ideas(for: o.review)
-                .toolbar { MonthMenu(first: o.firstMonth, last: o.lastMonth, short: width == .regular) }
+                .toolbar {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        MonthArrow(o: o, by: -1)
+                        MonthMenu(o: o, short: true)
+                        MonthArrow(o: o, by: 1)
+                    }
+                }
+                .fullScreenCover(isPresented: $showsFlow, onDismiss: { if let chosen { path.append(chosen) } }) {
+                    FlowScreen(o: o) { flow(false, open: $0) }
+                }
             }
             .toolbar { SpaceMenu() }
             .navigationBarTitleDisplayMode(.inline)
@@ -30,10 +46,29 @@ struct OverviewScreen: View {
         }
     }
 
+    /// Without the usual animation, because the screen turns at the same time.
+    private func flow(_ shows: Bool, open side: Side? = nil) {
+        chosen = side
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { showsFlow = shows }
+    }
+
     @ViewBuilder private func news(_ o: Overview) -> some View {
         if store.server?.isDemo == true { DemoNote() }
-        Section { Hero(o: o) }
-            .listRowBackground(Color.hero)
+        Section {
+            VStack(alignment: .leading, spacing: 12) {
+                Hero(o: o)
+                if !o.expense.isEmpty {
+                    Button(tr("Geldfluss anzeigen"), systemImage: "arrow.triangle.branch") { flow(true) }
+                        .buttonStyle(.bordered)
+                        .tint(.white)
+                        .padding(.bottom, 6)
+                }
+            }
+            .swipes(through: o)
+        }
+        .listRowBackground(Color.hero)
         if let first = o.review.first {
             Section { ReviewCard(booking: first, count: o.reviewCount) }
                 .listRowBackground(Color.peach)
@@ -68,7 +103,7 @@ struct OverviewScreen: View {
 
     @ViewBuilder private func outlook(_ o: Overview) -> some View {
         if !o.coming.isEmpty { Coming(due: o.coming) }
-        if let history = o.history, history.count > 1 { WhatWasLeft(history: history.suffix(6).reversed()) }
+        if let history = o.history, history.count > 1 { WhatWasLeft(history: history.suffix(6).reversed()) { top += 1 } }
     }
 }
 
@@ -95,30 +130,90 @@ struct Side: Hashable {
     let slice: Slice
 }
 
-private struct MonthMenu: ToolbarContent {
-    let first, last: String?
-    let short: Bool  // On an iPad held upright the tabs are in the same line
+struct MonthMenu: View {
+    let o: Overview
+    let short: Bool
     @Environment(Store.self) private var store
 
     private var months: [String] {
-        let newest = max(store.month, last ?? store.month, Format.month(of: Date()))
+        let newest = max(store.month, o.lastMonth ?? store.month, Format.month(of: Date()))
         var list = [newest]
-        while let m = list.last, m > min(first ?? m, store.month), list.count < 600 { list.append(Format.shift(month: m, by: -1)) }
+        while let m = list.last, m > min(o.firstMonth ?? m, store.month), list.count < 600 { list.append(Format.shift(month: m, by: -1)) }
         return list
     }
 
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            @Bindable var store = store
-            Menu {
-                Picker(tr("Monat"), selection: $store.month) {
-                    ForEach(months, id: \.self) { Text(Format.month($0)).tag($0) }
-                }
-            } label: {
-                MenuTitle(text: Format.month(store.month, short: short))
+    var body: some View {
+        @Bindable var store = store
+        Menu {
+            Picker(tr("Monat"), selection: $store.month) {
+                ForEach(months, id: \.self) { Text(Format.month($0)).tag($0) }
             }
+        } label: {
+            // Always as wide, so that the arrows stay under the finger
+            Text(Format.month(store.month, short: short)).monospacedDigit().fixedSize().frame(minWidth: short ? 78 : 140)
         }
     }
+}
+
+struct MonthArrow: View {
+    let o: Overview
+    let by: Int
+    var size: CGFloat?
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        let next = o.month(from: store.month, by: by)
+        Button { store.month = next ?? store.month } label: {
+            Image(systemName: by < 0 ? "chevron.left" : "chevron.right").frame(minWidth: size, minHeight: size).contentShape(.rect)
+        }
+        .disabled(next == nil)
+        .accessibilityLabel(by < 0 ? tr("Vorheriger Monat") : tr("Nächster Monat"))
+    }
+}
+
+extension View {
+    /// Swiping sideways goes through the months, too.
+    func swipes(through o: Overview) -> some View { modifier(Swipes(o: o)) }
+}
+
+private struct Swipes: ViewModifier {
+    let o: Overview
+    @Environment(Store.self) private var store
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(.rect)
+            .gesture(Swipe(direction: .left) { step(1) })
+            .gesture(Swipe(direction: .right) { step(-1) })
+    }
+
+    private func step(_ by: Int) { store.month = o.month(from: store.month, by: by) ?? store.month }
+
+    /// The one of UIKit, which leaves scrolling up and down alone
+    private struct Swipe: UIGestureRecognizerRepresentable {
+        let direction: UISwipeGestureRecognizer.Direction
+        let action: () -> Void
+
+        func makeUIGestureRecognizer(context: Context) -> UISwipeGestureRecognizer {
+            let swipe = UISwipeGestureRecognizer()
+            swipe.direction = direction
+            return swipe
+        }
+
+        func handleUIGestureRecognizerAction(_ recognizer: UISwipeGestureRecognizer, context: Context) { action() }
+    }
+}
+
+/// The one number that matters in a month, and what it is called
+extension Overview {
+    var headline: String {
+        if let f = forecast { return f.free < 0 ? tr("Bis Monatsende fehlen voraussichtlich") : tr("Noch frei bis Monatsende") }
+        if left < 0 { return tr("Mehr ausgegeben, als hereinkam") }
+        if missing > 0 { return tr("Mehr ausgegeben und gespart, als hereinkam") }
+        return month == Format.month(of: Date()) ? tr("Noch übrig") : tr("Übrig geblieben")
+    }
+
+    var headlineAmount: String { Format.euro(forecast.map { abs($0.free) } ?? (missing > 0 ? missing : abs(left)), whole: true) }
 }
 
 private struct Hero: View {
@@ -126,8 +221,8 @@ private struct Hero: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).foregroundStyle(.white.opacity(0.85))
-            Text(Format.euro(o.forecast.map { abs($0.free) } ?? (o.missing > 0 ? o.missing : abs(o.left)), whole: true)).font(.system(.largeTitle, weight: .semibold)).monospacedDigit()
+            Text(o.headline).foregroundStyle(.white.opacity(0.85))
+            Text(o.headlineAmount).font(.system(.largeTitle, weight: .semibold)).monospacedDigit()
             GeometryReader { room in
                 let whole = Double(max(1, max(o.earned, o.spent + max(0, o.saved))))
                 HStack(spacing: 2) {
@@ -150,17 +245,11 @@ private struct Hero: View {
         .foregroundStyle(.white)
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("card")
     }
 
     /// Of what is left, the part that is still to be paid
     private var due: Int { min(o.forecast?.costs ?? 0, max(o.left, 0)) }
-
-    private var title: String {
-        if let f = o.forecast { return f.free < 0 ? tr("Bis Monatsende fehlen voraussichtlich") : tr("Noch frei bis Monatsende") }
-        if o.left < 0 { return tr("Mehr ausgegeben, als hereinkam") }
-        if o.missing > 0 { return tr("Mehr ausgegeben und gespart, als hereinkam") }
-        return o.month == Format.month(of: Date()) ? tr("Noch übrig") : tr("Übrig geblieben")
-    }
 
     @ViewBuilder private var legend: some View {
         Label(tr("\(Format.euro(o.spent, whole: true)) ausgegeben"), systemImage: "circle.fill").labelStyle(Dot(color: .mint))
@@ -259,12 +348,16 @@ private struct Shifted: View {
 
 private struct WhatWasLeft: View {
     let history: [Overview.Past]
+    let goUp: () -> Void
     @Environment(Store.self) private var store
 
     var body: some View {
         Section {
             ForEach(history) { past in
-                Button { store.month = past.month } label: {
+                Button {
+                    store.month = past.month
+                    goUp()
+                } label: {
                     Line(amount: Format.euro(past.left, whole: true)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(Format.month(past.month))

@@ -6,6 +6,13 @@ Every version says whether it changes the database. If it does, you can only go 
 
 ## [Unreleased]
 
+### Added
+- iPhone and iPad app: arrows go to the month before and after, and so does swiping on the card at the top. The old month stays until the new one is there.
+- iPhone and iPad app: "Show the flow of money" opens the diagram that the web interface has. An iPhone turns the screen sideways for it, even when it is locked upright. Tap a category to see its transactions.
+
+### Changed
+- The app is built with Xcode 27.2, as App Store Connect asks for from April 2027 on. It still runs on iOS 26.
+
 ## [0.5.0] – 2026-12-31
 
 A new name and logo, and the app for the iPad. When updating, one line in your stack has to be changed, see below. The database does not change. Fetching from comdirect now works with a real account, the other banks are still only tested with imitated ones.

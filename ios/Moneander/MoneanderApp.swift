@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct MoneanderApp: App {
+    @UIApplicationDelegateAdaptor private var sideways: Sideways
     @State private var store = Store()
     @Environment(\.scenePhase) private var phase
 
