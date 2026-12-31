@@ -4,7 +4,7 @@ import UserNotifications
 
 /// iOS lets the app look at the server now and then; the notification is made on the phone itself.
 enum Reminders {
-    static let task = "io.github.rainerzufall00.moneander.refresh"
+    static let task = "de.moneander.app.refresh"
 
     static var isOn: Bool {
         get { UserDefaults.standard.bool(forKey: "reminders") }

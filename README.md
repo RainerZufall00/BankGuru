@@ -194,7 +194,7 @@ The app in the folder `ios` shows overview, transactions, trips, contracts and a
 
 **Installing through TestFlight:** the easiest way if you have a paid Apple developer account. A version works for 90 days. This is prepared, but not yet tested with a real account.
 
-1. **Create the app:** [register](https://developer.apple.com/account/resources/identifiers/list) the bundle ID `io.github.rainerzufall00.moneander` with Apple, without any extra capabilities, and use it for a new app in App Store Connect. It belongs to one developer account, so a copy of this project needs its own in the Xcode project and in `ios/Info.plist`. It cannot be changed after the first upload, the name can.
+1. **Create the app:** [register](https://developer.apple.com/account/resources/identifiers/list) the bundle ID `de.moneander.app` with Apple, without any extra capabilities, and use it for a new app in App Store Connect. It belongs to one developer account, so a copy of this project needs its own in the Xcode project and in `ios/Info.plist`. It cannot be changed after the first upload, the name can.
 2. **Enter the secrets:** on GitHub under "Settings" → "Secrets and variables" → "Actions". They belong to your developer account and not to one app, so the ones from another project of yours fit here, too.
 
    | Secret | Value |
