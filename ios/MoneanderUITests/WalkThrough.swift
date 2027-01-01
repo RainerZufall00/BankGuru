@@ -19,19 +19,19 @@ final class WalkThrough: XCTestCase {
         // Through the months, with the arrows and by swiping; there is nothing after this one.
         let back = app.buttons["Vorheriger Monat"], next = app.buttons["Nächster Monat"]
         let card = app.descendants(matching: .any)["card"].firstMatch
-        func isLatest(_ wanted: Bool, line: UInt = #line) {
+        func isLatest(_ wanted: Bool, _ next: XCUIElement, line: UInt = #line) {
             let there = expectation(for: NSPredicate(format: "isEnabled == %@", NSNumber(value: !wanted)), evaluatedWith: next)
             XCTAssertEqual(XCTWaiter().wait(for: [there], timeout: 10), .completed, "latest month: \(!wanted)", line: line)
         }
-        isLatest(true)
+        isLatest(true, next)
         back.tap()
-        isLatest(false)
+        isLatest(false, next)
         shot("50-demo-vormonat")
         card.swipeRight()
         next.tap()
-        isLatest(false)
+        isLatest(false, next)
         card.swipeLeft()
-        isLatest(true)
+        isLatest(true, next)
         // The flow of money turns the screen, although the phone is held upright, and back again.
         flow("52-demo-geldfluss")
         isWide(true)
@@ -40,25 +40,27 @@ final class WalkThrough: XCTestCase {
         find(card)
         flow()
         isWide(true)
-        back.tap()
-        isLatest(false)
-        next.tap()
-        isLatest(true)
+        // The page behind the diagram has the same arrows.
+        let diagram = app.descendants(matching: .any)["flow"].firstMatch
+        let before = diagram.buttons["Vorheriger Monat"], after = diagram.buttons["Nächster Monat"]
+        before.tap()
+        isLatest(false, after)
+        after.tap()
+        isLatest(true, after)
         swipeFlow(from: 0.4, to: 0.6)
-        isLatest(false)
+        isLatest(false, after)
         shot("53-demo-geldfluss-vormonat")
-        let rent = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Miete & Wohnen'")).firstMatch
         swipeFlow(from: 0.6, to: 0.4)
-        isLatest(true)
-        back.tap()
-        isLatest(false)
-        find(rent).tap()
+        isLatest(true, after)
+        before.tap()
+        isLatest(false, after)
+        find(diagram.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Miete & Wohnen'")).firstMatch).tap()
         find(app.navigationBars["Miete & Wohnen"])
         isWide(false)
         shot("54-demo-aus-dem-geldfluss")
         app.navigationBars.buttons.firstMatch.tap()
         find(next).tap()
-        isLatest(true)
+        isLatest(true, next)
         app.buttons["Restaurant & Lieferdienst"].firstMatch.tap()
         let sorted = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Marktstand"])
         wait(for: [sorted], timeout: 10)

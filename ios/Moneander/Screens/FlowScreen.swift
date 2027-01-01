@@ -37,6 +37,9 @@ struct FlowScreen: View {
         .padding(.top, 4)
         .background(Color.hero, ignoresSafeAreaEdges: .all)
         .statusBarHidden()
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)  // not the arrows of the page behind it
+        .accessibilityIdentifier("flow")
         .task { Sideways.turn(true) }  // only then the page is there, and can say how it wants to be held
         .onDisappear { Sideways.turn(false) }
     }
