@@ -7,8 +7,6 @@ struct OverviewScreen: View {
     @Environment(\.dynamicTypeSize) private var size
     @State private var path = NavigationPath()
     @State private var showsFlow = false
-    /// What was tapped in the flow of money, to be opened as soon as that is closed
-    @State private var chosen: Side?
     /// Counts how often to go back up
     @State private var top = 0
 
@@ -35,8 +33,10 @@ struct OverviewScreen: View {
                         MonthArrow(o: o, by: 1)
                     }
                 }
-                .fullScreenCover(isPresented: $showsFlow, onDismiss: { if let chosen { path.append(chosen) } }) {
-                    FlowScreen(o: o) { flow(false, open: $0) }
+                .fullScreenCover(isPresented: $showsFlow) {
+                    FlowScreen(o: o) { side in
+                        if let side { still { path.append(side) } } else { flow(false) }
+                    }
                 }
             }
             .toolbar { SpaceMenu() }
@@ -44,14 +44,21 @@ struct OverviewScreen: View {
             .navigationDestination(for: Side.self) { SliceScreen(side: $0) }
             .bookingLinks()
         }
+        // What was tapped in the flow of money opens behind it, and only then that closes. The other way round,
+        // the screen is still turning back when the page opens, and that could stop half way between the two.
+        .onChange(of: path) { if showsFlow { flow(false) } }
+    }
+
+    private func flow(_ shows: Bool) {
+        if !shows { Sideways.turn(false) }
+        still { showsFlow = shows }
     }
 
     /// Without the usual animation, because the screen turns at the same time.
-    private func flow(_ shows: Bool, open side: Side? = nil) {
-        chosen = side
+    private func still(_ change: () -> Void) {
         var still = Transaction()
         still.disablesAnimations = true
-        withTransaction(still) { showsFlow = shows }
+        withTransaction(still, change)
     }
 
     @ViewBuilder private func news(_ o: Overview) -> some View {

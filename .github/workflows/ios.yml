@@ -88,9 +88,12 @@ jobs:
           xcodebuild test -project ios/Moneander.xcodeproj -scheme Moneander -destination "id=$iPhone" \
             -derivedDataPath out/sim -resultBundlePath out/test.xcresult CODE_SIGN_IDENTITY=- \
             | grep -E "error:|passed|failed|skipped|TEST|KI-STATUS" | sort -u | tee out/test.txt
-      - name: Auch auf dem iPad
+      - name: Auch auf dem iPad, in der dunklen Ansicht
         run: |
           set -o pipefail
+          xcrun simctl shutdown "$iPhone" || true
+          xcrun simctl bootstatus "$iPad" -b
+          xcrun simctl ui "$iPad" appearance dark
           xcodebuild test-without-building -project ios/Moneander.xcodeproj -scheme Moneander -destination "id=$iPad" \
             -derivedDataPath out/sim -resultBundlePath out/ipad.xcresult -only-testing:MoneanderUITests/WalkThrough/testPad \
             | grep -E "error:|passed|failed|skipped|TEST" | sort -u | tee out/ipad.txt

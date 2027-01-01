@@ -16,14 +16,14 @@ struct FlowScreen: View {
                 MonthArrow(o: o, by: 1, size: 44)
                 Spacer(minLength: 8)
                 Text("\(o.headline): \(o.headlineAmount)").font(.subheadline).lineLimit(2).multilineTextAlignment(.trailing)
-                Button { leave() } label: { Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
+                Button { close(nil) } label: { Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
                     .accessibilityLabel(tr("Schließen"))
             }
             Group {
                 if o.expense.isEmpty {
                     Text(tr("In diesem Monat gibt es noch keine Ausgaben.")).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    Diagram(o: o) { leave(to: Side(month: o.month, space: store.space, side: $0, slice: $1)) }
+                    Diagram(o: o) { close(Side(month: o.month, space: store.space, side: $0, slice: $1)) }
                         .padding(.bottom, 8)
                 }
             }
@@ -42,11 +42,6 @@ struct FlowScreen: View {
         .accessibilityIdentifier("flow")
         .task { Sideways.turn(true) }  // only then the page is there, and can say how it wants to be held
         .onDisappear { Sideways.turn(false) }
-    }
-
-    private func leave(to side: Side? = nil) {
-        Sideways.turn(false)
-        close(side)
     }
 }
 

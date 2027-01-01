@@ -54,11 +54,17 @@ final class WalkThrough: XCTestCase {
         isLatest(true, after)
         before.tap()
         isLatest(false, after)
-        find(diagram.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Miete & Wohnen'")).firstMatch).tap()
-        find(app.navigationBars["Miete & Wohnen"])
-        isWide(false)
-        shot("54-demo-aus-dem-geldfluss")
-        app.navigationBars.buttons.firstMatch.tap()
+        // More than once, because this is where the screen turns and another page opens.
+        for round in 1...5 {
+            if round > 1 { flow() }
+            find(diagram.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Miete & Wohnen'")).firstMatch).tap()
+            find(app.navigationBars["Miete & Wohnen"])
+            find(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hausverwaltung'")).firstMatch)
+            isWide(false)
+            if round == 1 { shot("54-demo-aus-dem-geldfluss") }
+            app.navigationBars.buttons.firstMatch.tap()
+            find(card)
+        }
         find(next).tap()
         isLatest(true, next)
         app.buttons["Restaurant & Lieferdienst"].firstMatch.tap()
@@ -171,10 +177,7 @@ final class WalkThrough: XCTestCase {
         app.buttons["Urlaube und Tags"].tap()
         find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Urlaub am See'")).firstMatch).tap()
         find(app.staticTexts["Davor oder danach gebucht"])
-        XCUIDevice.shared.appearance = .dark
-        sleep(2)
-        shot("46-ipad-urlaub-dunkel")
-        XCUIDevice.shared.appearance = .light
+        shot("46-ipad-urlaub")
     }
 
     /// On an iPad the tabs are at the top when it is held upright, otherwise they are the lines of a sidebar.
@@ -290,10 +293,7 @@ final class WalkThrough: XCTestCase {
         app.terminate()
         app.launch()
         find(app.staticTexts["Wohin es ging"])
-        XCUIDevice.shared.appearance = .dark
-        sleep(3)
         shot("13-neu-gestartet")
-        XCUIDevice.shared.appearance = .light
         app.tabBars.buttons["Mehr"].tap()
         find(app.buttons["Abmelden"]).tap()
         shot("14-abmelden")
