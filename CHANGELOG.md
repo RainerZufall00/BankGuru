@@ -6,6 +6,10 @@ Every version says whether it changes the database. If it does, you can only go 
 
 ## [Unreleased]
 
+## [0.6.0] – 2027-01-01
+
+Mostly for the iPhone and the iPad: step through the months and see the flow of money, as in the browser. Nothing has to be changed when updating, and the database stays the same. From this version on, releases are no longer marked as pre-releases. That does not make it a 1.0: fetching works with a real comdirect account, the other banks are still only tested with imitated ones.
+
 ### Added
 - iPhone and iPad app: arrows go to the month before and after, and so does swiping on the card at the top. The old month stays until the new one is there.
 - iPhone and iPad app: "Show the flow of money" opens the diagram that the web interface has. An iPhone turns the screen sideways for it, even when it is locked upright. Tap a category to see its transactions.
