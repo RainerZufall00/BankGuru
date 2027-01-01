@@ -195,9 +195,9 @@ def _categorize_space(conn, space_id: int, rows: list, fresh: bool) -> None:
     ranked = load_rules(conn, space_id)
     shown = names(conn, space_id)
     cats = conn.execute(
-        "SELECT id, key, kind FROM categories WHERE space_id = ? AND hidden = 0", (space_id,)
+        "SELECT id, key, also, kind FROM categories WHERE space_id = ? AND hidden = 0", (space_id,)
     ).fetchall()
-    by_key = {c["key"]: c["id"] for c in cats if c["key"]}
+    by_key = {key: c["id"] for c in cats for key in (c["key"], *c["also"].split()) if key}
     visible = {c["id"] for c in cats}
     model = model_for(conn, space_id)
     lessons = _taught(conn, space_id)

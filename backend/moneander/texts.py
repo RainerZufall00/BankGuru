@@ -253,6 +253,8 @@ ENGLISH = {
     "Wähle zuerst eine Kategorie.": "Choose a category first.",
     "Eine Kategorie mit diesem Namen gibt es schon.": "A category with this name already exists.",
     "Wähle eine andere Kategorie.": "Choose another category.",
+    "Die Namen meinen dasselbe.": "The names mean the same.",
+    "Beide haben Umsätze bei {} und {}.": "Both have transactions at {} and {}.",
     "Eine Umbuchung braucht zwei verschiedene Konten.": "A transfer needs two different accounts.",
     "Die Teile ergeben zusammen nicht den Betrag des Umsatzes.": "The parts do not add up to the amount of the transaction.",
     "Zu einem letzten Tag gehört auch ein erster.": "A last day also needs a first day.",

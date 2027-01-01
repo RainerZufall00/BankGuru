@@ -184,6 +184,39 @@ final class KitTests: XCTestCase {
         XCTAssertNil(SortingQuestion(t, categories: []))
     }
 
+    func testWhatSomeoneTypes() {
+        for (text, cents) in [
+            ("300", 30_000), ("12,5", 1250), ("12.50", 1250), ("1.250", 125_000), ("1.250,50 €", 125_050), ("1,250.5", 125_050), (",99", 99), ("7,", 700),
+        ] { XCTAssertEqual(Format.cents(text), cents, text) }
+        for text in ["", " ", "abc", "-5", "12a", ",", "1234567890123"] { XCTAssertNil(Format.cents(text), text) }
+        for cents in [30_000, 1250, 5, 123_456] { XCTAssertEqual(Format.cents(Format.typed(cents)), cents) }
+    }
+
+    func testQuestionsAboutCategories() throws {
+        func c(_ id: Int, _ name: String, _ kind: String = "expense", hidden: Int = 0, used: Int = 0) -> BookingCategory {
+            BookingCategory(id: id, spaceId: 1, name: name, kind: kind, hidden: hidden, used: used, monthLimit: nil)
+        }
+        let all = [
+            c(1, "Lebensmittel", used: 9), c(2, "Restaurant", used: 3), c(3, "Gehalt", "income"), c(4, "Food", used: 5), c(5, "Essen gehen", used: 7),
+            c(6, "Alt", hidden: 1), c(7, "Dining"),
+        ]
+        let tidy = Tidy(
+            pairs: [.init(keep: 5, drop: 7, reason: "")], apart: [[2, 4]],
+            categories: all.filter { $0.hidden == 0 }.map { .init(id: $0.id, own: $0.id > 3, payees: $0.id == 4 ? ["Rewe", "Lidl"] : []) })
+        let questions = AlikeQuestion.all(tidy, categories: all)
+        // Only for the own ones, and never about what is settled already, hidden or of another kind.
+        XCTAssertEqual(questions.map(\.category.id), [4, 5])
+        XCTAssertEqual(questions[0].choices, ["Lebensmittel", "Essen gehen", "Dining", AlikeQuestion.none])
+        XCTAssertEqual(questions[1].choices, ["Lebensmittel", "Restaurant", "Food", AlikeQuestion.none])
+        XCTAssertTrue(questions[0].prompt.contains("Food (Rewe, Lidl)\n"))
+        XCTAssertNil(questions[0].twin(for: AlikeQuestion.none))
+        let twin = try XCTUnwrap(questions[0].twin(for: "Lebensmittel")), pair = Tidy.pair(questions[0].category, twin, reason: "")
+        XCTAssertEqual([pair.keep, pair.drop], [1, 4])
+        let same = SameQuestion(questions[0].category, twin, tidy)
+        XCTAssertEqual(same.choices.map(same.isYes), [true, false])
+        XCTAssertTrue(tidy.settles(4, 2) && tidy.settles(7, 5) && !tidy.settles(4, 1))
+    }
+
     func testPossibleDuplicate() throws {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "categories", withExtension: "json", subdirectory: "Fixtures"))
         let categories = try Server.decoder.decode([BookingCategory].self, from: Data(contentsOf: url))
@@ -288,6 +321,30 @@ final class ServerTests: XCTestCase {
         let trips = try await demo.trips()
         XCTAssertEqual(trips.map(\.count), [1, trip.count])
 
+        // Two categories for the same are merged, and nothing is lost.
+        let tidy = try await demo.tidy(space: 1), old = try await demo.categories()
+        let same = try XCTUnwrap(tidy.pairs.first)
+        XCTAssertEqual(tidy.pairs.count, 1)
+        XCTAssertEqual(AlikeQuestion.all(tidy, categories: old.filter { $0.spaceId == 1 }).map(\.category.name), [tr("Auswärts essen")])
+        try await demo.remove(category: same.keep, into: same.drop)
+        let merged = try await demo.categories(), left = try await demo.tidy(space: 1), kept = merged.first { $0.id == same.drop }
+        XCTAssertEqual(merged.count, old.count - 1)
+        XCTAssertEqual(kept?.used, old.filter { [same.keep, same.drop].contains($0.id) }.reduce(0) { $0 + ($1.used ?? 0) })
+        XCTAssertEqual(kept?.monthLimit, 32_000)
+        XCTAssertEqual(left.pairs, [])
+        try await demo.save(category: same.drop, name: tr("Lebensmittel"), kind: "expense", hidden: true, limit: nil, space: 1)
+        try await demo.save(category: nil, name: "Garten", kind: "expense", hidden: false, limit: 5000, space: 1)
+        let changed = try await demo.categories()
+        XCTAssertEqual(changed.first { $0.id == same.drop }.map { [$0.hidden, $0.monthLimit ?? 0] }, [1, 0])
+        XCTAssertEqual(changed.first { $0.name == "Garten" }?.monthLimit, 5000)
+        do {
+            try await demo.save(category: nil, name: "Garten ", kind: "expense", hidden: false, limit: nil, space: 1)
+            XCTFail("the name is taken")
+        } catch let e as ServerError { XCTAssertEqual(e.status, 400) }
+        try await demo.keepApart(301, 100)
+        let apart = try await demo.tidy(space: 1)
+        XCTAssertTrue(apart.settles(100, 301))
+
         let found = try await demo.transactions(space: nil, search: Texts.isGerman ? "seeblick 480" : "lakeview 480")
         XCTAssertEqual(found.total, 1)
         let all = try await demo.transactions(space: nil), next = try await demo.transactions(space: nil, offset: 60)
@@ -351,8 +408,24 @@ final class ServerTests: XCTestCase {
         try await server.change(trip: made, remove: [t.id])
         let free = try await server.transaction(t.id)
         XCTAssertEqual(free.tags, [])
-        let categories = try await server.categories()
-        XCTAssertFalse(categories.isEmpty)
+        // A category that means the same as another one, merged, then one that is deleted
+        func own(_ name: String) async throws -> BookingCategory? { try await server.categories().first { $0.name == name && $0.spaceId == space } }
+        try await server.save(category: nil, name: "Supermarkt", kind: "expense", hidden: false, limit: 1250, space: space)
+        let extra = try await own("Supermarkt"), tidy = try await server.tidy(space: space)
+        XCTAssertEqual(extra?.monthLimit, 1250)
+        let same = try XCTUnwrap(tidy.pairs.first { $0.drop == extra?.id })
+        XCTAssertFalse(tidy.payees(of: same.keep).isEmpty)
+        try await server.keepApart(same.drop, same.keep)
+        let settled = try await server.tidy(space: space)
+        XCTAssertTrue(settled.pairs.isEmpty && settled.settles(same.keep, same.drop))
+        try await server.save(category: same.drop, name: "Markt", kind: "expense", hidden: true, limit: nil, space: space)
+        let renamed = try await own("Markt")
+        XCTAssertEqual(renamed.map { [$0.hidden, $0.used ?? -1, $0.monthLimit ?? 0] }, [1, 0, 0])
+        try await server.remove(category: same.drop, into: same.keep)
+        try await server.save(category: nil, name: "Markt", kind: "income", hidden: false, limit: nil, space: space)
+        if let second = try await own("Markt") { try await server.remove(category: second.id, into: nil) }
+        let gone = try await own("Markt")
+        XCTAssertNil(gone)
         let accounts = try await server.accounts()
         XCTAssertEqual(accounts.count, 6)
         _ = try await server.contracts(space: nil)

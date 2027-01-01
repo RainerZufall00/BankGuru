@@ -30,7 +30,7 @@ Rechtsgrundlage ist, soweit die Datenschutz-Grundverordnung gilt, Art. 6 Abs. 1 
 
 ## KI auf dem iPhone
 
-Die Vorschläge für Kategorien stammen von Apples Sprachmodell auf deinem iPhone. Umsätze werden dafür an keinen Dienst gesendet, auch nicht an Apples Server. Du kannst die Vorschläge unter „Mehr“ abschalten.
+Die Vorschläge für Kategorien stammen von Apples Sprachmodell auf deinem iPhone. Dasselbe Modell sucht auf Wunsch nach doppelten Kategorien und vergleicht dafür deren Namen und häufigste Empfänger. Umsätze werden für beides an keinen Dienst gesendet, auch nicht an Apples Server. Du kannst die Vorschläge unter „Mehr“ abschalten.
 
 ## Erinnerungen
 

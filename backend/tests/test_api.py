@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from test_banks import APP, FakeEnable
 from test_files import CAMT, DKB
 
-from moneander import stats
+from moneander import db, stats
 from moneander.app import app
 from moneander.banking import enablebanking
 from moneander.config import settings
@@ -283,6 +283,67 @@ def test_deleting_a_category_keeps_everything_consistent(anna):
     assert anna.ok("GET", "/rules")[0]["result"] == "Shopping"
     anna.ok("DELETE", f"/categories/{new}")
     assert anna.ok("GET", f"/transactions/{t}")["open"] and anna.ok("GET", "/rules") == []
+
+
+def test_merging_loses_nothing(anna):
+    s, a = space(anna), account(anna)
+    food = anna.ok("POST", "/categories", json={"space_id": s, "name": "Einkauf", "kind": "expense"})["id"]
+    groceries, drugstore = category(anna, "Lebensmittel"), category(anna, "Drogerie")
+    for c, amount in ((food, 5000), (groceries, 30000)):
+        anna.ok("PUT", "/limits", json={"space_id": s, "category_id": c, "amount": amount})
+    only_if = {"field": "category", "op": "oneOf", "value": [groceries, food]}
+    then = {"op": "set", "field": "category", "value": groceries}
+    anna.ok("POST", "/rules", json={"space_id": s, "conditions": [only_if], "actions": [then]})
+    conn = db.connect()
+    waiting = book(anna, a, "2026-12-02", -7, "Kiosk")["id"]
+    conn.execute("UPDATE transactions SET suggestions = ? WHERE id = ?", (json.dumps([groceries, food]), waiting))
+
+    anna.ok("DELETE", f"/categories/{groceries}?move_to={food}")
+    anna.ok("DELETE", f"/categories/{drugstore}?move_to={food}")
+    (now,) = [c for c in anna.ok("GET", "/categories") if c["id"] == food]
+    assert (now["name"], now["month_limit"]) == ("Einkauf", 35000)
+    rule = conn.execute("SELECT * FROM rules").fetchone()
+    assert json.loads(rule["conditions"])[0]["value"] == [food] and json.loads(rule["actions"])[0]["value"] == food
+    assert anna.ok("GET", f"/transactions/{waiting}")["suggestions"][0] == {"id": food, "name": "Einkauf"}
+    assert json.loads(conn.execute("SELECT suggestions FROM transactions").fetchone()[0]) == [food]
+    # The merchant list knew both default categories and finds the one that is left.
+    for shop in ("Rewe Markt", "Rossmann"):
+        t = book(anna, a, "2026-12-03", -12, shop)
+        assert anna.ok("GET", f"/transactions/{t['id']}")["category"] == "Einkauf"
+    conn.close()
+
+
+def test_categories_that_look_alike(anna, ben):
+    s, a = space(anna), account(anna)
+    look = lambda: anna.ok("GET", f"/categories/tidy?space={s}")
+    assert look()["pairs"] == [] and not any(c["own"] for c in look()["categories"])
+    for name in ("Supermarkt", "Garten", "Wocheneinkauf"):
+        anna.ok("POST", "/categories", json={"space_id": s, "name": name, "kind": "expense"})
+    for day, (payee, name) in enumerate(
+        [(p, c) for p in ("Rewe", "Lidl", "Rewe") for c in ("Lebensmittel", "Wocheneinkauf")] * 2, 1
+    ):
+        book(anna, a, f"2026-11-{day:02}", -20, payee, category_id=category(anna, name))
+    names = {c["id"]: c["name"] for c in anna.ok("GET", "/categories")}
+    found = look()
+    with_reason = {(names[p["keep"]], names[p["drop"]]): p["reason"] for p in found["pairs"]}
+    assert with_reason == {
+        ("Lebensmittel", "Supermarkt"): "Die Namen meinen dasselbe.",
+        ("Lebensmittel", "Wocheneinkauf"): "Beide haben Umsätze bei Rewe und Lidl.",
+    }
+    facts = {names[c["id"]]: c for c in found["categories"]}
+    assert facts["Wocheneinkauf"]["own"] and facts["Wocheneinkauf"]["payees"] == ["Rewe", "Lidl"]
+    assert anna.ok("GET", f"/categories/tidy?space={s}", headers={"Accept-Language": "en"})["pairs"][0]["reason"]
+
+    # Kept apart once, they do not come up again.
+    first, second = found["pairs"]
+    anna.ok("POST", "/categories/apart", json={"a": first["drop"], "b": first["keep"]})
+    anna.ok("POST", "/categories/apart", json={"a": first["keep"], "b": first["drop"]})
+    assert look()["pairs"] == [second] and look()["apart"] == [sorted((first["keep"], first["drop"]))]
+    anna.ok("DELETE", f"/categories/{first['drop']}?move_to={first['keep']}")
+    assert look()["apart"] == []
+    anna.fails("POST", "/categories/apart", json={"a": second["keep"], "b": second["keep"]})
+    ben.fails("POST", "/categories/apart", 404, json={"a": second["keep"], "b": second["drop"]})
+    ben.fails("GET", f"/categories/tidy?space={s}", 404)
 
 
 def test_bad_rules_are_refused(anna):

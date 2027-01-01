@@ -63,6 +63,7 @@ export interface AutoBackup {
   files: { name: string; at: string; size: number }[]
 }
 export interface Category { id: number; space_id: number; name: string; kind: Side; hidden: number; used: number; month_limit: number | null }
+export interface Alike { pairs: { keep: number; drop: number; reason: string }[]; categories: { id: number; payees: string[] }[] }
 export interface Condition { field: string; op: string; value: unknown; options?: unknown }
 export interface Rule {
   id: number; space_id: number; enabled: boolean; imported: boolean; text: string; result: string; used: number

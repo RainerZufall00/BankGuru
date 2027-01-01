@@ -17,6 +17,7 @@ final class Store {
     /// Counts up whenever something may have changed; the screens then load again.
     private(set) var version = 0
     let ideas = Ideas()
+    let tidier = Tidier()
 
     init() {
         if let saved = Saved.load() { server = Server(address: saved.address, token: saved.token) }
@@ -36,6 +37,7 @@ final class Store {
 
     func enter(address: URL, token: String) async {
         ideas.forget()
+        tidier.forget()
         Saved(address: address, token: token).store()
         server = Server(address: address, token: token)
         notice = ""
@@ -46,6 +48,7 @@ final class Store {
     /// Invented data from inside the app. It is gone when the app is closed.
     func enterDemo() async {
         ideas.forget()
+        tidier.forget()
         server = Server(demoOn: Date())
         notice = ""
         month = Format.month(of: Date())
@@ -59,6 +62,7 @@ final class Store {
         me = nil
         categories = []
         ideas.forget()
+        tidier.forget()
         space = nil
         notice = why
         Saved.delete()
@@ -69,6 +73,28 @@ final class Store {
     func refresh() {
         version += 1
         Task { await start() }
+    }
+
+    /// Changes something on the server and loads everything again. Returns the words for the user if it did not work.
+    func change(_ work: @MainActor (Server) async throws -> Void) async -> String? {
+        guard let server else { return nil }
+        do {
+            try await work(server)
+            refresh()
+            return nil
+        } catch {
+            return check(error)
+        }
+    }
+
+    /// Everything of the one category goes to the other, or is open again without one.
+    func remove(category: Int, into other: Int?) async -> String? {
+        await change {
+            try await $0.remove(category: category, into: other)
+            // Its suggestions may name the category that is gone.
+            ideas.forget()
+            tidier.merged(category, into: other)
+        }
     }
 
     /// Returns the words for the user, or nothing if there is nothing to say.

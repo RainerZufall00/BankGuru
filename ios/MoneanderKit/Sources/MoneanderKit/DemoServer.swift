@@ -24,7 +24,7 @@ private struct DemoData {
         var flow = "normal"
         /// Where a transfer goes to
         var other: Int?
-        var guesses: [String] = []
+        var guesses: [Int] = []
         var trips: [Int] = []
         var skipped: [Int] = []
     }
@@ -33,6 +33,15 @@ private struct DemoData {
         let id: Int
         let name, kind: String
         let space: Int
+    }
+
+    private struct Category {
+        let id, space: Int
+        var name, kind: String
+        var hidden = false
+        var limit: Int?
+        /// Does not come with the app
+        var own = false
     }
 
     private struct Holiday {
@@ -68,6 +77,8 @@ private struct DemoData {
         ]),
         ("saving", [tr("Sparen & Anlegen")]),
     ]
+    /// Two that mean the same as others, as after an import. The names of the first pair are known, the second is for the model.
+    private static let own = [(tr("Supermarkt"), tr("Bäckerei Sonnenschein")), (tr("Auswärts essen"), tr("Café Morgenrot"))]
     private static let regular = [
         Regular(day: 1, amount: 284_000, payee: tr("Muster & Söhne GmbH"), purpose: tr("Lohn/Gehalt"), category: tr("Gehalt"), account: 1),
         Regular(day: 1, amount: -6300, payee: tr("Stadtbahn"), purpose: tr("Monatskarte"), category: tr("Bahn & ÖPNV"), account: 1),
@@ -93,8 +104,9 @@ private struct DemoData {
         Place(id: 1, name: tr("Girokonto"), kind: "giro", space: 1), Place(id: 2, name: tr("Tagesgeld"), kind: "savings", space: 1),
         Place(id: 3, name: tr("Depot"), kind: "depot", space: 1), Place(id: 4, name: tr("Haushaltskonto"), kind: "giro", space: 2),
     ]
-    private let limits = [(1, tr("Lebensmittel"), 32_000), (1, tr("Restaurant & Lieferdienst"), 11_000), (2, tr("Lebensmittel"), 30_000)]
-    private let categories: [BookingCategory]
+    private static let limits = [(1, tr("Lebensmittel"), 32_000), (1, tr("Restaurant & Lieferdienst"), 11_000), (2, tr("Lebensmittel"), 30_000)]
+    private var categories: [Category]
+    private var apart: [[Int]] = []
     private let today: String
     /// Oldest first; the last one is running.
     private let months: [String]
@@ -115,9 +127,11 @@ private struct DemoData {
         months = (0..<7).reversed().map { Format.shift(month: month, by: -$0) }
         categories = [1, 2].flatMap { space in
             Self.names.flatMap { kind, names in names.map { (kind, $0) } }.enumerated().map { n, c in
-                BookingCategory(id: space * 100 + n, spaceId: space, name: c.1, kind: c.0, hidden: 0)
+                Category(
+                    id: space * 100 + n, space: space, name: c.1, kind: c.0,
+                    limit: Self.limits.first { $0.0 == space && $0.1 == c.1 }?.2)
             }
-        }
+        } + Self.own.enumerated().map { n, c in Category(id: 300 + n, space: 1, name: c.0, kind: "expense", own: true) }
         let away = Format.shift(month: month, by: -1)
         trips = [Holiday(id: 1, space: 1, name: tr("Urlaub am See"), separate: true, start: "\(away)-08", end: "\(away)-15")]
         fill(away: away)
@@ -137,7 +151,8 @@ private struct DemoData {
             add("\(month)-03", 30_000, tr("Girokonto"), tr("Sparen"), 2, flow: "transfer", other: 1)
             add("\(month)-05", -65_000, tr("Haushaltskonto"), tr("Haushaltsgeld"), 1, flow: "transfer", other: 4)
             add("\(month)-05", 65_000, tr("Girokonto"), tr("Haushaltsgeld"), 4, flow: "transfer", other: 1)
-            for (payee, category, low, high, times, account) in Self.often {
+            for (payee, usual, low, high, times, account) in Self.often {
+                let category = n < 2 ? Self.own.first { $0.1 == payee }?.0 ?? usual : usual
                 for _ in 0..<times {
                     var day = random(2, 28)
                     // Nobody goes to the supermarket at home while on holiday.
@@ -177,7 +192,7 @@ private struct DemoData {
         entries.append(Entry(
             date: date, amount: amount, payee: payee, purpose: purpose, account: account,
             category: category.flatMap { self.category($0, space)?.id }, reason: category == nil ? "" : tr("Am Empfänger erkannt"),
-            flow: flow, other: other, guesses: guesses, trips: trips))
+            flow: flow, other: other, guesses: guesses.compactMap { self.category($0, space)?.id }, trips: trips))
     }
 
     private mutating func random(_ from: Int, _ to: Int) -> Int {
@@ -204,7 +219,21 @@ private struct DemoData {
         switch (method, parts[0], parts.count) {
         case ("GET", "me", 1): return try json(Me(username: tr("Demo"), spaces: spaces))
         case ("POST", "logout", 1): return Data("{}".utf8)
-        case ("GET", "categories", 1): return try json(categories)
+        case ("GET", "categories", 1): return try json(list)
+        case ("GET", "categories", 2): return try json(tidy(space ?? 1))
+        case ("POST", "categories", 1): return try json(["id": save(nil, read(NewCategory.self, body))])
+        case ("PUT", "categories", 2): return try json(["id": save(id, read(NewCategory.self, body))])
+        case ("DELETE", "categories", 2):
+            remove(id, into: query["move_to"].flatMap { Int($0) })
+            return Data("{}".utf8)
+        case ("POST", "categories", 2):
+            apart.append(try read([String: Int].self, body).values.sorted())
+            return Data("{}".utf8)
+        case ("PUT", "limits", 1):
+            struct New: Decodable { let categoryId: Int, amount: Int? }
+            let new = try read(New.self, body)
+            if let n = categories.firstIndex(where: { $0.id == new.categoryId }) { categories[n].limit = new.amount }
+            return Data("{}".utf8)
         case ("GET", "overview", 1): return try json(overview(space, query["month"] ?? months[6]))
         case ("GET", "overview", 2):
             let tag = query["tag"].flatMap { Int($0) }, seen = visible(space)
@@ -255,8 +284,8 @@ private struct DemoData {
     }
 
     private func place(_ id: Int) -> Place { places.first { $0.id == id }! }
-    private func category(_ name: String, _ space: Int) -> BookingCategory? { categories.first { $0.name == name && $0.spaceId == space } }
-    private func category(_ id: Int?) -> BookingCategory? { categories.first { $0.id == id } }
+    private func category(_ name: String, _ space: Int) -> Category? { categories.first { $0.name == name && $0.space == space } }
+    private func category(_ id: Int?) -> Category? { categories.first { $0.id == id } }
 
     private func visible(_ space: Int?) -> Set<Int> { Set(places.filter { space == nil || $0.space == space }.map(\.id)) }
 
@@ -267,7 +296,7 @@ private struct DemoData {
             account: place.name, spaceId: place.space, categoryId: e.category, category: category(e.category)?.name,
             catReason: e.reason, flow: e.flow, transferAccount: e.other.map { self.place($0).name }, open: isOpen, splits: [], shared: nil,
             tags: trips.filter { e.trips.contains($0.id) }.map { Named(id: $0.id, name: $0.name) },
-            suggestions: isOpen ? e.guesses.compactMap { category($0, place.space) }.map { Named(id: $0.id, name: $0.name) } : [],
+            suggestions: isOpen ? e.guesses.compactMap(category).map { Named(id: $0.id, name: $0.name) } : [],
             shownAmount: nil, duplicate: nil)
     }
 
@@ -327,8 +356,8 @@ private struct DemoData {
         return Overview(
             month: month, income: income, expense: expense, saving: saving, earned: earned, spent: spent, saved: saved,
             left: result.left,
-            limits: limits.filter { space == nil || $0.0 == space }.map { home, name, limit in
-                Limit(spaceId: home, categoryId: category(name, home)?.id, name: name, limit: limit, spent: max(0, -(totals(month, visible(home))[Key(name: name)] ?? 0)))
+            limits: categories.filter { $0.limit != nil && $0.kind == "expense" && (space == nil || $0.space == space) }.map { c in
+                Limit(spaceId: c.space, categoryId: c.id, name: c.name, limit: c.limit!, spent: max(0, -(totals(month, visible(c.space))[Key(name: c.name)] ?? 0)))
             },
             coming: due,
             trips: trips.filter { $0.separate && (space == nil || $0.space == space) }.compactMap { t in
@@ -396,7 +425,7 @@ private struct DemoData {
         Self.regular.enumerated().filter { space == nil || place($1.account).space == space }.map { n, r in
             let now = Self.day(months[6], r.day), isPaid = now <= today
             return Contract(
-                id: n + 1, name: r.payee, category: r.category, amount: r.amount, months: 1, monthly: r.amount, steady: true,
+                id: n + 1, name: r.payee, category: category(entries.last { $0.payee == r.payee }?.category)?.name, amount: r.amount, months: 1, monthly: r.amount, steady: true,
                 next: isPaid ? Self.day(Format.shift(month: months[6], by: 1), r.day) : now,
                 last: isPaid ? now : Self.day(months[5], r.day),
                 change: r.before.map { .init(since: Self.day(months[5], r.day), before: $0) }, ended: false, hidden: false,
@@ -431,6 +460,60 @@ private struct DemoData {
         let accounts = entries.filter { seen.contains($0.account) && $0.date <= day }.reduce(0) { $0 + $1.amount }
         let depots = space == 2 ? 0 : 4 * (n + 1) * price(n)
         return WealthPoint(date: day, accounts: accounts, depots: depots, total: accounts + depots)
+    }
+
+    // MARK: categories
+
+    private struct NewCategory: Decodable {
+        let name, kind: String
+        let hidden: Bool
+        let spaceId: Int
+    }
+
+    private var list: [BookingCategory] {
+        let used = Dictionary(grouping: entries.compactMap(\.category)) { $0 }.mapValues(\.count)
+        return categories.sorted { ($0.space, $0.name.lowercased()) < ($1.space, $1.name.lowercased()) }.map {
+            BookingCategory(
+                id: $0.id, spaceId: $0.space, name: $0.name, kind: $0.kind, hidden: $0.hidden ? 1 : 0, used: used[$0.id] ?? 0, monthLimit: $0.limit)
+        }
+    }
+
+    private mutating func save(_ id: Int?, _ new: NewCategory) throws -> Int {
+        let id = id ?? categories.map(\.id).max()! + 1, name = new.name.trimmingCharacters(in: .whitespaces)
+        if categories.contains(where: { $0.space == new.spaceId && $0.kind == new.kind && $0.name == name && $0.id != id }) {
+            throw ServerError(message: tr("Eine Kategorie mit diesem Namen gibt es schon."), status: 400)
+        }
+        if !categories.contains(where: { $0.id == id }) { categories.append(Category(id: id, space: new.spaceId, name: name, kind: new.kind, own: true)) }
+        let n = categories.firstIndex { $0.id == id }!
+        (categories[n].name, categories[n].kind, categories[n].hidden) = (name, new.kind, new.hidden)
+        return id
+    }
+
+    private mutating func remove(_ id: Int, into other: Int?) {
+        for n in entries.indices {
+            if entries[n].category == id { entries[n].category = other }
+            entries[n].guesses = entries[n].guesses.compactMap { $0 == id ? other : $0 }
+        }
+        if let old = category(id), let n = categories.firstIndex(where: { $0.id == other }) {
+            categories[n].own = categories[n].own && old.own
+            if let limit = old.limit { categories[n].limit = limit + (categories[n].limit ?? 0) }
+        }
+        categories.removeAll { $0.id == id }
+        apart.removeAll { $0.contains(id) }
+    }
+
+    private func tidy(_ space: Int) -> Tidy {
+        let seen = list.filter { $0.spaceId == space && $0.hidden == 0 }
+        let same = [Self.own[0].0, tr("Lebensmittel")].compactMap { name in seen.first { $0.name == name } }
+        let pairs = same.count == 2 ? [Tidy.pair(same[0], same[1], reason: tr("Die Namen meinen dasselbe."))] : []
+        return Tidy(
+            pairs: pairs.filter { !apart.contains([$0.keep, $0.drop].sorted()) }, apart: apart,
+            categories: seen.map { c in
+                let payees = Dictionary(grouping: entries.filter { $0.category == c.id }, by: \.payee).mapValues(\.count)
+                return Tidy.Facts(
+                    id: c.id, own: category(c.id)?.own == true,
+                    payees: payees.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.prefix(3).map(\.key))
+            })
     }
 
     // MARK: fetching

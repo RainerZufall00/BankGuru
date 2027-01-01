@@ -93,6 +93,42 @@ final class WalkThrough: XCTestCase {
         find(app.buttons["Urlaube und Tags"])
         XCTAssertFalse(app.buttons["Abmelden"].exists)
         shot("25-demo-mehr")
+        app.buttons["Kategorien"].tap()
+        find(app.staticTexts["Ist das dasselbe?"])
+        shot("55-demo-kategorien")
+        app.buttons["Als „Lebensmittel“ zusammenlegen"].tap()
+        find(app.buttons["Zusammenlegen"])
+        shot("56-demo-zusammenlegen")
+        app.buttons["Zusammenlegen"].tap()
+        gone(app.staticTexts["Ist das dasselbe?"])
+        // The model hardly ever works in a simulator, but its search has to come to an end.
+        let search = app.buttons["Dopplungen suchen"]
+        if find(search).isEnabled {
+            search.tap()
+            XCTAssertTrue(search.waitForExistence(timeout: 90))
+        }
+        shot("57-demo-dopplungen-gesucht")
+        let eatingOut = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Auswärts essen'")).firstMatch
+        find(eatingOut).tap()
+        find(app.textFields["Name"])
+        shot("58-demo-kategorie")
+        app.buttons["Mit anderer Kategorie zusammenlegen"].tap()
+        find(app.navigationBars["Zusammenlegen mit"])
+        let restaurants = app.buttons["Restaurant & Lieferdienst"].firstMatch
+        for _ in 0..<4 where !(restaurants.exists && restaurants.isHittable) { app.swipeUp() }
+        find(restaurants).tap()
+        find(app.buttons["Zusammenlegen"]).tap()
+        gone(app.textFields["Name"])
+        gone(eatingOut)
+        app.buttons["Anlegen"].tap()
+        type("Garten", into: app.textFields["Name"])
+        type("50", into: app.textFields["keins"])
+        app.buttons["Sichern"].tap()
+        gone(app.textFields["Name"])
+        let garden = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Garten'")).firstMatch
+        for _ in 0..<4 where !(garden.exists && garden.isHittable) { app.swipeUp() }
+        XCTAssertTrue(find(garden).label.contains("50"), garden.label)
+        app.navigationBars.buttons["Mehr"].tap()
         app.buttons["Urlaube und Tags"].tap()
         find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Urlaub am See'")).firstMatch).tap()
         find(app.staticTexts["Davor oder danach gebucht"])
@@ -129,6 +165,10 @@ final class WalkThrough: XCTestCase {
         app.tabBars.buttons["More"].tap()
         find(app.buttons["Trips and tags"])
         shot("35-english-more")
+        app.buttons["Categories"].tap()
+        find(app.staticTexts["Is this the same?"])
+        shot("37-english-categories")
+        app.navigationBars.buttons["More"].tap()
         app.buttons["Trips and tags"].tap()
         find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Lake Holiday'")).firstMatch).tap()
         find(app.staticTexts["Booked before or after"])
@@ -174,7 +214,14 @@ final class WalkThrough: XCTestCase {
             find(app.staticTexts[there])
             shot("45-ipad-\(name.lowercased())")
         }
-        app.buttons["Urlaube und Tags"].tap()
+        app.buttons["Kategorien"].tap()
+        find(app.buttons["Als „Supermarkt“ zusammenlegen"]).tap()
+        find(app.buttons["Zusammenlegen"])
+        shot("48-ipad-kategorien")
+        app.buttons["Zusammenlegen"].tap()
+        gone(app.staticTexts["Ist das dasselbe?"])
+        app.navigationBars.buttons["Mehr"].tap()
+        find(app.buttons["Urlaube und Tags"]).tap()
         find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Urlaub am See'")).firstMatch).tap()
         find(app.staticTexts["Davor oder danach gebucht"])
         shot("46-ipad-urlaub")
@@ -326,6 +373,14 @@ final class WalkThrough: XCTestCase {
         if !there { shot("fehler") }
         XCTAssertTrue(there, "\(element) fehlt", line: line)
         return element
+    }
+
+    @MainActor
+    private func gone(_ element: XCUIElement, line: UInt = #line) {
+        let away = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
+        let result = XCTWaiter().wait(for: [away], timeout: 10)
+        if result != .completed { shot("fehler") }
+        XCTAssertEqual(result, .completed, "\(element) ist noch da", line: line)
     }
 
     @MainActor

@@ -213,6 +213,10 @@ Die Weboberfläche ist auch fürs Handy gebaut und als PWA installierbar. So ist
 - **Kündigungsfristen:** Laufzeit und Frist trägst du am Vertrag ein, denn aus den Umsätzen lassen sie sich nicht erkennen. 30 Tage vor dem letzten Tag kommt eine Erinnerung im Browser und auf dem iPhone.
 - **Hinweis bei gestörtem Abruf:** Läuft eine Freigabe ab, klappt der automatische Abruf nicht oder wurde ein Konto zwei Wochen nicht abgerufen, steht das auf der Übersicht und kommt als Mitteilung aufs iPhone.
 
+**10. Kategorien aufräumen** (gebaut, Modellvorschläge auf einem echten iPhone offen)
+- Kategorien auch in der App verwalten: anlegen, umbenennen, ausblenden, Limit, zusammenlegen, löschen
+- Der Server erkennt Dopplungen an Namen und gleichen Empfängern, das Modell auf dem iPhone sucht auf Wunsch weitere. Zusammengelegt wird nur nach Bestätigung.
+
 ## Gibt es das schon?
 
 - **[Securo](https://github.com/securo-finance/securo)** (AGPL-3.0): am nächsten dran, mit Enable Banking, Regeln, Depotbeständen und gemeinsamen Bereichen. FinTS wird nicht erwähnt.

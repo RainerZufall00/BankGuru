@@ -30,7 +30,7 @@ As far as the General Data Protection Regulation applies, the legal basis is Art
 
 ## AI on the iPhone
 
-The suggestions for categories come from Apple's language model on your iPhone. No transactions are sent to any service for this, not even to Apple's servers. You can turn the suggestions off under "More".
+The suggestions for categories come from Apple's language model on your iPhone. If you ask for it, the same model looks for duplicate categories and compares their names and most frequent payees. No transactions are sent to any service for either, not even to Apple's servers. You can turn the suggestions off under "More".
 
 ## Reminders
 

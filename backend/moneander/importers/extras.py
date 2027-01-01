@@ -30,7 +30,7 @@ def categories(conn, wanted: list[tuple], space_id: int, import_id: int, rename:
         if cid in result:
             continue
         key = defaults.guess_key(name, kind)
-        like = next((h for h in have if key and h["key"] == key and h["id"] not in used), None)
+        like = next((h for h in have if key in (h["key"], *h["also"].split()) and key and h["id"] not in used), None)
         if like and not rename:
             result[cid] = like["id"]
         elif twin := made.get((name.lower(), kind)):
