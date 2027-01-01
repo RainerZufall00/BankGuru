@@ -138,6 +138,12 @@ public struct Overview: Codable, Sendable {
     public var deadlines: [Deadline]?
     public var banks: [BankProblem]?
 
+    /// The month that comes by months after this one, unless there is nothing any more in that direction.
+    public func month(from now: String, by: Int, today: String = Format.month(of: Date())) -> String? {
+        let next = Format.shift(month: now, by: by)
+        return by < 0 ? (next >= firstMonth ?? now ? next : nil) : (next <= max(lastMonth ?? now, today) ? next : nil)
+    }
+
     /// More was spent and saved than came in.
     public var missing: Int { left == 0 ? fromBalance ?? 0 : 0 }
 }

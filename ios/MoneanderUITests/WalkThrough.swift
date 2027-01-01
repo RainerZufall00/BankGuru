@@ -16,6 +16,57 @@ final class WalkThrough: XCTestCase {
         find(app.staticTexts["Demo mit erfundenen Daten"])
         find(app.staticTexts["Was war das?"])
         shot("21-demo-uebersicht")
+        // Through the months, with the arrows and by swiping; there is nothing after this one.
+        let back = app.buttons["Vorheriger Monat"], next = app.buttons["Nächster Monat"]
+        let card = app.descendants(matching: .any)["card"].firstMatch
+        func isLatest(_ wanted: Bool, _ next: XCUIElement, line: UInt = #line) {
+            let there = expectation(for: NSPredicate(format: "isEnabled == %@", NSNumber(value: !wanted)), evaluatedWith: next)
+            XCTAssertEqual(XCTWaiter().wait(for: [there], timeout: 10), .completed, "latest month: \(!wanted)", line: line)
+        }
+        isLatest(true, next)
+        back.tap()
+        isLatest(false, next)
+        shot("50-demo-vormonat")
+        card.swipeRight()
+        next.tap()
+        isLatest(false, next)
+        card.swipeLeft()
+        isLatest(true, next)
+        // The flow of money turns the screen, although the phone is held upright, and back again.
+        flow("52-demo-geldfluss")
+        isWide(true)
+        app.buttons["Schließen"].tap()
+        isWide(false)
+        find(card)
+        flow()
+        isWide(true)
+        // The page behind the diagram has the same arrows.
+        let diagram = app.descendants(matching: .any)["flow"].firstMatch
+        let before = diagram.buttons["Vorheriger Monat"], after = diagram.buttons["Nächster Monat"]
+        before.tap()
+        isLatest(false, after)
+        after.tap()
+        isLatest(true, after)
+        swipeFlow(from: 0.4, to: 0.6)
+        isLatest(false, after)
+        shot("53-demo-geldfluss-vormonat")
+        swipeFlow(from: 0.6, to: 0.4)
+        isLatest(true, after)
+        before.tap()
+        isLatest(false, after)
+        // More than once, because this is where the screen turns and another page opens.
+        for round in 1...5 {
+            if round > 1 { flow() }
+            find(diagram.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Miete & Wohnen'")).firstMatch).tap()
+            find(app.navigationBars["Miete & Wohnen"])
+            find(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Hausverwaltung'")).firstMatch)
+            isWide(false)
+            if round == 1 { shot("54-demo-aus-dem-geldfluss") }
+            app.navigationBars.buttons.firstMatch.tap()
+            find(card)
+        }
+        find(next).tap()
+        isLatest(true, next)
         app.buttons["Restaurant & Lieferdienst"].firstMatch.tap()
         let sorted = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Marktstand"])
         wait(for: [sorted], timeout: 10)
@@ -99,6 +150,8 @@ final class WalkThrough: XCTestCase {
         find(app.staticTexts["Was war das?"])
         XCTAssertTrue(find(app.staticTexts["Wohin es ging"]).isHittable)
         shot("41-ipad-uebersicht")
+        flow("47-ipad-geldfluss")
+        app.buttons["Schließen"].tap()
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
         XCTAssertTrue(find(app.staticTexts["Wohin es ging"]).isHittable)
@@ -124,10 +177,7 @@ final class WalkThrough: XCTestCase {
         app.buttons["Urlaube und Tags"].tap()
         find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Urlaub am See'")).firstMatch).tap()
         find(app.staticTexts["Davor oder danach gebucht"])
-        XCUIDevice.shared.appearance = .dark
-        sleep(2)
-        shot("46-ipad-urlaub-dunkel")
-        XCUIDevice.shared.appearance = .light
+        shot("46-ipad-urlaub")
     }
 
     /// On an iPad the tabs are at the top when it is held upright, otherwise they are the lines of a sidebar.
@@ -243,15 +293,33 @@ final class WalkThrough: XCTestCase {
         app.terminate()
         app.launch()
         find(app.staticTexts["Wohin es ging"])
-        XCUIDevice.shared.appearance = .dark
-        sleep(3)
         shot("13-neu-gestartet")
-        XCUIDevice.shared.appearance = .light
         app.tabBars.buttons["Mehr"].tap()
         find(app.buttons["Abmelden"]).tap()
         shot("14-abmelden")
         app.buttons.matching(identifier: "Abmelden").allElementsBoundByIndex.last { $0.isHittable }?.tap()
         find(app.staticTexts["Adresse deines Servers"])
+    }
+
+    @MainActor
+    private func isWide(_ wanted: Bool, line: UInt = #line) {
+        for _ in 0..<20 where (app.frame.width > app.frame.height) != wanted { usleep(250_000) }
+        XCTAssertEqual(app.frame.width > app.frame.height, wanted, line: line)
+    }
+
+    /// app.swipeRight() ends up beside the screen while that is turned and the phone is not. Places given like this do not.
+    @MainActor
+    private func swipeFlow(from: Double, to: Double) {
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.5))
+        start.press(forDuration: 0, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.5)), withVelocity: .fast, thenHoldForDuration: 0)
+    }
+
+    @MainActor
+    private func flow(_ picture: String? = nil) {
+        find(app.buttons["Geldfluss anzeigen"]).tap()
+        find(app.buttons["Schließen"])
+        sleep(1)  // until it has turned
+        if let picture { shot(picture) }
     }
 
     @MainActor @discardableResult

@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "pytest-xdist", "httpx", "ruff"]
+dev = ["pytest", "pytest-xdist", "httpx", "ruff", "time-machine"]
 
 [tool.setuptools.dynamic]
 version = { attr = "moneander.__version__" }

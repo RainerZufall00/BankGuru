@@ -4,6 +4,7 @@ import SwiftUI
 struct BookingRow: View {
     let booking: Booking
     var amount: Int?
+    var marked = false
 
     var body: some View {
         Line(amount: Format.signed(amount ?? booking.amount)) {
@@ -11,7 +12,7 @@ struct BookingRow: View {
                 Text(booking.title).lineLimit(1)
                 Text(([Format.day(booking.date) + " " + booking.place] + booking.tags.map(\.name)).joined(separator: ", "))
                     .font(.footnote)
-                    .foregroundStyle(booking.open ? Color.above : Color.secondary)
+                    .foregroundStyle(marked ? AnyShapeStyle(.primary) : AnyShapeStyle(booking.open ? Color.above : Color.secondary))
             }
         }
         .accessibilityElement(children: .combine)
@@ -33,7 +34,7 @@ struct BookingsScreen: View {
     var body: some View {
         if width == .regular {
             NavigationSplitView(columnVisibility: $columns) {
-                list(selection: $marked) { BookingRow(booking: $0) }
+                list(selection: $marked) { BookingRow(booking: $0, marked: $0.id == marked) }
                     .listStyle(.insetGrouped)
                     .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 460)
                     .toolbar(removing: .sidebarToggle)
@@ -64,6 +65,7 @@ struct BookingsScreen: View {
                 row(b).task { if b.id == items.last?.id { await more() } }
             }
         }
+        .tint(selection == nil ? Color.petrol : .marked)
         .overlay {
             if total == nil, problem == nil { ProgressView() }
             if total == 0, search.isEmpty { ContentUnavailableView(tr("Noch keine Umsätze"), systemImage: "tray") }

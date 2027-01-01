@@ -20,13 +20,17 @@ on:
 permissions:
   contents: read
 
+env:
+  # Named, so that a new Xcode at GitHub does not break the app overnight.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app
+
 concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   app:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -77,16 +81,19 @@ jobs:
           import json, sys
           found = [d for r, ds in json.load(sys.stdin)['devices'].items() if 'iOS' in r for d in ds]
           for kind in ('iPhone', 'iPad'):
-              device = next(d for d in reversed(found) if kind in d['name'])
+              device = next(d for d in reversed(found) if kind in d['name'] and 'Duo' not in d['name'])
               print(kind, device['name'], file=sys.stderr)
               print(kind + '=' + device['udid'])" >> "$GITHUB_ENV"
           source "$GITHUB_ENV"
           xcodebuild test -project ios/Moneander.xcodeproj -scheme Moneander -destination "id=$iPhone" \
             -derivedDataPath out/sim -resultBundlePath out/test.xcresult CODE_SIGN_IDENTITY=- \
             | grep -E "error:|passed|failed|skipped|TEST|KI-STATUS" | sort -u | tee out/test.txt
-      - name: Auch auf dem iPad
+      - name: Auch auf dem iPad, in der dunklen Ansicht
         run: |
           set -o pipefail
+          xcrun simctl shutdown "$iPhone" || true
+          xcrun simctl bootstatus "$iPad" -b
+          xcrun simctl ui "$iPad" appearance dark
           xcodebuild test-without-building -project ios/Moneander.xcodeproj -scheme Moneander -destination "id=$iPad" \
             -derivedDataPath out/sim -resultBundlePath out/ipad.xcresult -only-testing:MoneanderUITests/WalkThrough/testPad \
             | grep -E "error:|passed|failed|skipped|TEST" | sort -u | tee out/ipad.txt
@@ -124,14 +131,19 @@ jobs:
           TAG: app-0.1.${{ github.run_number }}
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name Moneander-unsigniert
-          gh release create "$TAG" Moneander.ipa apps.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "App 0.1.${{ github.run_number }}" --generate-notes --latest
+          export GH_REPO="$GITHUB_REPOSITORY"
+          # "Latest" is always a release of the server.
+          gh release create "$TAG" Moneander.ipa --target "$GITHUB_SHA" --title "App 0.1.${{ github.run_number }}" --generate-notes --latest=false
+          # SideStore looks for updates always at the same place.
+          gh release view sidestore > /dev/null 2>&1 || gh release create sidestore --target "$GITHUB_SHA" --latest=false --prerelease \
+            --title "Source for SideStore" --notes "SideStore looks here for new versions of the app."
+          gh release upload sidestore apps.json --clobber
 
   # On its own machine, so that nothing the tests install gets near the key.
   testflight:
     if: inputs.testflight == 'check' || inputs.testflight == 'upload'
     needs: app
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

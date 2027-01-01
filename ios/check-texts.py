@@ -7,7 +7,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 ENGLISH = HERE / "MoneanderKit/Sources/MoneanderKit/English.swift"
 # Names of colours and headers, and the instructions for the model, which exist in both languages.
-NO_TEXT = {"Petrol", "Peach", "Moneander", "PIN", "Set-Cookie", "Cookie", "Content-Type", "Location", "Accept-Language",
+NO_TEXT = {"Petrol", "Marked", "Peach", "Moneander", "PIN", "Set-Cookie", "Cookie", "Content-Type", "Location", "Accept-Language",
            "X-Requested-With", "Geldeingang", "Ausgabe", "Von", "An", "Money received", "Money spent", "From", "To"}  # fmt: skip
 
 

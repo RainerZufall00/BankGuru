@@ -123,7 +123,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastUpgradeCheck = 2600;
+				LastUpgradeCheck = 2700;
 			};
 			buildConfigurationList = B60000000000000000000071 /* Build configuration list for PBXProject "Moneander" */;
 			developmentRegion = en;

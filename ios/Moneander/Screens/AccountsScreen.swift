@@ -126,7 +126,8 @@ private struct WealthSection: View {
         .chartXSelection(value: $picked)
         .chartXAxis {
             AxisMarks(values: [points[0].date, last.date]) { v in
-                if let date = v.as(String.self) {
+                // Since iOS 27 the other days come along, too, and their names would lie on top of each other.
+                if let date = v.as(String.self), date == points[0].date || date == last.date {
                     AxisValueLabel(anchor: date == last.date ? .topTrailing : .topLeading) { Text(Format.month(date)) }
                 }
             }

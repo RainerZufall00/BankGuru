@@ -8,6 +8,21 @@ func fixture<T: Decodable>(_ name: String, _: T.Type = T.self) throws -> T {
     return try Server.decoder.decode(T.self, from: Data(contentsOf: url))
 }
 
+/// Both sides fill the trunk, and nothing overlaps or leaves the picture.
+func check(_ flow: MoneyFlow, _ height: Double, isWhole: Bool = true, line: UInt = #line) {
+    for side in [flow.from, flow.to] {
+        if isWhole { XCTAssertEqual(side.reduce(0) { $0 + $1.thickness }, flow.thickness, accuracy: 0.01, line: line) }
+        XCTAssertEqual(side.first?.trunk ?? -1, flow.top, accuracy: 0.01, line: line)
+        XCTAssertGreaterThanOrEqual(side.first?.top ?? -1, -0.01, line: line)
+        XCTAssertLessThanOrEqual(side.last.map { $0.top + $0.height } ?? 9999, height + 0.01, line: line)
+        for (one, next) in zip(side, side.dropFirst()) {
+            XCTAssertEqual(one.top + one.height, next.top, accuracy: 0.01, line: line)
+            XCTAssertEqual(one.trunk + one.thickness, next.trunk, accuracy: 0.01, line: line)
+            XCTAssertLessThan(one.edge + one.thickness, next.edge, line: line)
+        }
+    }
+}
+
 final class KitTests: XCTestCase {
     func testAnswersOfTheServer() throws {
         XCTAssertTrue(try fixture("status", ServerStatus.self).passwordLogin)
@@ -44,6 +59,46 @@ final class KitTests: XCTestCase {
         XCTAssertEqual([detail.suggested.count, detail.around.count, detail.items.count], [1, 1, 3])
         XCTAssertEqual(detail.items[0].tags.map(\.name), ["Urlaub Gardasee"])
         XCTAssertEqual(Format.iso(Date(timeIntervalSince1970: 0), calendar: Calendar(identifier: .gregorian)).count, 10)
+    }
+
+    func testFlowOfMoney() throws {
+        let o: Overview = try fixture("overview")
+        let flow = MoneyFlow(o, height: 300, line: 30)
+        XCTAssertEqual(flow.from.map(\.entry.amount), [342_000, 8640])
+        XCTAssertEqual(flow.to.map(\.entry.kind), [.expense, .expense, .expense, .expense, .expense, .saving, .due, .left])
+        XCTAssertEqual(flow.to.suffix(2).map(\.entry.amount), [7299, 2724])
+        XCTAssertEqual(Set(flow.to.map(\.id)).count, 8)  // also with a trip that is named like a category
+        check(flow, 300, isWhole: false)  // the file leaves out some expenses
+
+        // Many small categories become one entry.
+        func slice(_ name: String, _ amount: Int) -> Slice { .init(name: name, amount: amount, normal: nil, above: false, open: false, tag: nil) }
+        let many = (1...20).map { slice("\($0)", 10_000 / $0) }, sum = many.reduce(0) { $0 + $1.amount }
+        func month(income: [Slice], used: Int) -> Overview {
+            Overview(
+                month: "2026-11", income: income, expense: many, saving: [], earned: sum - used, spent: sum, saved: 0, left: 0, limits: [], coming: [], trips: [],
+                firstMonth: "2026-06", lastMonth: "2026-12", review: [], reviewCount: 0, fromBalance: used)
+        }
+        let short = MoneyFlow(month(income: (1...6).map { slice("\($0)", (sum - 3000) / 6) }, used: 3000 + (sum - 3000) % 6), height: 300, line: 30)
+        XCTAssertEqual(short.from.map(\.entry.name), ["1", "2", "3", tr("Weitere Eingänge")])
+        XCTAssertEqual(short.to.count, 8)
+        XCTAssertEqual(short.to.last?.entry.name, tr("Weitere Kategorien"))
+        XCTAssertNil(short.to.last?.entry.slice)
+        check(short, 300)
+        let onlySpent = MoneyFlow(month(income: [], used: sum), height: 700, line: 30)
+        XCTAssertEqual(onlySpent.from.map(\.entry.kind), [.used])
+        XCTAssertEqual(onlySpent.to.count, 14)
+        check(onlySpent, 700)
+    }
+
+    func testNextMonth() throws {
+        let o: Overview = try fixture("overview")  // 2026-06 to 2026-12
+        XCTAssertEqual(o.month(from: "2026-12", by: -1, today: "2026-12"), "2026-11")
+        XCTAssertNil(o.month(from: "2026-12", by: 1, today: "2026-12"))
+        XCTAssertEqual(o.month(from: "2026-12", by: 1, today: "2027-01"), "2027-01")
+        XCTAssertNil(o.month(from: "2026-06", by: -1, today: "2026-12"))
+        // Before the first month of another space there is only the way ahead.
+        XCTAssertEqual(o.month(from: "2026-02", by: 1, today: "2026-12"), "2026-03")
+        XCTAssertNil(o.month(from: "2026-02", by: -1, today: "2026-12"))
     }
 
     func testForecastAndTerms() throws {
@@ -186,6 +241,7 @@ final class ServerTests: XCTestCase {
                     XCTAssertEqual(f.free - f.now, o.coming.reduce(0) { $0 + ($1.counts ?? $1.amount) }, today)
                 }
                 XCTAssertEqual(o.deadlines?.count, space == 2 ? 0 : 1, today)
+                if !o.expense.isEmpty { check(MoneyFlow(o, height: 310, line: 30), 310) }
                 for (side, slices) in [("income", o.income), ("expense", o.expense), ("saving", o.saving)] {
                     for slice in slices {
                         let sum = try await demo.group(space: space, month: o.month, side: side, slice: slice).reduce(0) { $0 + $1.amount }

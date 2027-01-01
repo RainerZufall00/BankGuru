@@ -6,6 +6,17 @@ Every version says whether it changes the database. If it does, you can only go 
 
 ## [Unreleased]
 
+### Added
+- iPhone and iPad app: arrows go to the month before and after, and so does swiping on the card at the top. The old month stays until the new one is there.
+- iPhone and iPad app: "Show the flow of money" opens the diagram that the web interface has. An iPhone turns the screen sideways for it, even when it is locked upright. Tap a category to see its transactions.
+
+### Changed
+- The project is now at [github.com/RainerZufall00/Moneander](https://github.com/RainerZufall00/Moneander). Old links lead there. The address of the image stays the same.
+- The app is built with Xcode 27.2, as App Store Connect asks for from April 2027 on. It still runs on iOS 26.
+
+### Fixed
+- iPad in dark mode: the marked transaction and the marked page in the sidebar were hard to read.
+
 ## [0.5.0] – 2026-12-31
 
 A new name and logo, and the app for the iPad. When updating, one line in your stack has to be changed, see below. The database does not change. Fetching from comdirect now works with a real account, the other banks are still only tested with imitated ones.
@@ -79,7 +90,7 @@ The first release. It is an early version: moving from Actual Budget has worked 
 
 ### Updating
 
-- If you already run an image from before this release, update as described in the [README](https://github.com/RainerZufall00/BankGuru#updating). The database is converted at the start, so make a backup first.
+- If you already run an image from before this release, update as described in the [README](https://github.com/RainerZufall00/Moneander#updating). The database is converted at the start, so make a backup first.
 - `latest` now only moves with a release. Every change that passed the tests is in `edge`.
 
 The name BankGuru is not final. If it changes before 1.0, the address of the image changes with it.

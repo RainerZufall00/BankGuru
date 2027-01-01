@@ -3,6 +3,7 @@ import SwiftUI
 
 extension Color {
     static let petrol = Color("Petrol")  // lighter in dark mode, for text and controls
+    static let marked = Color("Marked")  // behind white text, where petrol is too light in dark mode
     static let hero = Color(red: 0.051, green: 0.231, blue: 0.267)
     static let teal = Color(red: 0.353, green: 0.588, blue: 0.6)
     static let mint = Color(red: 0.561, green: 0.769, blue: 0.761)
@@ -13,6 +14,8 @@ extension Color {
 /// Loads something from the server and shows it; keeps the old while the new is on its way.
 struct Loaded<Value: Sendable, Content: View>: View {
     let key: String
+    /// Also what belongs to another key stays until then, only paler. Its page has to say itself what it shows.
+    var keeps = false
     let load: (Server) async throws -> Value
     @ViewBuilder let content: (Value) -> Content
 
@@ -23,8 +26,10 @@ struct Loaded<Value: Sendable, Content: View>: View {
 
     var body: some View {
         ZStack {
-            if let value, shown == key {
+            if let value, shown == key || keeps && problem == nil {
                 content(value)
+                    .animation(.easeIn(duration: 0.3)) { $0.opacity(shown == key ? 1 : 0.4) }
+                    .allowsHitTesting(shown == key)
                     .refreshable { await run() }
                     .safeAreaInset(edge: .top) { if let problem { Banner(text: problem) } }
             } else if let problem {

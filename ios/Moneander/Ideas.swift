@@ -79,7 +79,7 @@ final class Ideas {
         // A new session each time, so that one booking does not colour the next.
         let session = LanguageModelSession(model: SystemLanguageModel.default, instructions: SortingQuestion.instructions)
         let answer = try await session.respond(
-            to: question.prompt, schema: schema, options: GenerationOptions(sampling: .greedy))
+            to: question.prompt, schema: schema, options: GenerationOptions(samplingMode: .greedy))
         return question.category(for: try answer.content.value(String.self))
     }
 }

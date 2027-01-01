@@ -189,7 +189,4 @@ jobs:
         run: |
           # Everything below the heading of this version, up to the next one; test_release.py makes sure that it is there.
           awk -v heading="## [$VERSION]" 'index($0, "## [") == 1 { found = index($0, heading) == 1; next } found' CHANGELOG.md > notes.md
-          # "Latest" stays with the releases of the iPhone app: SideStore looks for its updates there.
-          options=(--latest=false)
-          [[ "$VERSION" != 0.* ]] || options+=(--prerelease)
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Moneander $VERSION" --notes-file notes.md "${options[@]}"
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Moneander $VERSION" --notes-file notes.md --latest

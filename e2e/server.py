@@ -1,4 +1,5 @@
 """Moneander on http://127.0.0.1:8766 with an empty database and simulated banks, for e2e/run.cjs.
+It is always 28 December 2026 there, so that the days of the invented bookings always fit.
 
 With --demo it holds the demo data and a comdirect login instead, for the tests of the iOS app."""
 
@@ -11,6 +12,11 @@ from types import SimpleNamespace
 
 root = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(root / "backend"), str(root / "backend" / "tests")]
+
+import time_machine
+
+if "--demo" not in sys.argv:  # before the simulated banks are loaded, because they take their days from today
+    time_machine.travel("2026-12-28T12:00:00Z").start()
 
 import pytr.api
 import requests
