@@ -242,8 +242,8 @@ The [releases](https://github.com/RainerZufall00/Moneander/releases) say what is
 | Image | What you get |
 |---|---|
 | `latest` | the newest release |
-| `0.6` | the newest release that starts with 0.6, so only fixes |
-| `0.6.0` | exactly this release |
+| `0.7` | the newest release that starts with 0.7, so only fixes |
+| `0.7.0` | exactly this release |
 | `edge` | every change in `main` that passed all tests, renewed once a week. For trying things out. |
 
 "More" → "My login" shows the version that is running.

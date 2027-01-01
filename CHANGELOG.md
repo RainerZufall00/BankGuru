@@ -6,7 +6,9 @@ Every version says whether it changes the database. If it does, you can only go 
 
 ## [Unreleased]
 
-This version extends the database.
+## [0.7.0] – 2027-01-01
+
+Categories: manage them in the app too, and tidy up those that mean the same. This version extends the database when it starts, so make a backup before updating. Update the server before the app, which needs the new version for its suggestions. Nothing else has to be changed. What Apple's model suggests has not been tried on a real device yet.
 
 ### Added
 - iPhone and iPad app: "More" → "Categories" shows all categories with the number of their transactions. Add, rename, hide, merge and delete them there, and set monthly limits.
