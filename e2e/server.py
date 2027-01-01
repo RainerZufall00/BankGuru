@@ -1,4 +1,5 @@
 """Moneander on http://127.0.0.1:8766 with an empty database and simulated banks, for e2e/run.cjs.
+It is always 28 December 2026 there, so that the days of the invented bookings always fit.
 
 With --demo it holds the demo data and a comdirect login instead, for the tests of the iOS app."""
 
@@ -17,6 +18,7 @@ import requests
 import test_banks as fakes
 import test_oidc
 import test_traderepublic
+import time_machine
 import uvicorn
 from fakefints import GIRO, SAVE, FakeBank
 from moneander import db, demo, oidc
@@ -25,6 +27,8 @@ from moneander.banking import comdirect, enablebanking, fints
 from moneander.config import settings
 
 if __name__ == "__main__":
+    if "--demo" not in sys.argv:
+        time_machine.travel("2026-12-28T12:00:00Z").start()
     home = Path(tempfile.mkdtemp(prefix="moneander-e2e-"))
     settings.data_dir, settings.config_dir = home / "data", home / "config"
     settings.scheduler, settings.allow_insecure_banks = False, True

@@ -20,6 +20,7 @@ async function main() {
     const problems = []
     const open = async (options) => {
       const context = await browser.newContext({ locale: 'de-DE', ...options })
+      await context.clock.setFixedTime('2026-12-28T12:00:00Z') // the same as in server.py
       const page = await context.newPage()
       page.setDefaultTimeout(8000)
       page.on('pageerror', (e) => problems.push(e.message))

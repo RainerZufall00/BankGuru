@@ -101,6 +101,9 @@ def fill(today: date | None = None) -> None:
             def on(day, start=start):
                 return str(start.replace(day=day))
 
+            def ago(days):
+                return str(today - timedelta(days=days))
+
             own.append(Booking(on(1), 342000, "Nordlicht GmbH", "LOHN/GEHALT"))
             for day, amount, purpose, payee in MONTHLY:
                 own.append(Booking(on(day), amount, payee, purpose, booking_text="Lastschrift"))
@@ -129,14 +132,15 @@ def fill(today: date | None = None) -> None:
                 shared.append(Booking(on(8), -64000, "Residence Lago", "Ferienwohnung 8.-15."))
             if start == months[2]:
                 shared.append(Booking(on(12), -16000, "Residence Lago", "Anzahlung Ferienwohnung"))
+            # Always shortly before today, so that there is something to sort on the first of a month, too.
             if start == months[0]:
                 own += [
-                    Booking(on(11), -23900, "Spielwaren Kaiser", "Geschenke"),
-                    Booking(on(17), -14900, "Zalando SE", "Bestellung"),
-                    Booking(on(18), 8640, "Krankenkasse", "Erstattung Zahnreinigung"),
-                    Booking(on(18), -3140, "SUMUP *MARKTSTAND//BERLIN/DE", "Kartenzahlung"),
+                    Booking(ago(10), -23900, "Spielwaren Kaiser", "Geschenke"),
+                    Booking(ago(4), -14900, "Zalando SE", "Bestellung"),
+                    Booking(ago(3), 8640, "Krankenkasse", "Erstattung Zahnreinigung"),
+                    Booking(ago(3), -3140, "SUMUP *MARKTSTAND//BERLIN/DE", "Kartenzahlung"),
                     Booking(
-                        on(20), -3490, "PayPal Europe S.a.r.l. et Cie S.C.A", "Ihr Einkauf bei Wollwerk, Danke"
+                        ago(1), -3490, "PayPal Europe S.a.r.l. et Cie S.C.A", "Ihr Einkauf bei Wollwerk, Danke"
                     ),
                 ]
             for account_id, bookings in ((giro, own), (save, saved), (house, shared)):
