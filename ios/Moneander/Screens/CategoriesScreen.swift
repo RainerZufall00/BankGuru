@@ -230,7 +230,7 @@ private struct CategoryForm: View {
                 if let problem { Text(problem).foregroundStyle(.red) }
             }
             .merging(category, into: $target) { drop, keep in run { await store.remove(category: drop, into: keep) } }
-            .navigationTitle(category == nil ? tr("Kategorie anlegen") : tr("Kategorie bearbeiten"))
+            .navigationTitle(category == nil ? tr("Neue Kategorie") : tr("Kategorie"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("Abbrechen")) { dismiss() } }
