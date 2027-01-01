@@ -86,6 +86,14 @@ public struct SameQuestion: ModelQuestion {
     public func isYes(_ answer: String) -> Bool { answer == choices[0] }
 }
 
+extension Tidy.Pair {
+    /// What was said about a category that is gone now holds for the one that it went to; nil if nothing is left to do.
+    public func merging(_ old: Int, into new: Int?) -> Tidy.Pair? {
+        guard let keep = keep == old ? new : keep, let drop = drop == old ? new : drop, keep != drop else { return nil }
+        return Tidy.Pair(keep: keep, drop: drop, reason: reason)
+    }
+}
+
 extension Tidy {
     /// Already suggested, or the user has said that they are different
     public func settles(_ a: Int, _ b: Int) -> Bool {

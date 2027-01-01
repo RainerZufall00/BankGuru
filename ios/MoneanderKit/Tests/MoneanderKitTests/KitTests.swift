@@ -215,6 +215,10 @@ final class KitTests: XCTestCase {
         let same = SameQuestion(questions[0].category, twin, tidy)
         XCTAssertEqual(same.choices.map(same.isYes), [true, false])
         XCTAssertTrue(tidy.settles(4, 2) && tidy.settles(7, 5) && !tidy.settles(4, 1))
+        XCTAssertEqual(pair.merging(4, into: 2).map { [$0.keep, $0.drop] }, [1, 2])
+        XCTAssertEqual(pair.merging(3, into: 2), pair)
+        XCTAssertNil(pair.merging(1, into: 4))
+        XCTAssertNil(pair.merging(4, into: nil))
     }
 
     func testPossibleDuplicate() throws {

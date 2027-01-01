@@ -49,14 +49,7 @@ final class Tidier {
         if !found.contains(where: { Set([$0.keep, $0.drop]) == [a.id, b.id] }) { found.append(pair) }
     }
 
-    /// What was said about the one that is gone now holds for the other.
-    func merged(_ old: Int, into new: Int?) {
-        found = found.compactMap { p in
-            let keep = p.keep == old ? new : p.keep, drop = p.drop == old ? new : p.drop
-            guard let keep, let drop, keep != drop else { return nil }
-            return Tidy.Pair(keep: keep, drop: drop, reason: p.reason)
-        }
-    }
+    func merged(_ old: Int, into new: Int?) { found = found.compactMap { $0.merging(old, into: new) } }
 
     func forget() {
         round += 1
