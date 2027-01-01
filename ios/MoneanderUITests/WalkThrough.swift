@@ -194,21 +194,17 @@ final class WalkThrough: XCTestCase {
         app.launch()
 
         let address = app.textFields["192.168.1.10:8000"]
-        find(address).tap()
-        address.typeText("127.0.0.1:8766")
+        type("127.0.0.1:8766", into: address)
         app.buttons["Weiter"].tap()
         let name = app.textFields["Name"]
         find(name)
         XCTAssertTrue(app.buttons["Mit Heim-Login anmelden"].exists)
-        name.tap()
-        name.typeText("demo")
-        app.secureTextFields["Passwort"].tap()
-        app.secureTextFields["Passwort"].typeText("falsch")
+        type("demo", into: name)
+        type("falsch", into: app.secureTextFields["Passwort"])
         app.buttons["Anmelden"].tap()
         find(app.staticTexts["Name oder Passwort stimmt nicht."])
         shot("01-anmeldung")
-        app.secureTextFields["Passwort"].tap()
-        app.secureTextFields["Passwort"].typeText("demo-passwort")
+        type("demo-passwort", into: app.secureTextFields["Passwort"])
         app.buttons["Anmelden"].tap()
 
         find(app.staticTexts["Was war das?"])
@@ -222,8 +218,7 @@ final class WalkThrough: XCTestCase {
         app.buttons["Andere …"].tap()
         find(app.navigationBars["Kategorie"])
         shot("03-kategorie")
-        app.searchFields.firstMatch.tap()
-        app.searchFields.firstMatch.typeText("geschenke")
+        type("geschenke", into: app.searchFields.firstMatch)
         find(app.buttons["Geschenke & Spenden"].firstMatch).tap()
         let sorted = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["Marktstand"])
         wait(for: [sorted], timeout: 10)
@@ -231,9 +226,7 @@ final class WalkThrough: XCTestCase {
         shot("04-uebersicht-unten")
 
         app.tabBars.buttons["Umsätze"].tap()
-        let search = app.searchFields.firstMatch
-        find(search).tap()
-        search.typeText("geschenk")
+        type("geschenk", into: app.searchFields.firstMatch)
         let found = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Oma'")).firstMatch
         find(found)
         // The one from above, sorted by hand
@@ -257,9 +250,7 @@ final class WalkThrough: XCTestCase {
         app.swipeUp()  // out from under the tab bar
         shot("09-bankzugang")
         fetch.tap()
-        let tan = app.textFields["TAN oder Code"]
-        find(tan).tap()
-        tan.typeText("654321")
+        type("654321", into: app.textFields["TAN oder Code"])
         shot("10-tan")
         app.buttons["Weiter"].tap()
         find(app.staticTexts["Alles auf dem neuesten Stand."])
@@ -280,8 +271,7 @@ final class WalkThrough: XCTestCase {
         shot("16-urlaub-zugeordnet")
         app.navigationBars.buttons["Urlaube und Tags"].tap()
         app.buttons["Anlegen"].tap()
-        find(app.textFields["Name"]).tap()
-        app.textFields["Name"].typeText("Italien")
+        type("Italien", into: app.textFields["Name"])
         shot("17-neuer-urlaub")
         app.navigationBars["Urlaub oder Tag"].buttons["Anlegen"].tap()
         find(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Italien'")).firstMatch)
@@ -320,6 +310,14 @@ final class WalkThrough: XCTestCase {
         find(app.buttons["Schließen"])
         sleep(1)  // until it has turned
         if let picture { shot(picture) }
+    }
+
+    /// On a slow Mac the keyboard takes some seconds to come up, and typing before that fails.
+    @MainActor
+    private func type(_ text: String, into field: XCUIElement, line: UInt = #line) {
+        find(field, line: line).tap()
+        _ = app.keyboards.firstMatch.waitForExistence(timeout: 20)
+        field.typeText(text)
     }
 
     @MainActor @discardableResult
