@@ -1,7 +1,8 @@
 import Foundation
 
-/// What the model on the phone is asked. The answer is a suggestion; the user decides.
-public struct SortingQuestion: Sendable {
+/// Where does this booking belong? The answer is a suggestion; the user decides.
+public struct SortingQuestion: ModelQuestion {
+    public static let choice = tr("Kategorie")
     public static let unsure = tr("Weiß nicht")
     public static let instructions = Texts.isGerman ? """
         Du ordnest Umsätze eines deutschen Bankkontos in Kategorien ein. \

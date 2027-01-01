@@ -12,6 +12,7 @@ struct MoreScreen: View {
         NavigationStack {
             Form {
                 Section {
+                    NavigationLink(tr("Kategorien"), value: CategoriesLink())
                     NavigationLink(tr("Urlaube und Tags"), value: TripsLink())
                 }
                 Section {

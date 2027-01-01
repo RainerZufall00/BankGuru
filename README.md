@@ -8,6 +8,7 @@ Fetches, recognises and sorts your income and expenses by itself. Free, open sou
 
 - **Overview:** where the money came from and went to this month, what was different from usual, what is really free until the end of the month and what is on the accounts
 - **Automatic categories:** your own rules, a list of known merchants and a small model on your server that learns from your decisions
+- **Tidy categories:** Moneander notices categories that mean the same, for example after an import, and merges them when you agree
 - **Bank access:** FinTS (DKB, Volksbank and others), the comdirect API and Enable Banking. Moneander only reads, it cannot make transfers.
 - **Contracts:** finds running costs, shows the next payments and price increases, and reminds you in time to cancel
 - **Portfolios and wealth:** holdings from the bank or from a CSV file (Trade Republic, finanzen.net zero), and how they develop over time
@@ -182,13 +183,13 @@ A **tag** is only a label, for example for taxes. It changes nothing in the over
 
 ## App for iPhone and iPad
 
-The app in the folder `ios` shows overview, transactions, trips, contracts and accounts, starts bank updates and reminds you of open transactions, monthly limits, notice periods and banks that stopped delivering. You still manage rules, imports and new bank connections in the browser. It needs iOS or iPadOS 26 and speaks German and English like the device. On an iPad the overview has two columns, and a transaction opens beside the list.
+The app in the folder `ios` shows overview, transactions, categories, trips, contracts and accounts, starts bank updates and reminds you of open transactions, monthly limits, notice periods and banks that stopped delivering. You still manage rules, imports and new bank connections in the browser. It needs iOS or iPadOS 26 and speaks German and English like the device. On an iPad the overview has two columns, and a transaction opens beside the list.
 
 <img src="docs/iphone.png" alt="Overview in the iPhone app" width="300">
 
 **Trying it out:** "Try it without a server" shows the app with invented data. It needs no connection for this, and changes are gone when you leave.
 
-**AI on the device:** Apple's model suggests a category for open transactions, you confirm it with one tap. The model needs a device with Apple Intelligence, so at least an iPhone 15 Pro or an iPad with M1 or A17 Pro. Everything else works without it. The app does not use the larger model on Apple's servers, `ios/check-on-device.sh` checks that in every build. Under "More" you can see whether the model is working or why not.
+**AI on the device:** Apple's model suggests a category for open transactions, you confirm it with one tap. Under "More" → "Categories" it also looks for categories that mean the same. The model needs a device with Apple Intelligence, so at least an iPhone 15 Pro or an iPad with M1 or A17 Pro. Everything else works without it. The app does not use the larger model on Apple's servers, `ios/check-on-device.sh` checks that in every build. Under "More" you can see whether the model is working or why not.
 
 **Installing with a Mac:** open `ios/Moneander.xcodeproj` in Xcode 27 or later. Under "Signing & Capabilities", choose your team and enter a bundle ID of your own, for example `com.yourname.moneander`. Connect the iPhone or iPad and press "Run". With a free Apple ID the app works for 7 days, then you install it again. With a paid developer membership it lasts a year.
 

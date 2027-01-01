@@ -103,6 +103,7 @@ public final class Server: @unchecked Sendable {
     }
 
     public func categories() async throws -> [BookingCategory] { try await get("categories") }
+    public func tidy(space: Int) async throws -> Tidy { try await get("categories/tidy", ["space": "\(space)"]) }
     public func accounts() async throws -> [Account] { try await get("accounts") }
     public func contracts(space: Int?) async throws -> [Contract] { try await get("contracts", ["space": name(space)]) }
     public func wealth(space: Int?) async throws -> Wealth { try await get("wealth", ["space": name(space), "months": "24"]) }
@@ -147,6 +148,28 @@ public final class Server: @unchecked Sendable {
     public func change(trip: Int, add: [Int] = [], skip: [Int] = [], remove: [Int] = []) async throws {
         _ = try await send("POST", "tags/\(trip)/bookings", body: ["add": add, "skip": skip, "remove": remove])
     }
+
+    /// Without an id it is a new one.
+    public func save(category: Int?, name: String, kind: String, hidden: Bool, limit: Int?, space: Int) async throws {
+        struct New: Encodable { let name, kind: String, hidden: Bool, space_id: Int }
+        struct Made: Decodable { let id: Int }
+        struct Limit: Encodable { let space_id, category_id: Int, amount: Int? }
+        let new = New(name: name, kind: kind, hidden: hidden, space_id: space)
+        var id = category
+        if let id {
+            _ = try await send("PUT", "categories/\(id)", body: new)
+        } else {
+            id = (try decode(try await send("POST", "categories", body: new).0) as Made).id
+        }
+        if kind == "expense", let id { _ = try await send("PUT", "limits", body: Limit(space_id: space, category_id: id, amount: limit)) }
+    }
+
+    /// Bookings, rules and the limit move to the other category; without one the bookings are open again.
+    public func remove(category: Int, into other: Int?) async throws {
+        _ = try await send("DELETE", "categories/\(category)", query: other.map { ["move_to": "\($0)"] } ?? [:])
+    }
+
+    public func keepApart(_ a: Int, _ b: Int) async throws { _ = try await send("POST", "categories/apart", body: ["a": a, "b": b]) }
 
     public func startFetch(_ connection: Int) async throws -> Job {
         try decode(try await send("POST", "connections/\(connection)/sync").0)

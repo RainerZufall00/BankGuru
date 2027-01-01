@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from .. import contracts, spaces, stats, tags
 from ..banking import service
-from ..categorize import defaults, engine, rules
+from ..categorize import defaults, engine, rules, tidy
 from ..db import placeholders, tx
 from ..ingest import set_balance
 from ..texts import language, pick, tr
@@ -605,30 +605,39 @@ def delete_category(category_id: int, conn: Conn, user: User, move_to: int | Non
         if move_to is not None:
             if move_to == category_id:
                 raise HTTPException(400, "Wähle eine andere Kategorie.")
-            own_category(conn, user, move_to, old["space_id"])
-            conn.execute("UPDATE transactions SET category_id = ? WHERE category_id = ?", (move_to, category_id))
-            conn.execute("UPDATE splits SET category_id = ? WHERE category_id = ?", (move_to, category_id))
-            conn.execute("UPDATE shares SET category_id = ? WHERE category_id = ?", (move_to, category_id))
-        else:
-            parts = "SELECT transaction_id FROM splits WHERE category_id = ?"
-            conn.execute(
-                f"""UPDATE transactions SET category_id = NULL, cat_source = NULL, cat_reason = '', rule_id = NULL
-                    WHERE category_id = ? OR id IN ({parts})""",
-                (category_id, category_id),
-            )
-            conn.execute(f"DELETE FROM splits WHERE transaction_id IN ({parts})", (category_id,))
+            tidy.merge(conn, old, own_category(conn, user, move_to, old["space_id"]))
+            return {"ok": True}
+        parts = "SELECT transaction_id FROM splits WHERE category_id = ?"
+        conn.execute(
+            f"""UPDATE transactions SET category_id = NULL, cat_source = NULL, cat_reason = '', rule_id = NULL
+                WHERE category_id = ? OR id IN ({parts})""",
+            (category_id, category_id),
+        )
+        conn.execute(f"DELETE FROM splits WHERE transaction_id IN ({parts})", (category_id,))
         for r in conn.execute("SELECT * FROM rules WHERE space_id = ?", (old["space_id"],)).fetchall():
-            actions = json.loads(r["actions"])
-            if not any(a.get("field") == "category" and a["value"] == category_id for a in actions):
-                continue
-            if move_to is None:
+            if any(a.get("field") == "category" and a["value"] == category_id for a in json.loads(r["actions"])):
                 conn.execute("DELETE FROM rules WHERE id = ?", (r["id"],))
-                continue
-            for a in actions:
-                if a.get("field") == "category" and a["value"] == category_id:
-                    a["value"] = move_to
-            conn.execute("UPDATE rules SET actions = ? WHERE id = ?", (json.dumps(actions), r["id"]))
         conn.execute("DELETE FROM categories WHERE id = ?", (category_id,))
+    return {"ok": True}
+
+
+@router.get("/categories/tidy")
+def similar_categories(space: int, conn: Conn, user: User):
+    """What could be merged. The app lets the model on the phone look for more of it."""
+    return tidy.look(conn, own_space(conn, user, space))
+
+
+class Pair(BaseModel):
+    a: int
+    b: int
+
+
+@router.post("/categories/apart")
+def keep_apart(body: Pair, conn: Conn, user: User):
+    if body.a == body.b:
+        raise HTTPException(400, "Wähle eine andere Kategorie.")
+    own_category(conn, user, body.b, own_category(conn, user, body.a)["space_id"])
+    conn.execute("INSERT OR IGNORE INTO kept_apart VALUES (?, ?)", sorted((body.a, body.b)))
     return {"ok": True}
 
 

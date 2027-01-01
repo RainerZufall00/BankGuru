@@ -15,6 +15,7 @@ extension View {
         navigationDestination(for: Booking.self) { BookingScreen(booking: $0) }
             .navigationDestination(for: TripLink.self) { TripScreen(link: $0) }
             .navigationDestination(for: TripsLink.self) { _ in TripsScreen() }
+            .navigationDestination(for: CategoriesLink.self) { _ in CategoriesScreen() }
     }
 }
 

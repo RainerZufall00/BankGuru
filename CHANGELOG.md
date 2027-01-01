@@ -6,6 +6,16 @@ Every version says whether it changes the database. If it does, you can only go 
 
 ## [Unreleased]
 
+This version extends the database.
+
+### Added
+- iPhone and iPad app: "More" → "Categories" shows all categories with the number of their transactions. Add, rename, hide, merge and delete them there, and set monthly limits.
+- Categories that mean the same, which is usual after an import: Moneander notices them by their names or because both are used for the same shops, and suggests merging them, in the browser and in the app. You decide on each pair, and "They are different" settles it.
+- iPhone and iPad app: "Look for duplicates" lets Apple's model on the device compare your own categories with the others. It sees their names and most frequent payees, and nothing leaves the device.
+
+### Fixed
+- Merging a category into another one kept its transactions and rules, but lost its monthly limit, and Moneander no longer recognised the merchants that belong to it. Both now go along, and so do conditions of rules that name the category.
+
 ## [0.6.0] – 2027-01-01
 
 Mostly for the iPhone and the iPad: step through the months and see the flow of money, as in the browser. Nothing has to be changed when updating, and the database stays the same. From this version on, releases are no longer marked as pre-releases. That does not make it a 1.0: fetching works with a real comdirect account, the other banks are still only tested with imitated ones.

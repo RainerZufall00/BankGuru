@@ -215,6 +215,30 @@ public struct BookingCategory: Codable, Sendable, Identifiable, Hashable {
     public let name: String
     public let kind: String
     public let hidden: Int
+    /// How many bookings it has
+    public let used: Int?
+    public let monthLimit: Int?
+}
+
+/// Categories that may be the same, and what there is to compare them by
+public struct Tidy: Codable, Sendable {
+    public struct Pair: Codable, Sendable, Hashable, Identifiable {
+        public let keep, drop: Int
+        public let reason: String
+        public var id: String { "\(keep) \(drop)" }
+    }
+
+    public struct Facts: Codable, Sendable {
+        public let id: Int
+        /// Made by the user or an import, not one that comes with the app
+        public let own: Bool
+        /// Where it is used most
+        public let payees: [String]
+    }
+
+    public let pairs: [Pair]
+    public let apart: [[Int]]
+    public let categories: [Facts]
 }
 
 public struct Holding: Codable, Sendable, Hashable {

@@ -43,7 +43,7 @@ final class Ideas {
             while isOn, let (id, question) = waiting.first(where: { !asked.contains($0.0) }) {
                 asked.insert(id)
                 do {
-                    let idea = try await answer(question)
+                    let idea = question.category(for: try await Self.ask(question))
                     // Forgotten in the meantime: the number may now belong to another booking.
                     guard asked.contains(id) else { continue }
                     found[id] = idea
@@ -73,14 +73,15 @@ final class Ideas {
         return tr("Seit dem Öffnen: \(Format.count(asked.count, "Umsatz", "Umsätze")) angesehen, \(Format.count(found.count, "Vorschlag", "Vorschläge")).")
     }
 
-    private func answer(_ question: SortingQuestion) async throws -> Named? {
-        let list = DynamicGenerationSchema(name: tr("Kategorie"), anyOf: question.choices)
+    /// Returns one of the choices.
+    static func ask<Q: ModelQuestion>(_ question: Q) async throws -> String {
+        let list = DynamicGenerationSchema(name: Q.choice, anyOf: question.choices)
         let schema = try GenerationSchema(root: list, dependencies: [])
-        // A new session each time, so that one booking does not colour the next.
-        let session = LanguageModelSession(model: SystemLanguageModel.default, instructions: SortingQuestion.instructions)
+        // A new session each time, so that one answer does not colour the next.
+        let session = LanguageModelSession(model: SystemLanguageModel.default, instructions: Q.instructions)
         let answer = try await session.respond(
             to: question.prompt, schema: schema, options: GenerationOptions(samplingMode: .greedy))
-        return question.category(for: try answer.content.value(String.self))
+        return try answer.content.value(String.self)
     }
 }
 

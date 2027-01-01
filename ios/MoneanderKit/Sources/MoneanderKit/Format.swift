@@ -15,6 +15,23 @@ public enum Format {
         return (cents < 0 && size > 0 ? "−" : "") + (Texts.isGerman ? euros + "\u{a0}€" : "€" + euros)
     }
 
+    /// What someone types as an amount: "1.250,50", "1,250.50" and "1250,5" are the same.
+    public static func cents(_ text: String) -> Int? {
+        let t = text.filter { !$0.isWhitespace && $0 != "€" }
+        guard t.contains(where: \.isNumber), t.count <= 12, t.allSatisfy({ "0123456789.,".contains($0) }) else { return nil }
+        var whole = t[...], part = ""
+        if let at = t.lastIndex(where: { !$0.isNumber }), t.distance(from: at, to: t.endIndex) <= 3 {
+            whole = t[..<at]
+            part = String(t[t.index(after: at)...])
+        }
+        return (Int(whole.filter(\.isNumber)) ?? 0) * 100 + (Int((part + "00").prefix(2)) ?? 0)
+    }
+
+    /// The same way round, for a field
+    public static func typed(_ cents: Int) -> String {
+        "\(cents / 100)" + (cents % 100 == 0 ? "" : (Texts.isGerman ? "," : ".") + String(format: "%02d", cents % 100))
+    }
+
     public static func signed(_ cents: Int) -> String { (cents > 0 ? "+" : "") + euro(cents) }
 
     public static func day(_ iso: String) -> String {

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { api, change, refresh, type Account, type Category, type Condition, type Rule, type Side, type Status, useApi } from '../api'
+import { api, change, refresh, type Account, type Alike, type Category, type Condition, type Rule, type Side, type Status, useApi } from '../api'
 import { eur, euroInput, parseEuro, plural, sides } from '../format'
 import { tr } from '../i18n'
 import { DataPage, LanguageField, ThemeField } from '../backup'
@@ -153,6 +153,7 @@ function Categories() {
       <PerSpace>
         {(spaceId) => (
           <>
+            <Tidy spaceId={spaceId} all={all} />
             {(['expense', 'income', 'saving'] as Side[]).map((kind) => (
               <div key={kind}>
                 <h3>{sides[kind]}</h3>
@@ -182,6 +183,43 @@ function parseLimit(text: string): number | null | undefined {
 const LimitField = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => (
   <Field label={label} hint={tr('Die Übersicht zeigt dann, wie viel davon noch übrig ist.')}>{(id) => <input id={id} inputMode="decimal" placeholder={tr('Kein Limit')} value={value} onChange={(e) => onChange(e.target.value)} />}</Field>
 )
+
+/** Categories that mean the same, usually one from an import beside one that was there before. */
+function Tidy({ spaceId, all }: { spaceId: number; all: Category[] }) {
+  const { data } = useApi<Alike>(`/categories/tidy?space=${spaceId}`)
+  const { busy, run } = useAction()
+  const [merging, setMerging] = useState<Category[] | null>(null)
+  const pairs = (data?.pairs ?? []).map((p) => ({ ...p, both: [p.keep, p.drop].flatMap((id) => all.find((c) => c.id === id) ?? []) })).filter((p) => p.both.length === 2)
+  if (!pairs.length) return null
+  return (
+    <div className="box warn attention">
+      {pairs.map(({ keep, drop, reason, both }) => (
+        <div key={`${keep} ${drop}`}>
+          <strong>{tr('„{0}“ und „{1}“', both[0].name, both[1].name)}</strong>
+          <p>{reason}</p>
+          <div className="actions">
+            <Button disabled={busy} onClick={() => setMerging(both)}>{tr('Zusammenlegen')}</Button>
+            <button type="button" className="text-button" disabled={busy} onClick={() => run(() => change('POST', '/categories/apart', { a: keep, b: drop }))}>{tr('Sind verschieden')}</button>
+          </div>
+        </div>
+      ))}
+      {merging && <MergeDialog both={merging} onClose={() => setMerging(null)} />}
+    </div>
+  )
+}
+
+function MergeDialog({ both, onClose }: { both: Category[]; onClose: () => void }) {
+  const [keep, setKeep] = useState(both[0].id)
+  const drop = both.find((c) => c.id !== keep)!
+  return (
+    <Confirm title={tr('Kategorien zusammenlegen')} text={tr('Umsätze, Regeln und Limit ziehen mit um. Das lässt sich nicht rückgängig machen.')} action={tr('Zusammenlegen')} onClose={onClose}
+      onYes={() => change('DELETE', `/categories/${drop.id}?move_to=${keep}`)}>
+      <Field label={tr('Name danach')}>{(id) => (
+        <select id={id} value={keep} onChange={(e) => setKeep(Number(e.target.value))}>{both.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+      )}</Field>
+    </Confirm>
+  )
+}
 
 function CategoryDialog({ spaceId, category, all, onClose }: { spaceId: number; category?: Category; all: Category[]; onClose: () => void }) {
   const { busy, run } = useAction()

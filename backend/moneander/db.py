@@ -22,6 +22,7 @@ MIGRATIONS = [
         "schema5.sql",
         "schema6.sql",
         "schema7.sql",
+        "schema8.sql",
     )
 ]
 
