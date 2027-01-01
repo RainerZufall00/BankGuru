@@ -14,6 +14,9 @@ Every version says whether it changes the database. If it does, you can only go 
 - The project is now at [github.com/RainerZufall00/Moneander](https://github.com/RainerZufall00/Moneander). Old links lead there. The address of the image stays the same.
 - The app is built with Xcode 27.2, as App Store Connect asks for from April 2027 on. It still runs on iOS 26.
 
+### Fixed
+- iPad in dark mode: the marked transaction and the marked page in the sidebar were hard to read.
+
 ## [0.5.0] – 2026-12-31
 
 A new name and logo, and the app for the iPad. When updating, one line in your stack has to be changed, see below. The database does not change. Fetching from comdirect now works with a real account, the other banks are still only tested with imitated ones.

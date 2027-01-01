@@ -3,6 +3,7 @@ import SwiftUI
 
 extension Color {
     static let petrol = Color("Petrol")  // lighter in dark mode, for text and controls
+    static let marked = Color("Marked")  // behind white text, where petrol is too light in dark mode
     static let hero = Color(red: 0.051, green: 0.231, blue: 0.267)
     static let teal = Color(red: 0.353, green: 0.588, blue: 0.6)
     static let mint = Color(red: 0.561, green: 0.769, blue: 0.761)

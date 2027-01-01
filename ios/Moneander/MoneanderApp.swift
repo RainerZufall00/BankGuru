@@ -24,19 +24,21 @@ struct MoneanderApp: App {
 
 struct RootView: View {
     @Environment(Store.self) private var store
+    @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
         if store.server == nil {
             LoginView()
         } else {
             TabView {
-                Tab(tr("Übersicht"), systemImage: "chart.bar.xaxis") { OverviewScreen() }
-                Tab(tr("Umsätze"), systemImage: "list.bullet") { BookingsScreen() }
-                Tab(tr("Verträge"), systemImage: "repeat") { ContractsScreen() }
-                Tab(tr("Konten"), systemImage: "building.columns") { AccountsScreen() }
-                Tab(tr("Mehr"), systemImage: "ellipsis") { MoreScreen() }
+                Tab(tr("Übersicht"), systemImage: "chart.bar.xaxis") { OverviewScreen().tint(.petrol) }
+                Tab(tr("Umsätze"), systemImage: "list.bullet") { BookingsScreen().tint(.petrol) }
+                Tab(tr("Verträge"), systemImage: "repeat") { ContractsScreen().tint(.petrol) }
+                Tab(tr("Konten"), systemImage: "building.columns") { AccountsScreen().tint(.petrol) }
+                Tab(tr("Mehr"), systemImage: "ellipsis") { MoreScreen().tint(.petrol) }
             }
             .tabViewStyle(.sidebarAdaptable)  // a sidebar on the iPad, if wanted; the same as ever on the iPhone
+            .tint(width == .regular ? Color.marked : .petrol)  // the sidebar writes in white on it
         }
     }
 }

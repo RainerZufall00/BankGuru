@@ -13,12 +13,16 @@ from types import SimpleNamespace
 root = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(root / "backend"), str(root / "backend" / "tests")]
 
+import time_machine
+
+if "--demo" not in sys.argv:  # before the simulated banks are loaded, because they take their days from today
+    time_machine.travel("2026-12-28T12:00:00Z").start()
+
 import pytr.api
 import requests
 import test_banks as fakes
 import test_oidc
 import test_traderepublic
-import time_machine
 import uvicorn
 from fakefints import GIRO, SAVE, FakeBank
 from moneander import db, demo, oidc
@@ -27,8 +31,6 @@ from moneander.banking import comdirect, enablebanking, fints
 from moneander.config import settings
 
 if __name__ == "__main__":
-    if "--demo" not in sys.argv:
-        time_machine.travel("2026-12-28T12:00:00Z").start()
     home = Path(tempfile.mkdtemp(prefix="moneander-e2e-"))
     settings.data_dir, settings.config_dir = home / "data", home / "config"
     settings.scheduler, settings.allow_insecure_banks = False, True

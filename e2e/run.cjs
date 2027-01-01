@@ -274,9 +274,7 @@ async function main() {
     await button('Verteilen').click()
     await p.locator('.contracts button', { hasText: 'verteilt' }).click()
     assert(await dialog.getByLabel(/^Auf die Monate verteilen/).isChecked())
-    const until = new Date()
-    until.setDate(until.getDate() + 40)
-    await dialog.getByLabel(/^Läuft bis/).fill([until.getFullYear(), until.getMonth() + 1, until.getDate()].map((n) => String(n).padStart(2, '0')).join('-'))
+    await dialog.getByLabel(/^Läuft bis/).fill('2027-02-06')  // in 40 days
     await dialog.getByLabel(/^Danach/).selectOption({ label: 'verlängert sich um 1 Jahr' })
     await dialog.getByLabel('Kündigungsfrist').selectOption({ label: '1 Monat' })
     await shot('term')
@@ -321,7 +319,7 @@ async function main() {
     step('Umsatz freigeben, Vertrag merken, ausblenden, umbenennen und verteilen')
 
     await button('Eintragen').first().click()
-    await dialog.getByLabel('Betrag in Euro').fill('2.500')
+    await dialog.getByLabel('Betrag in Euro').fill('9.500')  // more than came in, so it can only be reserves
     await dialog.getByLabel('Bezahlt an').fill('Rücklage')
     await dialog.getByLabel('Konto').selectOption({ label: 'DKB Giro' }).catch(async () => { throw new Error('Konten: ' + (await dialog.getByLabel('Konto').innerText())) })
     await button('Eintragen', dialog).click()
@@ -332,7 +330,7 @@ async function main() {
     await dialog.getByLabel('Wohin ging das Geld?').selectOption({ label: 'Tagesgeld (Privat)' }).catch(async () => { throw new Error('Konten: ' + (await dialog.locator('select').innerText())) })
     await button('Übernehmen', dialog).click()
     const moved = p.getByLabel(/^Nur umgeschichtet/)
-    await moved.waitFor()
+    await p.getByText('Zählt nicht im Monat').waitFor()
     await moved.click()
     await p.getByText('Zählt als in diesem Monat gespart.').waitFor()
     await moved.click()
