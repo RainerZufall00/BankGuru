@@ -19,8 +19,9 @@ final class WalkThrough: XCTestCase {
         // Through the months, with the arrows and by swiping; there is nothing after this one.
         let back = app.buttons["Vorheriger Monat"], next = app.buttons["Nächster Monat"]
         let card = app.descendants(matching: .any)["card"].firstMatch
-        func isLatest(_ wanted: Bool) {
-            wait(for: [expectation(for: NSPredicate(format: "isEnabled == %@", NSNumber(value: !wanted)), evaluatedWith: next)], timeout: 10)
+        func isLatest(_ wanted: Bool, line: UInt = #line) {
+            let there = expectation(for: NSPredicate(format: "isEnabled == %@", NSNumber(value: !wanted)), evaluatedWith: next)
+            XCTAssertEqual(XCTWaiter().wait(for: [there], timeout: 10), .completed, "latest month: \(!wanted)", line: line)
         }
         isLatest(true)
         back.tap()
@@ -39,6 +40,10 @@ final class WalkThrough: XCTestCase {
         find(card)
         flow()
         isWide(true)
+        back.tap()
+        isLatest(false)
+        next.tap()
+        isLatest(true)
         swipeFlow(from: 0.4, to: 0.6)
         isLatest(false)
         shot("53-demo-geldfluss-vormonat")

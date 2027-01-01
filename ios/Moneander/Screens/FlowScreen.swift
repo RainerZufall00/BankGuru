@@ -19,12 +19,15 @@ struct FlowScreen: View {
                 Button { leave() } label: { Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
                     .accessibilityLabel(tr("Schließen"))
             }
-            if o.expense.isEmpty {
-                Text(tr("In diesem Monat gibt es noch keine Ausgaben.")).frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                Diagram(o: o) { leave(to: Side(month: o.month, space: store.space, side: $0, slice: $1)) }
-                    .padding(.bottom, 8)
+            Group {
+                if o.expense.isEmpty {
+                    Text(tr("In diesem Monat gibt es noch keine Ausgaben.")).frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    Diagram(o: o) { leave(to: Side(month: o.month, space: store.space, side: $0, slice: $1)) }
+                        .padding(.bottom, 8)
+                }
             }
+            .swipes(through: o, overButtons: true)
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)  // The lists below the diagram grow with the text, this cannot.
@@ -33,7 +36,6 @@ struct FlowScreen: View {
         .padding(.horizontal)
         .padding(.top, 4)
         .background(Color.hero, ignoresSafeAreaEdges: .all)
-        .swipes(through: o)
         .statusBarHidden()
         .task { Sideways.turn(true) }  // only then the page is there, and can say how it wants to be held
         .onDisappear { Sideways.turn(false) }

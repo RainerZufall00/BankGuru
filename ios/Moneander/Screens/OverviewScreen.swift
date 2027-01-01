@@ -177,19 +177,30 @@ struct MonthArrow: View {
 }
 
 extension View {
-    /// Swiping sideways goes through the months, too.
-    func swipes(through o: Overview) -> some View { modifier(Swipes(o: o)) }
+    /// Swiping sideways goes through the months, too. Over buttons it has to win against them, which only works where nothing scrolls.
+    func swipes(through o: Overview, overButtons: Bool = false) -> some View { modifier(Swipes(o: o, overButtons: overButtons)) }
 }
 
 private struct Swipes: ViewModifier {
     let o: Overview
+    let overButtons: Bool
     @Environment(Store.self) private var store
 
-    func body(content: Content) -> some View {
-        content
-            .contentShape(.rect)
-            .gesture(Swipe(direction: .left) { step(1) })
-            .gesture(Swipe(direction: .right) { step(-1) })
+    @ViewBuilder func body(content: Content) -> some View {
+        if overButtons {
+            content
+                .contentShape(.rect)
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 30).onEnded { drag in
+                        let way = drag.translation
+                        if abs(way.width) > 2 * abs(way.height) { step(way.width < 0 ? 1 : -1) }
+                    })
+        } else {
+            content
+                .contentShape(.rect)
+                .gesture(Swipe(direction: .left) { step(1) })
+                .gesture(Swipe(direction: .right) { step(-1) })
+        }
     }
 
     private func step(_ by: Int) { store.month = o.month(from: store.month, by: by) ?? store.month }
